@@ -6,9 +6,9 @@ import android.webkit.MimeTypeMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.fseasy.imlog.data.mapper.toFile
+import top.fseasy.imlog.data.mapper.pathmodel.toFile
 import top.fseasy.imlog.data.mapper.toUriOrNull
-import top.fseasy.imlog.domain.model.AbsolutePathModel
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream

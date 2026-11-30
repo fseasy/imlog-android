@@ -5,7 +5,7 @@ import java.io.File
 import java.nio.file.Paths
 import kotlin.io.path.absolutePathString
 import kotlinx.parcelize.Parceler
-import top.fseasy.imlog.domain.model.AbsolutePathModel
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import top.fseasy.imlog.domain.model.AppPath
 
 /** To java.io.File */

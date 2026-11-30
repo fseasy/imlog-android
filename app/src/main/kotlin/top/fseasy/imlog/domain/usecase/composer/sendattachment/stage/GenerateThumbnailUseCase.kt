@@ -8,10 +8,10 @@ import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_COMPRESS_FORMAT
 import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_COMPRESS_QUALITY
 import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_MAX_HEIGHT
 import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_MAX_WIDTH
-import top.fseasy.imlog.domain.model.AbsolutePathModel
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import top.fseasy.imlog.domain.model.FileMetadataUnion
-import top.fseasy.imlog.domain.model.MessageId
-import top.fseasy.imlog.domain.model.MessageType
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr

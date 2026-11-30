@@ -11,34 +11,26 @@ import app.cash.sqldelight.paging3.QueryPagingSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import top.fseasy.imlog.R
-import top.fseasy.imlog.data.util.MimeTypeUtils
+import top.fseasy.imlog.data.commonmain.mapper.toDto
+import top.fseasy.imlog.data.repository.entitymapper.toDomain
 import top.fseasy.imlog.data.util.retryOnAnyException
-import top.fseasy.imlog.domain.model.AvatarModel
-import top.fseasy.imlog.domain.model.CacheAttachmentSource
-import top.fseasy.imlog.domain.model.FileMetadataUnion
-import top.fseasy.imlog.domain.model.MessageContent
-import top.fseasy.imlog.domain.model.MessageId
-import top.fseasy.imlog.domain.model.MessageProcessingErrorStage
-import top.fseasy.imlog.domain.model.MessageSender
-import top.fseasy.imlog.domain.model.MessageType
-import top.fseasy.imlog.domain.model.QuotedMessage
-import top.fseasy.imlog.domain.model.QuotedMessageContent
-import top.fseasy.imlog.domain.model.QuotedMessageSender
 import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.StoragePathModel
-import top.fseasy.imlog.domain.model.TimelineMessage
 import top.fseasy.imlog.domain.model.TopicId
-import top.fseasy.imlog.domain.model.UriAttachmentSource
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.AttachmentMetadata
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
+import top.fseasy.imlog.domain.model.message.MessageType
+import top.fseasy.imlog.domain.model.message.TimelineMessage
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.sqldelight.GetPagedMessages as PagedMessagesEntity
+import top.fseasy.imlog.domain.repository.RawFileStorageKey
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
 import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states as FileProcessingTaskStateEntity
 import top.fseasy.imlog.sqldelight.Messages as MessageEntity
 import top.fseasy.imlog.sqldelight.SqlDelightDb
@@ -50,10 +42,14 @@ constructor(
     @param:ApplicationContext val context: Context,
     private val database: SqlDelightDb,
     private val dispatcher: CoroutineDispatcher,
+    private val storagePathUsecase: StoragePathUseCase,
 ) : MessageRepository {
 
   /** To render the timeline message list. */
-  override fun pagedTopicMessages(topicId: TopicId): Flow<PagingData<TimelineMessage>> =
+  override fun pagedTopicMessages(
+      signInUserId: UserId,
+      topicId: TopicId,
+  ): Flow<PagingData<TimelineMessage>> =
       Pager(
               config = PagingConfig(pageSize = 20, enablePlaceholders = false),
               pagingSourceFactory = {
@@ -72,11 +68,29 @@ constructor(
               },
           )
           .flow
-          .map { pagingData -> pagingData.map { messageEntity -> messageEntity.toDomain() } }
+          .map { pagingData ->
+            pagingData.map { messageEntity ->
+              messageEntity.toDomain(
+                  context = context,
+                  storagePathUseCase = storagePathUsecase,
+                  signInUserId = signInUserId,
+                  topicId = topicId,
+              )
+            }
+          }
 
   override fun observeStatistics(senderId: UserId): Flow<Statistics> =
       database.messageStatQueries.statOneUserUsage(senderId).asFlow().mapToOne(dispatcher).map {
         Statistics(totalDays = it.total_days, totalMessages = it.total_messages)
+      }
+
+  override suspend fun getRawFileStorageKey(messageId: MessageId): RawFileStorageKey? =
+      withContext(dispatcher) {
+        val entity =
+            database.messageQueries.getMessageRawFileStorageKey(messageId).executeAsOneOrNull()
+                ?: return@withContext null
+        val filename = entity.raw_filename ?: return@withContext null
+        RawFileStorageKey(filename, entity.created_at)
       }
 
   override fun syncInsertInitialAttachmentMessage(
@@ -85,16 +99,16 @@ constructor(
       type: MessageType,
       quotedMessageId: MessageId?,
       createdAt: Instant,
-      fileMetadata: FileMetadataUnion,
+      metadata: AttachmentMetadata,
   ): MessageId {
     val initialMessage =
         createInitialAttachmentMessageEntity(
             topicId = topicId,
             senderId = senderId,
-            type = type,
+            messageType = type,
             quotedMessageId = quotedMessageId,
             createdAt = createdAt,
-            srcMetadata = fileMetadata,
+            metadata = metadata,
         )
     database.messageQueries.insertMessage(initialMessage)
     return initialMessage.id
@@ -115,7 +129,9 @@ constructor(
             error_user_retryable = null,
         )
 
-    database.messageAttachmentProcessingQueries.insertAttachmentProcessingState(initialStateEntity)
+    database.messageAttachmentProcessingQueries.insertAttachmentProcessingState(
+        initialStateEntity,
+    )
   }
 
   override fun syncInsertTextMessage(
@@ -218,30 +234,33 @@ constructor(
   private fun createInitialAttachmentMessageEntity(
       topicId: TopicId,
       senderId: UserId,
-      type: MessageType,
+      messageType: MessageType,
       quotedMessageId: MessageId?,
       createdAt: Instant,
-      srcMetadata: FileMetadataUnion,
-  ) =
-      MessageEntity(
-          id = MessageId.random(),
-          topic_id = topicId,
-          sender_id = senderId,
-          type = type,
-          quoted_message_id = quotedMessageId,
-          text = null,
-          created_at = createdAt.toEpochMilliseconds(),
-          mime_type = srcMetadata.mimeType,
-          width = srcMetadata.width,
-          height = srcMetadata.height,
-          duration = srcMetadata.duration?.inWholeMilliseconds,
-          file_size = srcMetadata.fileSize,
-          display_filename = srcMetadata.displayName,
-          raw_filename = null,
-          thumbnail_filename = null,
-          attributes_updated_at = createdAt.toEpochMilliseconds(),
-          is_deleted = false,
-      )
+      metadata: AttachmentMetadata,
+  ): MessageEntity {
+    val metadataDto = metadata.toDto()
+    return MessageEntity(
+        id = MessageId.random(),
+        topic_id = topicId,
+        sender_id = senderId,
+        type = messageType,
+        quoted_message_id = quotedMessageId,
+        text = null,
+        created_at = createdAt,
+        mime_type = metadataDto.mimeType,
+        width = metadataDto.width,
+        height = metadataDto.height,
+        duration = metadataDto.duration,
+        file_size = metadataDto.fileSize,
+        display_filename = metadataDto.displayName,
+        raw_filename = null,
+        thumbnail_filename = null,
+        attributes_updated_at = createdAt,
+        is_deleted = false,
+        waveform = metadataDto.waveform,
+    )
+  }
 
   private fun createTextMessageEntity(
       topicId: TopicId,
@@ -257,7 +276,7 @@ constructor(
           type = MessageType.Text,
           quoted_message_id = quotedMessageId,
           text = text,
-          created_at = createdAt.toEpochMilliseconds(),
+          created_at = createdAt,
           mime_type = null,
           width = null,
           height = null,
@@ -266,131 +285,8 @@ constructor(
           display_filename = null,
           raw_filename = null,
           thumbnail_filename = null,
-          attributes_updated_at = createdAt.toEpochMilliseconds(),
+          attributes_updated_at = createdAt,
           is_deleted = false,
+          waveform = null,
       )
-
-  private fun PagedMessagesEntity.toDomain(): TimelineMessage {
-    fun getFallbackSenderName(senderId: UserId?) =
-        senderId?.value ?: context.getString(R.string.term_deleted_user)
-    fun getFallbackDisplayFilename() = context.getString(R.string.term_unknown_filename)
-    val quotedMessage =
-        if (quoted_message_id == null) {
-          null
-        } else {
-          if (quoted_type == null || quoted_created_at == null) {
-            // NOT NULL fields. Null values here imply the quoted message was deleted, or corrupted
-            // data.
-            QuotedMessage.Deleted
-          } else {
-            val senderName = quoted_sender_name ?: getFallbackSenderName(quoted_sender_id)
-            val quotedContent =
-                when (quoted_type) {
-                  MessageType.Text -> QuotedMessageContent.Text(text = quoted_text.orEmpty())
-                  MessageType.Image ->
-                      QuotedMessageContent.Image(
-                          thumbnailFilename = quoted_attachment_thumbnail_filename,
-                          createdAt = Instant.fromEpochMilliseconds(quoted_created_at),
-                      )
-                  MessageType.Video ->
-                      QuotedMessageContent.Video(
-                          thumbnailFilename = quoted_attachment_thumbnail_filename,
-                          createdAt = Instant.fromEpochMilliseconds(quoted_created_at),
-                      )
-                  MessageType.Audio,
-                  MessageType.GenericFile ->
-                      QuotedMessageContent.File(
-                          displayFilename =
-                              quoted_attachment_display_filename ?: getFallbackDisplayFilename(),
-                          mimeType =
-                              quoted_attachment_mime_type
-                                  ?: MimeTypeUtils.getErrorDefaultMimeType(),
-                      )
-                  MessageType.Voice ->
-                      QuotedMessageContent.Voice(
-                          duration = quoted_attachment_duration?.milliseconds ?: 0.milliseconds
-                      )
-                }
-            QuotedMessage.Matched(
-                id = quoted_message_id,
-                sender = QuotedMessageSender(quoted_sender_id, senderName),
-                content = quotedContent,
-            )
-          }
-        }
-    val sender =
-        MessageSender(
-            id = sender_id,
-            name = sender_name ?: getFallbackSenderName(sender_id),
-            avatarModel = sender_avatar ?: AvatarModel.Preset.default(),
-        )
-    fun getAttachmentDisplayFilename() = attachment_display_filename ?: getFallbackDisplayFilename()
-
-    fun buildUriAttachmentSource(): UriAttachmentSource =
-        if (attachment_stored_filename != null) {
-          UriAttachmentSource.Storage(attachment_stored_filename)
-        } else if (attachment_src_temporary_uri != null) {
-          UriAttachmentSource.SourceTemporary(attachment_src_temporary_uri)
-        } else {
-          UriAttachmentSource.IllegalState
-        }
-
-    fun buildCacheAttachmentSource(): CacheAttachmentSource =
-        if (attachment_internal_cache_filename != null) {
-          CacheAttachmentSource.Cache(attachment_internal_cache_filename)
-        } else if (attachment_stored_filename != null) {
-          CacheAttachmentSource.StorageUri(attachment_stored_filename)
-        } else {
-          CacheAttachmentSource.IllegalState
-        }
-
-    val content =
-        when (type) {
-          MessageType.Text -> MessageContent.Text(text = text.orEmpty())
-          MessageType.Image ->
-              MessageContent.Image(
-                  displayFilename = getAttachmentDisplayFilename(),
-                  fileUri = buildUriAttachmentSource(),
-                  thumbnailFilename = attachment_thumbnail_filename,
-                  width = attachment_width ?: 0,
-                  height = attachment_height ?: 0,
-              )
-          MessageType.Video ->
-              MessageContent.Video(
-                  displayFilename = getAttachmentDisplayFilename(),
-                  fileUri = buildUriAttachmentSource(),
-                  thumbnailFilename = attachment_thumbnail_filename,
-                  width = attachment_width ?: 0,
-                  height = attachment_height ?: 0,
-                  duration = attachment_duration?.milliseconds ?: 0.milliseconds,
-              )
-          MessageType.Audio ->
-              MessageContent.Audio(
-                  displayFilename = getAttachmentDisplayFilename(),
-                  fileUri = buildUriAttachmentSource(),
-                  duration = attachment_duration?.milliseconds ?: 0.milliseconds,
-                  mimeType = attachment_mime_type ?: "audio/*",
-              )
-          MessageType.Voice ->
-              MessageContent.Voice(
-                  displayFilename = getAttachmentDisplayFilename(),
-                  file = buildCacheAttachmentSource(),
-                  duration = attachment_duration?.milliseconds ?: 0.milliseconds,
-              )
-          MessageType.GenericFile ->
-              MessageContent.GenericFile(
-                  displayFilename = getAttachmentDisplayFilename(),
-                  fileUri = buildUriAttachmentSource(),
-                  mimeType = attachment_mime_type ?: MimeTypeUtils.getErrorDefaultMimeType(),
-                  fileByteSize = attachment_file_bytes_size ?: 0L,
-              )
-        }
-    return TimelineMessage(
-        id = id,
-        sender = sender,
-        quotedMessage = quotedMessage,
-        createdAt = Instant.fromEpochMilliseconds(created_at),
-        content = content,
-    )
-  }
 }

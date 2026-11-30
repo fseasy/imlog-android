@@ -1,24 +1,21 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment
 
 import javax.inject.Inject
-import top.fseasy.imlog.domain.model.MessageType
-import top.fseasy.imlog.domain.model.VoiceMessageProcessingErrorStage
+import top.fseasy.imlog.domain.model.message.MessageType
+import top.fseasy.imlog.domain.model.message.VoiceMessageProcessingErrorStage
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CleanupStageFailureType
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyStageFailureType
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
 
 class SendVoiceMessageUseCase
 @Inject
 constructor(
-  dependencies: SendAttachmentDependencies,
-  private val attachmentPathUseCase: AttachmentPathUseCase,
+    dependencies: SendAttachmentDependencies,
 ) : SendAttachmentUseCaseBase(dependencies) {
-  override val messageTypeFromSendAction: MessageType
+  override val messageTypeFromSendAction: MessageType.Voice
     get() = MessageType.Voice
 
   override val failureTypeMapper: ProcessingFailureTypeMapper
     get() = voiceProcessingFailureTypeMapper
-
 }
 
 internal val voiceProcessingFailureTypeMapper =

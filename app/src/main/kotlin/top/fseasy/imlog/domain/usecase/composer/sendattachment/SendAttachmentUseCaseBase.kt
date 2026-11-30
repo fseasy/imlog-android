@@ -4,19 +4,17 @@ import javax.inject.Inject
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
-import top.fseasy.imlog.domain.model.FileMetadataUnion
-import top.fseasy.imlog.domain.model.FinishSendingFileWorkerPayload
-import top.fseasy.imlog.domain.model.MessageId
-import top.fseasy.imlog.domain.model.MessageType
+import top.fseasy.imlog.domain.model.message.AttachmentMetadata
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.toMetadataUnion
 import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
 import top.fseasy.imlog.domain.repository.StorageRepository
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CleanupUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyFileAndUpdateDbUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyStageResult
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CleanupUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.InitializeAttachmentMessageUseCase
 
 /**
@@ -27,9 +25,9 @@ import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.InitializeA
  * 3. copy uri to internal, start background task. slower. [can be parallel]
  */
 abstract class SendAttachmentUseCaseBase(
-  internal val dependencies: SendAttachmentDependencies,
+    internal val dependencies: SendAttachmentDependencies,
 ) {
-  protected abstract val messageTypeFromSendAction: MessageType
+  protected abstract val messageTypeFromSendAction: MessageType.Attachment
 
   suspend operator fun invoke(
       srcPath: StoragePathModel,
@@ -72,7 +70,7 @@ abstract class SendAttachmentUseCaseBase(
             ?: run {
               Timber.w(
                   "Failed to get file metadata, $srcPath is invalid, " +
-                      "action-msg-type=$messageTypeFromSendAction, render-msg-type=$messageType"
+                      "action-msg-type=$messageTypeFromSendAction, render-msg-type=$messageType",
               )
               return null
             }
@@ -94,7 +92,7 @@ abstract class SendAttachmentUseCaseBase(
    * @return null when failed.
    */
   private suspend fun insertInitialMessage(
-    resolveMetadataResult: ResolveMetadataResult,
+      resolveMetadataResult: ResolveMetadataResult,
   ): MessageId? {
     val messageId =
         try {
@@ -118,8 +116,8 @@ abstract class SendAttachmentUseCaseBase(
 
   /** Runs in IO threads for each necessary statements. */
   private suspend fun copyToInternalAndStartBackgroundTask(
-    resolveMetadataResult: ResolveMetadataResult,
-    messageId: MessageId,
+      resolveMetadataResult: ResolveMetadataResult,
+      messageId: MessageId,
   ): Boolean {
     val copyResult =
         dependencies.copyFileAndUpdateDbUseCase.onSrcToInternalCache(
@@ -141,8 +139,8 @@ abstract class SendAttachmentUseCaseBase(
         false
       }
       is CopyStageResult.Success -> {
-        dependencies.backgroundTaskRunner.finishSendingAttachmentMessage(
-            FinishSendingFileWorkerPayload(
+        dependencies.backgroundTaskRunner.finishSendAttachmentMessage(
+            FinishSendAttachmentMessagePayload(
                 messageId = messageId,
                 userId = resolveMetadataResult.userId,
                 topicId = resolveMetadataResult.topicId,
@@ -151,7 +149,7 @@ abstract class SendAttachmentUseCaseBase(
                 srcPath = resolveMetadataResult.srcPath,
                 internalCacheFilename = copyResult.resultFilename,
                 messageType = resolveMetadataResult.messageType,
-            )
+            ),
         )
         true
       }
@@ -162,7 +160,7 @@ abstract class SendAttachmentUseCaseBase(
    * Why: 1. We want to set the messageType to the real actual file for GenericFile.
    * 2. this is the easiest way to unifies the subclasses.
    */
-  protected suspend fun resolveMessageTypeForRender(srcPath: StoragePathModel): MessageType =
+  protected suspend fun resolveMessageTypeForRender(srcPath: StoragePathModel) =
       when (messageTypeFromSendAction) {
         MessageType.GenericFile -> {
           dependencies.storageRepository.getMimetypeOrNull(srcPath)?.let {
@@ -176,7 +174,7 @@ abstract class SendAttachmentUseCaseBase(
   internal abstract val failureTypeMapper: ProcessingFailureTypeMapper
 
   /** Export this api for background executor, like WorkerManager */
-  suspend fun runBackground(payload: FinishSendingFileWorkerPayload) {
+  suspend fun runBackground(payload: FinishSendAttachmentMessagePayload) {
     dependencies.backgroundProcessingUseCase(payload, failureTypeMapper)
   }
 }
@@ -184,12 +182,12 @@ abstract class SendAttachmentUseCaseBase(
 data class SendAttachmentDependencies
 @Inject
 constructor(
-  val backgroundProcessingUseCase: BackgroundProcessingUseCase,
-  val storageRepository: StorageRepository,
-  val backgroundTaskRunner: BackgroundTaskRunner,
-  val initializeAttachmentMessageUseCase: InitializeAttachmentMessageUseCase,
-  val copyFileAndUpdateDbUseCase: CopyFileAndUpdateDbUseCase,
-  val cleanupUseCase: CleanupUseCase,
+    val backgroundProcessingUseCase: BackgroundProcessingUseCase,
+    val storageRepository: StorageRepository,
+    val backgroundTaskRunner: BackgroundTaskRunner,
+    val initializeAttachmentMessageUseCase: InitializeAttachmentMessageUseCase,
+    val copyFileAndUpdateDbUseCase: CopyFileAndUpdateDbUseCase,
+    val cleanupUseCase: CleanupUseCase,
 )
 
 data class ResolveMetadataResult(
@@ -197,26 +195,24 @@ data class ResolveMetadataResult(
     val userId: UserId,
     val topicId: TopicId,
     val messageTimestamp: Instant,
-    val messageType: MessageType,
-    val fileMetadata: FileMetadataUnion,
+    val messageType: MessageType.Attachment,
+    val fileMetadata: AttachmentMetadata,
 )
 
 /**  */
 private suspend fun getMetadataOrNullBasedOnMessageType(
     repository: StorageRepository,
     path: StoragePathModel,
-    messageType: MessageType,
-): FileMetadataUnion? =
+    messageType: MessageType.Attachment,
+): AttachmentMetadata? =
     when (messageType) {
-      MessageType.Image -> repository.getImageMetadataOrNull(path)?.toMetadataUnion()
+      MessageType.Image -> repository.getImageMetadataOrNull(path)
 
-      MessageType.Video -> repository.getVideoMetadataOrNull(path)?.toMetadataUnion()
+      MessageType.Video -> repository.getVideoMetadataOrNull(path)
 
       MessageType.Audio,
       MessageType.Voice,
-      -> repository.getAudioMetadataOrNull(path)?.toMetadataUnion()
+      -> repository.getAudioMetadataOrNull(path)
 
-      MessageType.GenericFile -> repository.getGenericFileMetadataOrNull(path)?.toMetadataUnion()
-
-      MessageType.Text -> error("Text MessageType shouldn't use this UseCase")
+      MessageType.GenericFile -> repository.getGenericFileMetadataOrNull(path)
     }

@@ -1,7 +1,7 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment
 
-import top.fseasy.imlog.domain.model.GenericFileMessageProcessingErrorStage
-import top.fseasy.imlog.domain.model.MessageType
+import top.fseasy.imlog.domain.model.message.GenericFileMessageProcessingErrorStage
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyStageFailureType
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CleanupStageFailureType
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.GenerateThumbnailStageFailureType
@@ -13,7 +13,7 @@ constructor(
   dependencies: SendAttachmentDependencies,
 ) : SendAttachmentUseCaseBase(dependencies) {
 
-  override val messageTypeFromSendAction: MessageType
+  override val messageTypeFromSendAction: MessageType.GenericFile
     get() = MessageType.GenericFile
 
   override val failureTypeMapper: ProcessingFailureTypeMapper

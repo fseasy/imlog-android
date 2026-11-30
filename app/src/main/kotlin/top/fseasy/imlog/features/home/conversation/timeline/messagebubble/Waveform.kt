@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import top.fseasy.imlog.domain.util.toAppMessageTimeFormat
+import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
 import kotlin.time.Duration
 
 /**

@@ -1,7 +1,7 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment
 
-import top.fseasy.imlog.domain.model.AudioMessageProcessingErrorStage
-import top.fseasy.imlog.domain.model.MessageType
+import top.fseasy.imlog.domain.model.message.AudioMessageProcessingErrorStage
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyStageFailureType
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CleanupStageFailureType
 import javax.inject.Inject
@@ -11,7 +11,7 @@ class SendAudioMessageUseCase
 constructor(
   dependencies: SendAttachmentDependencies,
 ) : SendAttachmentUseCaseBase(dependencies = dependencies) {
-  override val messageTypeFromSendAction: MessageType
+  override val messageTypeFromSendAction: MessageType.Audio
     get() = MessageType.Audio
 
   override val failureTypeMapper: ProcessingFailureTypeMapper

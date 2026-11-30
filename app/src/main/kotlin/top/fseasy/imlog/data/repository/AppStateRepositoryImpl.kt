@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
+import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.sqldelight.SqlDelightDb
@@ -24,14 +25,14 @@ constructor(
   /** proxy by UserRepo */
   @ApiStatus.Internal
   override fun observeCurrentUserIdOrNull(): Flow<UserId?> =
-      safeObserveFlowOrNull({ "Observer current user id failed" }) {
-        database.appStateQueries
-            .getByKey(StateKey.CURRENT_USER_ID.rawKey)
-            .asFlow()
-            .mapToOneOrNull(dispatcher)
-            .map { it?.value_?.let(::UserId) }
-            .distinctUntilChanged()
-      }
+    safeObserveFlowOrNull({ "Observer current user id failed" }) {
+      database.appStateQueries
+        .getByKey(StateKey.CURRENT_USER_ID.rawKey)
+        .asFlow()
+        .mapToOneOrNull(dispatcher)
+        .map { it?.value_?.let(::UserId) }
+        .distinctUntilChanged()
+    }
 
   @ApiStatus.Internal
   override suspend fun setCurrentId(userId: UserId) =

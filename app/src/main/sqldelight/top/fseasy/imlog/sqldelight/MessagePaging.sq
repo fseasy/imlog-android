@@ -27,7 +27,7 @@ SELECT
     quoted_users.username AS quoted_sender_name,
     -- attachment infos
     m.display_filename AS attachment_display_filename,
-    processing.src_uri AS attachment_src_temporary_uri,
+    processing.src_path AS attachment_src_temporary_path,
     processing.internal_cached_filename AS attachment_internal_cache_filename,
     m.raw_filename AS attachment_stored_filename,
     m.thumbnail_filename AS attachment_thumbnail_filename,
@@ -37,7 +37,8 @@ SELECT
     m.height AS attachment_height,
     m.duration AS attachment_duration,
     m.file_size AS attachment_file_bytes_size,
-    m.mime_type AS attachment_mime_type
+    m.mime_type AS attachment_mime_type,
+    m.waveform AS attachment_waveform
 FROM messages m
 LEFT JOIN users ON m.sender_id = users.id
 LEFT JOIN messages quoted_messages ON m.quoted_message_id = quoted_messages.id

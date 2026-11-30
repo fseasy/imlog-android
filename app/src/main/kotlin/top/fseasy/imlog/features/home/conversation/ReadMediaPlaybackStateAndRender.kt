@@ -1,10 +1,9 @@
 package top.fseasy.imlog.features.home.conversation
 
 import androidx.compose.runtime.Composable
-import top.fseasy.imlog.data.util.MediaPlaybackState
-import top.fseasy.imlog.domain.model.MessageId
-import top.fseasy.imlog.features.home.conversation.timeline.MessageContentUiModel
 import kotlin.time.Duration
+import top.fseasy.imlog.domain.player.MediaPlaybackState
+import top.fseasy.imlog.domain.player.MediaPlaybackTarget
 
 /**
  * Read `.activePlaybackStateHolder.value` and `.inactivePlayPositionGetter` of
@@ -15,26 +14,25 @@ import kotlin.time.Duration
  */
 @Composable
 fun ReadMediaPlaybackStateAndRender(
-  mediaPlaybackStateAndAction: MediaPlaybackStateAndAction,
-  messageId: MessageId,
-  messageContent: MessageContentUiModel.AudioPlaySupported,
-  renderContent:
+    mediaPlaybackUiBridge: MediaPlaybackUiBridge,
+    target: MediaPlaybackTarget,
+    fallbackDuration: Duration,
+    renderContent:
         @Composable
         (
-          currentPlaybackState: MediaPlaybackState,
-          inactivePlayPosition: Duration,
+            isActive: Boolean,
+            currentPlaybackState: MediaPlaybackState,
+            inactivePlayPosition: Duration,
         ) -> Unit,
 ) {
-  val audioPlaybackState = mediaPlaybackStateAndAction.activePlaybackStateHolder.value
-  val isActive = audioPlaybackState.isThisMediaActive(toMediaInputId(messageId))
+  val activePlaybackState = mediaPlaybackUiBridge.activePlaybackState()
+  val isActive = activePlaybackState.isThisMediaActive(target.playbackId)
   val currentPlaybackState =
       if (isActive) {
-        audioPlaybackState
+        activePlaybackState
       } else {
-        MediaPlaybackState(duration = messageContent.duration)
+        MediaPlaybackState(totalDuration = fallbackDuration, speed = activePlaybackState.speed)
       }
-  // it will be recorded before switching to next one
-  val inactivePlayPosition = mediaPlaybackStateAndAction.inactivePlayPositionGetter(messageId)
-  // Render bubble
-  renderContent(currentPlaybackState, inactivePlayPosition)
+  val inactivePlayPosition = mediaPlaybackUiBridge.getCachedPosition(target)
+  renderContent(isActive, currentPlaybackState, inactivePlayPosition)
 }

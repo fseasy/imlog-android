@@ -4,12 +4,8 @@ import android.os.Parcelable
 import androidx.compose.runtime.Immutable
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.TypeParceler
-import top.fseasy.imlog.data.mapper.AbsolutePathModelParceler
 import top.fseasy.imlog.data.mapper.MessageIdParceler
-import top.fseasy.imlog.domain.model.AbsolutePathModel
-import top.fseasy.imlog.domain.model.MessageId
-import top.fseasy.imlog.features.home.conversation.timeline.MessageContentUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.MessageUiModel
+import top.fseasy.imlog.domain.model.message.MessageId
 
 /** For Full Screen show. */
 @Immutable
@@ -20,32 +16,23 @@ sealed interface FullScreenContainerUiModel : Parcelable {
 
   @Immutable
   @Parcelize
-  @TypeParceler<AbsolutePathModel, AbsolutePathModelParceler>()
+  @TypeParceler<MessageId, MessageIdParceler>
   data class ImageShow(
-      val message: MessageUiModel<MessageContentUiModel.Image>,
-      val path: AbsolutePathModel,
-  ) : FullScreenContainerUiModel {
-    override val id: MessageId
-      get() = message.id
-  }
+      override val id: MessageId,
+  ) : FullScreenContainerUiModel
 
   @Immutable
   @Parcelize
-  @TypeParceler<AbsolutePathModel, AbsolutePathModelParceler>()
+  @TypeParceler<MessageId, MessageIdParceler>
   data class VideoShow(
-      val message: MessageUiModel<MessageContentUiModel.Video>,
-      val path: AbsolutePathModel,
-  ) : FullScreenContainerUiModel {
-    override val id: MessageId
-      get() = message.id
-  }
+      override val id: MessageId,
+  ) : FullScreenContainerUiModel
 
   @Immutable
   @Parcelize
+  @TypeParceler<MessageId, MessageIdParceler>
   data class TextSelection(
-      val message: MessageUiModel<MessageContentUiModel.Text>,
-  ) : FullScreenContainerUiModel {
-    override val id: MessageId
-      get() = message.id
-  }
+      override val id: MessageId,
+      val text: String,
+  ) : FullScreenContainerUiModel
 }

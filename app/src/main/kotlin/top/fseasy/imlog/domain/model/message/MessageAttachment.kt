@@ -1,111 +1,64 @@
-package top.fseasy.imlog.domain.model
+package top.fseasy.imlog.domain.model.message
 
-import kotlinx.serialization.Serializable
 import kotlin.time.Duration
-import kotlin.time.Instant
+import top.fseasy.imlog.domain.audio.Waveform
 
-@Serializable
+/** Used for DTO -> Domain */
+enum class MessageAttachmentType {
+  Image,
+  Video,
+  Audio,
+  GenericFile,
+}
+
+fun MessageType.toMessageAttachmentType() =
+    when (this) {
+      MessageType.Text -> null
+      MessageType.Image -> MessageAttachmentType.Image
+      MessageType.Video -> MessageAttachmentType.Video
+      // Voice/Audio share the same AttachmentType.
+      MessageType.Voice,
+      MessageType.Audio -> MessageAttachmentType.Audio
+      MessageType.GenericFile -> MessageAttachmentType.GenericFile
+    }
+
+sealed interface AttachmentMetadata {
+  val displayName: String
+  val fileSize: Long
+  val mimeType: String
+}
+
 data class AudioMetadata(
-    val displayName: String,
-    val fileSize: Long,
-    val mimeType: String,
+    override val displayName: String,
+    override val fileSize: Long,
+    override val mimeType: String,
     val duration: Duration,
-)
+    val waveform: Waveform,
+) : AttachmentMetadata
 
-@Serializable
 data class VideoMetadata(
-    val displayName: String,
-    val fileSize: Long,
-    val mimeType: String,
+    override val displayName: String,
+    override val fileSize: Long,
+    override val mimeType: String,
     val duration: Duration,
     val width: Int,
     val height: Int,
-)
+    val waveform: Waveform,
+) : AttachmentMetadata
 
-@Serializable
 data class ImageMetadata(
-    val displayName: String,
-    val fileSize: Long,
-    val mimeType: String,
+    override val displayName: String,
+    override val fileSize: Long,
+    override val mimeType: String,
     val width: Int,
     val height: Int,
-)
+) : AttachmentMetadata
 
-@Serializable
 data class GenericFileMetadata(
-    val displayName: String,
-    val fileSize: Long,
-    val mimeType: String,
-)
-
-/**
- * Superset of all media metadata fields. Used as a common transfer object between business logic
- * and database layer.
- */
-@Serializable
-data class FileMetadataUnion(
-    val displayName: String,
-    val fileSize: Long,
-    val mimeType: String,
-    val width: Int?,
-    val height: Int?,
-    val duration: Duration?,
-)
-
-fun AudioMetadata.toMetadataUnion() =
-    FileMetadataUnion(
-        displayName = displayName,
-        fileSize = fileSize,
-        mimeType = mimeType,
-        duration = duration,
-        width = null,
-        height = null,
-    )
-
-fun VideoMetadata.toMetadataUnion() =
-    FileMetadataUnion(
-        displayName = displayName,
-        fileSize = fileSize,
-        mimeType = mimeType,
-        width = width,
-        height = height,
-        duration = duration,
-    )
-
-fun ImageMetadata.toMetadataUnion() =
-    FileMetadataUnion(
-        displayName = displayName,
-        fileSize = fileSize,
-        mimeType = mimeType,
-        width = width,
-        height = height,
-        duration = null,
-    )
-
-fun GenericFileMetadata.toMetadataUnion() =
-    FileMetadataUnion(
-        displayName = displayName,
-        fileSize = fileSize,
-        mimeType = mimeType,
-        width = null,
-        height = null,
-        duration = null,
-    )
-
-/** To transfer info between coroutine and worker. */
-@Serializable
-data class FinishSendingFileWorkerPayload(
-    // -- Message Info
-  val messageId: MessageId,
-  val userId: UserId,
-  val topicId: TopicId,
-  val messageTimestamp: Instant,
-  val messageType: MessageType,
-    // -- File Info
-  val srcPath: StoragePathModel,
-  val internalCacheFilename: String,
-  val fileMetadata: FileMetadataUnion,
-)
+    override val displayName: String,
+    override val fileSize: Long,
+    override val mimeType: String,
+) : AttachmentMetadata
 
 sealed interface MessageProcessingErrorStage {
   val value: String

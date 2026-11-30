@@ -1,4 +1,4 @@
-package top.fseasy.imlog.domain.util
+package top.fseasy.imlog.data.commonmain.util
 
 import kotlinx.serialization.json.Json
 

@@ -36,7 +36,7 @@ import top.fseasy.imlog.di.ApplicationIoScope
 import top.fseasy.imlog.domain.DbUnexpectedResultException
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.MessageDraft
-import top.fseasy.imlog.domain.model.MessageType
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.TopicRepository

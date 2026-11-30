@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.fseasy.imlog.data.mapper.toAppPath
 import top.fseasy.imlog.data.mapper.toUriStr
-import top.fseasy.imlog.domain.model.AbsolutePathModel
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import top.fseasy.imlog.domain.model.FileCopyResult
 import java.io.File
 import java.io.FileNotFoundException

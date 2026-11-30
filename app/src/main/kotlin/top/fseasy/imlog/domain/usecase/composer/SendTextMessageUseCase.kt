@@ -1,6 +1,6 @@
 package top.fseasy.imlog.domain.usecase.composer
 
-import top.fseasy.imlog.domain.model.MessageId
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.RetryModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId

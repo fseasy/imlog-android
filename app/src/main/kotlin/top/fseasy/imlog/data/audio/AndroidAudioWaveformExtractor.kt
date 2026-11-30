@@ -8,7 +8,6 @@ import android.media.MediaFormat
 import android.os.Build
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.coroutines.coroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.seconds
@@ -21,15 +20,18 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.audio.WaveformStreamingAccumulator
-import top.fseasy.imlog.data.mapper.toUri
+import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePath
+import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
+import top.fseasy.imlog.data.mapper.pathmodel.toUri
 import top.fseasy.imlog.domain.audio.AudioWaveformExtractor
 import top.fseasy.imlog.domain.audio.AudioWaveformResult
 import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.StorageRepository
 
 class AndroidAudioWaveformExtractor(
-  private val context: Context,
-  private val storageRepository: StorageRepository,
+    private val context: Context,
+    private val storageRepository: StorageRepository,
 ) : AudioWaveformExtractor {
 
   /**
@@ -38,113 +40,117 @@ class AndroidAudioWaveformExtractor(
    * @throws CancellationException, any other exceptions will lead to null result.
    */
   override suspend fun extractOrNull(
-    path: StoragePathModel,
-    knownDuration: Duration?,
+      path: StoragePathModel,
+      knownDuration: Duration?,
   ): AudioWaveformResult? =
-    withContext(Dispatchers.IO) {
-      if (path is StoragePathModel.Dual) {
-        return@withContext extractOrNull(path.toInternal(), knownDuration)
-      }
+      withContext(Dispatchers.IO) {
+        if (path is StoragePathModel.Dual) {
+          return@withContext extractOrNull(path.toInternal(), knownDuration)
+        }
 
-      // 在创建 MediaExtractor / MediaCodec 前获取许可，避免列表并发时打满编解码器实例或 FD
-      codecSemaphore.withPermit {
-        val extractor = MediaExtractor()
-        var codec: MediaCodec? = null
+        // 在创建 MediaExtractor / MediaCodec 前获取许可，避免列表并发时打满编解码器实例或 FD
+        codecSemaphore.withPermit {
+          val extractor = MediaExtractor()
+          var codec: MediaCodec? = null
 
-        try {
-          when (path) {
-            is StoragePathModel.Internal -> {
-              val internalPath =
-                storageRepository.resolveInternalPathOrThrow(path)
-              extractor.setDataSource(internalPath.value.value)
-            }
-            is StoragePathModel.Shared -> {
-              val sharedPath =
-                storageRepository.resolveSharedPathOrThrow(path)
-              extractor.setDataSource(context, sharedPath.value.toUri(), null)
-            }
-          }
-
-          var trackIndex = -1
-          var format: MediaFormat? = null
-          var mimeType = ""
-
-          for (i in 0 until extractor.trackCount) {
-            val mf = extractor.getTrackFormat(i)
-            val mime = mf.getString(MediaFormat.KEY_MIME) ?: ""
-            if (mime.startsWith("audio/")) {
-              trackIndex = i
-              format = mf
-              mimeType = mime
-              break
-            }
-          }
-
-          if (trackIndex < 0 || format == null) return@withPermit null
-          extractor.selectTrack(trackIndex)
-
-          val resolvedDuration =
-            knownDuration?.takeIf { it > Duration.ZERO && it.isFinite() }
-              ?: if (format.containsKey(MediaFormat.KEY_DURATION)) {
-                format.getLong(MediaFormat.KEY_DURATION).takeIf { it > 0L }?.microseconds
-              } else {
-                null
+          try {
+            when (path) {
+              is StoragePathModel.Internal -> {
+                val internalPath = path.toNioPathOrThrow(context)
+                extractor.setDataSource(internalPath.toAbsolutePath().toString())
               }
-
-          val accumulator = WaveformStreamingAccumulator(resolvedDuration)
-
-          val activeCodec = MediaCodec.createDecoderByType(mimeType)
-          codec = activeCodec
-          activeCodec.configure(format, null, null, 0)
-          activeCodec.start()
-
-          val session =
-            DecoderSession(
-              extractor = extractor,
-              codec = activeCodec,
-              accumulator = accumulator,
-              initialFormat = format,
-            )
-
-          // 短音频走全量顺序解码（零 Seek 开销、峰值 100% 精确）；长音频走等距 Seek 抽样
-          val strategy: DecodeStrategy =
-            if (resolvedDuration != null && resolvedDuration > LONG_AUDIO_THRESHOLD) {
-              SparseSeekDecodeStrategy(resolvedDuration.inWholeMicroseconds)
-            } else {
-              SequentialDecodeStrategy
+              is StoragePathModel.Shared -> {
+                val sharedPath =
+                    path.toAbsolutePath(
+                        suspend { uid: UserId ->
+                          checkNotNull(storageRepository.getSharedStorageRootUri(uid)?.toUri())
+                        },
+                        context = context,
+                    )
+                extractor.setDataSource(context, sharedPath.value.toUri(), null)
+              }
             }
 
-          val isSparseSampled = strategy.decode(session)
-          accumulator.finish(preferEstimatedDuration = isSparseSampled)
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          Timber.w(e, "Failed to extract waveform for $path")
-          null
-        } finally {
-          runCatching { codec?.stop() }
-          runCatching { codec?.release() }
-          runCatching { extractor.release() }
+            var trackIndex = -1
+            var format: MediaFormat? = null
+            var mimeType = ""
+
+            for (i in 0 until extractor.trackCount) {
+              val mf = extractor.getTrackFormat(i)
+              val mime = mf.getString(MediaFormat.KEY_MIME) ?: ""
+              if (mime.startsWith("audio/")) {
+                trackIndex = i
+                format = mf
+                mimeType = mime
+                break
+              }
+            }
+
+            if (trackIndex < 0 || format == null) return@withPermit null
+            extractor.selectTrack(trackIndex)
+
+            val resolvedDuration =
+                knownDuration?.takeIf { it > Duration.ZERO && it.isFinite() }
+                    ?: if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                      format.getLong(MediaFormat.KEY_DURATION).takeIf { it > 0L }?.microseconds
+                    } else {
+                      null
+                    }
+
+            val accumulator = WaveformStreamingAccumulator(resolvedDuration)
+
+            val activeCodec = MediaCodec.createDecoderByType(mimeType)
+            codec = activeCodec
+            activeCodec.configure(format, null, null, 0)
+            activeCodec.start()
+
+            val session =
+                DecoderSession(
+                    extractor = extractor,
+                    codec = activeCodec,
+                    accumulator = accumulator,
+                    initialFormat = format,
+                )
+
+            // 短音频走全量顺序解码（零 Seek 开销、峰值 100% 精确）；长音频走等距 Seek 抽样
+            val strategy: DecodeStrategy =
+                if (resolvedDuration != null && resolvedDuration > LONG_AUDIO_THRESHOLD) {
+                  SparseSeekDecodeStrategy(resolvedDuration.inWholeMicroseconds)
+                } else {
+                  SequentialDecodeStrategy
+                }
+
+            val isSparseSampled = strategy.decode(session)
+            accumulator.finish(preferEstimatedDuration = isSparseSampled)
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            Timber.w(e, "Failed to extract waveform for $path")
+            null
+          } finally {
+            runCatching { codec?.stop() }
+            runCatching { codec?.release() }
+            runCatching { extractor.release() }
+          }
         }
       }
-    }
 
   /** 封装编解码器缓冲区状态与多格式 PCM 读取细节，供不同解码策略复用。 */
   private class DecoderSession(
-    val extractor: MediaExtractor,
-    val codec: MediaCodec,
-    private val accumulator: WaveformStreamingAccumulator,
-    initialFormat: MediaFormat,
+      val extractor: MediaExtractor,
+      val codec: MediaCodec,
+      private val accumulator: WaveformStreamingAccumulator,
+      initialFormat: MediaFormat,
   ) {
     private val bufferInfo = MediaCodec.BufferInfo()
     private val shortBuffer = ShortArray(4096)
 
     private var channelCount =
-      initialFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT, 1).coerceAtLeast(1)
+        initialFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT, 1).coerceAtLeast(1)
     private var sampleRate =
-      initialFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE, 44100).coerceAtLeast(8000)
+        initialFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE, 44100).coerceAtLeast(8000)
     private var pcmEncoding =
-      readPcmEncoding(runCatching { codec.outputFormat }.getOrNull(), initialFormat)
+        readPcmEncoding(runCatching { codec.outputFormat }.getOrNull(), initialFormat)
     private var alignedBatchSize = (shortBuffer.size / channelCount) * channelCount
 
     fun tryFeedInput(): FeedResult {
@@ -174,9 +180,9 @@ class AndroidAudioWaveformExtractor(
         MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
           val newFormat = codec.outputFormat
           channelCount =
-            newFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT, channelCount).coerceAtLeast(1)
+              newFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT, channelCount).coerceAtLeast(1)
           sampleRate =
-            newFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE, sampleRate).coerceAtLeast(8000)
+              newFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE, sampleRate).coerceAtLeast(8000)
           pcmEncoding = readPcmEncoding(newFormat)
           alignedBatchSize = (shortBuffer.size / channelCount) * channelCount
           DrainResult.FORMAT_CHANGED
@@ -292,11 +298,11 @@ class AndroidAudioWaveformExtractor(
       val frameOffset = readOffset / channelCount
       val chunkPtsUs = pts + (frameOffset * (1_000_000.0 / sampleRate)).toLong()
       accumulator.accumulate(
-        pcmShorts = shortBuffer,
-        shortCount = chunkShortCount,
-        channelCount = channelCount,
-        sampleRate = sampleRate,
-        presentationTimeUs = chunkPtsUs,
+          pcmShorts = shortBuffer,
+          shortCount = chunkShortCount,
+          channelCount = channelCount,
+          sampleRate = sampleRate,
+          presentationTimeUs = chunkPtsUs,
       )
     }
 
@@ -350,7 +356,9 @@ class AndroidAudioWaveformExtractor(
           val timeoutUs = if (didWork) 0L else 5000L
           when (val result = session.tryDrainOutput(timeoutUs)) {
             DecoderSession.DrainResult.TRY_AGAIN -> {
-              if (isInputEOS && timeoutUs > 0L && ++consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS) {
+              if (
+                  isInputEOS && timeoutUs > 0L && ++consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS
+              ) {
                 isOutputEOS = true
               }
               break
@@ -371,12 +379,9 @@ class AndroidAudioWaveformExtractor(
     }
   }
 
-  /**
-   * 策略 B：长音频等距 Seek 抽样解码。
-   * 仅针对每根柱子的中心位置抽样解码 1~2 帧 PCM；若发现容器不支持 Seek，会自动回退到全量顺序解码。
-   */
+  /** 策略 B：长音频等距 Seek 抽样解码。 仅针对每根柱子的中心位置抽样解码 1~2 帧 PCM；若发现容器不支持 Seek，会自动回退到全量顺序解码。 */
   private class SparseSeekDecodeStrategy(
-    private val durationUs: Long,
+      private val durationUs: Long,
   ) : DecodeStrategy {
 
     override suspend fun decode(session: DecoderSession): Boolean {
@@ -420,9 +425,11 @@ class AndroidAudioWaveformExtractor(
       var isOutputEOS = false
       var emptyPolls = 0
 
-      while (!isOutputEOS &&
-        decodedPcmFrames < TARGET_PCM_FRAMES_PER_POINT &&
-        emptyPolls < MAX_EMPTY_POLLS_PER_POINT) {
+      while (
+          !isOutputEOS &&
+              decodedPcmFrames < TARGET_PCM_FRAMES_PER_POINT &&
+              emptyPolls < MAX_EMPTY_POLLS_PER_POINT
+      ) {
         currentCoroutineContext().ensureActive()
         var didWork = false
 

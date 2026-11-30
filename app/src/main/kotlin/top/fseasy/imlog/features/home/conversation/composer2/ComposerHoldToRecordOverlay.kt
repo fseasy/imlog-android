@@ -70,7 +70,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.domain.util.toAppMessageTimeFormat
+import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
 import top.fseasy.imlog.features.home.conversation.composer.VoiceRecordingUiState
 import top.fseasy.imlog.ui.theme.ImlogTheme
 import kotlin.math.abs

@@ -1,9 +1,9 @@
-import top.fseasy.imlog.domain.model.MessageId;
-import top.fseasy.imlog.domain.model.MessageType;
+import top.fseasy.imlog.domain.audio.Waveform;
 import top.fseasy.imlog.domain.model.StoragePathModel;
 import top.fseasy.imlog.domain.model.TopicId;
-import top.fseasy.imlog.domain.model.UriStr;
 import top.fseasy.imlog.domain.model.UserId;
+import top.fseasy.imlog.domain.model.message.MessageId;
+import top.fseasy.imlog.domain.model.message.MessageType;
 
 CREATE TABLE messages (
     id TEXT AS MessageId NOT NULL PRIMARY KEY,
@@ -22,7 +22,7 @@ CREATE TABLE messages (
     --   when delete quoted message
     quoted_message_id TEXT AS MessageId,
     text TEXT,
-    created_at INTEGER NOT NULL, -- Epoch Milliseconds
+    created_at INTEGER AS kotlin.time.Instant NOT NULL,
     -- || Message file fields ||
     --    DESIGN-Concept: We put them to the main table to decrease the code complexity.
     --                    at the cost of increased db size.
@@ -30,7 +30,7 @@ CREATE TABLE messages (
     mime_type TEXT,
     width INTEGER AS kotlin.Int, -- used to decide the card ratio (before showing content)
     height INTEGER AS kotlin.Int, -- card ratio
-    duration INTEGER, -- ui element (when showing), Milliseconds
+    duration INTEGER AS kotlin.time.Duration, -- ui element (when showing)
     file_size INTEGER, -- ui element, in bytes
     display_filename TEXT, -- ui element / for download/share
     --   -> class 2: loading source candidates
@@ -40,8 +40,9 @@ CREATE TABLE messages (
     --               `message_file_processing_states` to get the processing file info.
     --               intended for 2-phase query.
     -- || record states ||
-    attributes_updated_at INTEGER NOT NULL,
-    is_deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0
+    attributes_updated_at INTEGER AS kotlin.time.Instant NOT NULL,
+    is_deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    waveform BLOB AS Waveform
 );
 
 CREATE INDEX IF NOT EXISTS idx_messages_sender_created ON messages(sender_id, created_at);
@@ -75,6 +76,11 @@ CREATE TABLE message_attachment_processing_task_states (
 insertMessage:
 INSERT INTO messages
 VALUES ?;
+
+getMessageRawFileStorageKey:
+SELECT raw_filename, created_at
+FROM messages
+WHERE id = :messageId;
 
 updateMessageRawFilename:
 UPDATE messages

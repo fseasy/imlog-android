@@ -28,7 +28,7 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.data.constants.APP_STATIC_NAME
 import top.fseasy.imlog.domain.audio.RecordingSnapshot
 import top.fseasy.imlog.domain.audio.VoiceRecordingCoordinator
-import top.fseasy.imlog.domain.util.secondsToAppMessageTimeFormat
+import top.fseasy.imlog.ui.commonmain.util.secondsToAppMessageTimeFormat
 
 class VoiceRecordingService : Service() {
 

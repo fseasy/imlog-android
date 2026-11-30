@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
 import top.fseasy.imlog.data.model.VoiceDraftEntity
 import top.fseasy.imlog.data.model.toEntity
 import top.fseasy.imlog.data.model.toLoadedVoiceDraft
@@ -21,7 +22,7 @@ import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
 import top.fseasy.imlog.domain.model.MessageBasicDraft
 import top.fseasy.imlog.domain.model.MessageDraftPreview
-import top.fseasy.imlog.domain.model.MessageId
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.MessagePreview
 import top.fseasy.imlog.domain.model.Topic
 import top.fseasy.imlog.domain.model.TopicAvatarModel
@@ -49,23 +50,23 @@ constructor(
 ) : TopicRepository {
 
   override fun observeTopicOrNull(topicId: TopicId): Flow<Topic?> =
-      safeObserveFlowOrNull({ "No Topic found for id=${topicId}" }) {
-        database.topicSelectQueries.getTopicById(topicId).asFlow().mapToOneOrNull(dispatcher).map {
-          it?.toDomain()
-        }
+    safeObserveFlowOrNull({ "No Topic found for id=${topicId}" }) {
+      database.topicSelectQueries.getTopicById(topicId).asFlow().mapToOneOrNull(dispatcher).map {
+        it?.toDomain()
       }
+    }
 
   override fun observeTopicPreferenceOrNull(
       userId: UserId,
       topicId: TopicId,
   ): Flow<TopicPreference?> =
-      safeObserveFlowOrNull({ "Observe TopicPersonalState failed on id=${topicId}" }) {
-        database.topicSelectQueries
-            .getPreference(topic_id = topicId, user_id = userId)
-            .asFlow()
-            .mapToOneOrNull(dispatcher)
-            .map { it?.toDomain() }
-      }
+    safeObserveFlowOrNull({ "Observe TopicPersonalState failed on id=${topicId}" }) {
+      database.topicSelectQueries
+        .getPreference(topic_id = topicId, user_id = userId)
+        .asFlow()
+        .mapToOneOrNull(dispatcher)
+        .map { it?.toDomain() }
+    }
 
   /** Used for Log Screen Topics lists (home screen) */
   override fun observeHomeTopics(userId: UserId): Flow<List<HomeTopic>> {

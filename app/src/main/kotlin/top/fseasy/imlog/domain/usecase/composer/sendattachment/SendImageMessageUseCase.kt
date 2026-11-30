@@ -1,7 +1,7 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment
 
-import top.fseasy.imlog.domain.model.ImageMessageProcessingErrorStage
-import top.fseasy.imlog.domain.model.MessageType
+import top.fseasy.imlog.domain.model.message.ImageMessageProcessingErrorStage
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyStageFailureType
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CleanupStageFailureType
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.GenerateThumbnailStageFailureType
@@ -12,7 +12,7 @@ class SendImageMessageUseCase
 constructor(
   dependencies: SendAttachmentDependencies,
 ) : SendAttachmentUseCaseBase(dependencies) {
-  override val messageTypeFromSendAction: MessageType
+  override val messageTypeFromSendAction: MessageType.Image
     get() = MessageType.Image
 
   override val failureTypeMapper: ProcessingFailureTypeMapper

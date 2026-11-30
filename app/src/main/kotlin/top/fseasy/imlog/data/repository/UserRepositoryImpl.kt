@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
+import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
 import top.fseasy.imlog.data.util.retrySQLiteOnKeyConflict
 import top.fseasy.imlog.di.ApplicationIoScope
 import top.fseasy.imlog.domain.model.AppInitData
@@ -59,24 +60,24 @@ constructor(
   /** no exception will throw */
   @OptIn(ExperimentalCoroutinesApi::class)
   override fun observeUserOrNull(): Flow<User?> =
-      safeObserveFlowOrNull({ "Observe User Get exception" }) {
-        appStateRepository.observeCurrentUserIdOrNull().flatMapLatest { userId ->
-          val id = userId ?: return@flatMapLatest flowOf(null)
-          database.userQueries.getUserById(id).asFlow().mapToOneOrNull(dispatcher).map {
-            it?.toDomain()
-          }
+    safeObserveFlowOrNull({ "Observe User Get exception" }) {
+      appStateRepository.observeCurrentUserIdOrNull().flatMapLatest { userId ->
+        val id = userId ?: return@flatMapLatest flowOf(null)
+        database.userQueries.getUserById(id).asFlow().mapToOneOrNull(dispatcher).map {
+          it?.toDomain()
         }
       }
+    }
 
   override fun observeUserAppInitDataOrNull(userId: UserId): Flow<AppInitData?> =
-      safeObserveFlowOrNull({ "Failed to observe AppInit data" }) {
-        database.appInitDataQueries
-            .selectByUserId(userId)
-            .asFlow()
-            .mapToOneOrNull(dispatcher)
-            .map { row -> row?.toDomain() }
-            .distinctUntilChanged()
-      }
+    safeObserveFlowOrNull({ "Failed to observe AppInit data" }) {
+      database.appInitDataQueries
+        .selectByUserId(userId)
+        .asFlow()
+        .mapToOneOrNull(dispatcher)
+        .map { row -> row?.toDomain() }
+        .distinctUntilChanged()
+    }
 
   /** SYNC fun. expected to be used in withContext(IO) */
   override fun syncMarkAppInitFirstTopicCreated(userId: UserId): Boolean {

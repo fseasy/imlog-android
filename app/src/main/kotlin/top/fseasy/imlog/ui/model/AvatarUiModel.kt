@@ -10,7 +10,7 @@ import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.WriteWith
 import timber.log.Timber
 import top.fseasy.imlog.R
-import top.fseasy.imlog.data.mapper.toNioPathOrThrow
+import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
 import top.fseasy.imlog.data.util.NioPathParceler
 import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.PresetAvatar
@@ -18,7 +18,7 @@ import top.fseasy.imlog.domain.model.TopicPresetAvatar
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.UserPresetAvatar
 import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
-import top.fseasy.imlog.domain.util.defaultJson
+import top.fseasy.imlog.data.commonmain.util.defaultJson
 import java.nio.file.Path
 import kotlin.io.path.name
 

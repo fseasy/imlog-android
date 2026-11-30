@@ -7,12 +7,12 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import timber.log.Timber
-import top.fseasy.imlog.domain.model.FinishSendingFileWorkerPayload
+import top.fseasy.imlog.data.commonmain.util.defaultJson
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.FinishSendAttachmentMessagePayload
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendAttachmentUseCaseFactory
-import top.fseasy.imlog.domain.util.defaultJson
 
 @HiltWorker
-class FinishSendingFileMessageWorker
+class FinishSendAttachmentMessageWorker
 @AssistedInject
 constructor(
     @Assisted context: Context,
@@ -20,7 +20,7 @@ constructor(
     private val sendUseCaseFactory: SendAttachmentUseCaseFactory,
 ) : CoroutineWorker(appContext = context, workerParams) {
 
-  suspend fun executeUseCase(payload: FinishSendingFileWorkerPayload) {
+  suspend fun executeUseCase(payload: FinishSendAttachmentMessagePayload) {
     sendUseCaseFactory.get(payload.messageType).runBackground(payload)
   }
 
@@ -28,9 +28,14 @@ constructor(
     val serializedPayload =
         inputData.getString(KEY_INPUT_PAYLOAD)
             ?: return failureWithLog("InputData: no payload found")
-    val payload: FinishSendingFileWorkerPayload =
+    val payload =
         try {
-          defaultJson.decodeFromString(serializedPayload)
+          defaultJson
+              .decodeFromString(
+                  FinishSendAttachmentMessagePayloadDto.serializer(),
+                  serializedPayload,
+              )
+              .toDomain()
         } catch (e: Exception) {
           return failureWithLog(
               "Failed to deserialize payload: $serializedPayload",

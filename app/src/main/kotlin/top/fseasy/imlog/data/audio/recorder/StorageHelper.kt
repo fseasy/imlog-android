@@ -3,7 +3,7 @@ package top.fseasy.imlog.data.audio.recorder
 import android.content.Context
 import android.os.StatFs
 import java.io.File
-import top.fseasy.imlog.data.mapper.toNioPathOrThrow
+import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
 import top.fseasy.imlog.domain.model.StoragePathModel
 
 fun syncGetAvailableBytes(dir: File): Long {

@@ -16,14 +16,14 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
-import top.fseasy.imlog.data.mapper.ensureDirectorUri
-import top.fseasy.imlog.data.mapper.ensureFileUri
-import top.fseasy.imlog.data.mapper.findUriOrThrow
-import top.fseasy.imlog.data.mapper.toAbsolutePathWithoutCreating
-import top.fseasy.imlog.data.mapper.toAbsolutePathsWithoutCreating
-import top.fseasy.imlog.data.mapper.toFile
-import top.fseasy.imlog.data.mapper.toNioPathOrThrow
-import top.fseasy.imlog.data.mapper.toUri
+import top.fseasy.imlog.data.mapper.pathmodel.ensureDirectorUri
+import top.fseasy.imlog.data.mapper.pathmodel.ensureFileUri
+import top.fseasy.imlog.data.mapper.pathmodel.findUriOrThrow
+import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePath
+import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePaths
+import top.fseasy.imlog.data.mapper.pathmodel.toFile
+import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
+import top.fseasy.imlog.data.mapper.pathmodel.toUri
 import top.fseasy.imlog.data.mapper.toUriOrNull
 import top.fseasy.imlog.data.mapper.toUriStr
 import top.fseasy.imlog.data.model.syncAppendContent
@@ -39,16 +39,16 @@ import top.fseasy.imlog.data.util.syncDeleteFile as syncDeleteJavaFile
 import top.fseasy.imlog.data.util.writeData2Uri
 import top.fseasy.imlog.domain.FileIoException
 import top.fseasy.imlog.domain.PathResolveException
-import top.fseasy.imlog.domain.model.AbsolutePathModel
-import top.fseasy.imlog.domain.model.AudioMetadata
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import top.fseasy.imlog.domain.model.FileCopyResult
 import top.fseasy.imlog.domain.model.FileDeleteResult
-import top.fseasy.imlog.domain.model.GenericFileMetadata
-import top.fseasy.imlog.domain.model.ImageMetadata
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.VideoMetadata
+import top.fseasy.imlog.domain.model.message.AudioMetadata
+import top.fseasy.imlog.domain.model.message.GenericFileMetadata
+import top.fseasy.imlog.domain.model.message.ImageMetadata
+import top.fseasy.imlog.domain.model.message.VideoMetadata
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 
@@ -62,6 +62,12 @@ constructor(
 ) : StorageRepository {
 
   private val storageUriCache = mutableMapOf<UserId, Uri?>()
+
+  override suspend fun getSharedStorageRootUri(userId: UserId): UriStr? = runSuspendCatching {
+    getSharedStorageRootUriWithCache(userId)?.toUriStr()
+  }
+      .onFailure { e -> Timber.w(e, "get SharedStorageRootUri for uid=$userId") }
+      .getOrNull()
 
   /**
    * 1. try to get from cache 2. else get from DB (run in IO thread) currently it's a private
@@ -108,7 +114,7 @@ constructor(
   override suspend fun resolvePathOrThrow(
       storagePath: StoragePathModel,
   ): List<AbsolutePathModel> =
-      storagePath.toAbsolutePathsWithoutCreating(
+      storagePath.toAbsolutePaths(
           ::getSharedStorageRootUriWithCache,
           context,
       )
@@ -116,7 +122,7 @@ constructor(
   /** @throws top.fseasy.imlog.domain.PathResolveException */
   override fun resolveInternalPathOrThrow(
       internalStoragePath: StoragePathModel.Internal,
-  ): AbsolutePathModel.AppPathModel = internalStoragePath.toAbsolutePathWithoutCreating(context)
+  ): AbsolutePathModel.AppPathModel = internalStoragePath.toAbsolutePath(context)
 
   /**
    * @throws top.fseasy.imlog.domain.PathResolveException
@@ -125,7 +131,7 @@ constructor(
   override suspend fun resolveSharedPathOrThrow(
       sharedStoragePath: StoragePathModel.Shared,
   ): AbsolutePathModel.UriStrModel =
-      sharedStoragePath.toAbsolutePathWithoutCreating(::getSharedStorageRootUriWithCache, context)
+      sharedStoragePath.toAbsolutePath(::getSharedStorageRootUriWithCache, context)
 
   override suspend fun getDisplayNameOrDefault(uriStr: UriStr, defaultName: String): String =
       uriStr.toUriOrNull()?.let {
@@ -439,11 +445,11 @@ constructor(
       }
 
   override suspend fun deleteFiles(
-      filePath: List<StoragePathModel>,
+      filePaths: List<StoragePathModel>,
   ): Boolean =
       withContext(dispatcher) {
         var resolveAllSuccess = true
-        val absolutePaths = filePath.flatMap { p ->
+        val absolutePaths = filePaths.flatMap { p ->
           try {
             resolvePathOrThrow(p)
           } catch (e: PathResolveException) {

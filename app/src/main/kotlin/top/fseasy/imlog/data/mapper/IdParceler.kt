@@ -2,7 +2,7 @@ package top.fseasy.imlog.data.mapper
 
 import android.os.Parcel
 import kotlinx.parcelize.Parceler
-import top.fseasy.imlog.domain.model.MessageId
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 

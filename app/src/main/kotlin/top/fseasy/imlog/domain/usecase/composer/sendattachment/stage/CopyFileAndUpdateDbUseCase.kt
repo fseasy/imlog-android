@@ -5,7 +5,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import top.fseasy.imlog.domain.model.FileCopyResult
-import top.fseasy.imlog.domain.model.MessageId
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId

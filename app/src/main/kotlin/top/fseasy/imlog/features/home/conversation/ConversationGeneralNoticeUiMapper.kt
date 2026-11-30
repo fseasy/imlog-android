@@ -1,16 +1,14 @@
 package top.fseasy.imlog.features.home.conversation
 
 import android.content.res.Resources
-import androidx.annotation.StringRes
 import top.fseasy.imlog.R
 
 fun GeneralNotice.toMessage(resources: Resources): String {
-  return resources.getString(toResId())
-}
-
-@StringRes
-fun GeneralNotice.toResId(): Int {
   return when (this) {
-    GeneralNotice.FailedToResolveFile -> R.string.term_failed_to_resolve_file
+    GeneralNotice.FailedToResolveFile -> resources.getString(R.string.term_failed_to_resolve_file)
+
+    is GeneralNotice.FailedToResolveFileWithName -> {
+      resources.getString(R.string.prefix_failed_to_resolve_file_with_name, this.displayName)
+    }
   }
 }

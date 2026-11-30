@@ -3,8 +3,8 @@ package top.fseasy.imlog.domain.usecase.composer.sendattachment.stage
 import javax.inject.Inject
 import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.FileMetadataUnion
-import top.fseasy.imlog.domain.model.MessageId
-import top.fseasy.imlog.domain.model.MessageType
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.RetryModel
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId

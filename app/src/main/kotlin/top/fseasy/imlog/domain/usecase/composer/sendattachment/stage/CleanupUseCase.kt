@@ -3,8 +3,8 @@ package top.fseasy.imlog.domain.usecase.composer.sendattachment.stage
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import top.fseasy.imlog.domain.model.FileDeleteResult
-import top.fseasy.imlog.domain.model.MessageId
-import top.fseasy.imlog.domain.model.MessageProcessingErrorStage
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository

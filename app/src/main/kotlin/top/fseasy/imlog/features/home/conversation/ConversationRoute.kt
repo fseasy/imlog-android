@@ -18,6 +18,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.features.home.conversation.composer.COMPOSER_MIN_ACTION_HEIGHT_IN_DP
 import top.fseasy.imlog.features.home.conversation.composer2.Composer2ViewModel
 import top.fseasy.imlog.features.home.conversation.composer2.classic.ClassicComposer
@@ -45,7 +47,8 @@ import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
 import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainer
 import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainerUiModel
 import top.fseasy.imlog.features.home.conversation.timeline.MessageTimeline
-import top.fseasy.imlog.ui.commonmain.LocalExternalFileOpener
+import top.fseasy.imlog.ui.commonmain.LocalCurrentUserId
+import top.fseasy.imlog.ui.commonmain.LocalExternalFileActions
 import top.fseasy.imlog.ui.components.overlaylayout.OverlayLayout
 import top.fseasy.imlog.ui.util.DefaultSnackbarController
 import top.fseasy.imlog.ui.util.LocalSnackbarController
@@ -54,42 +57,60 @@ import top.fseasy.imlog.ui.util.ObserveAsEvents
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun ConversationRoute(
+    topicId: TopicId,
+    userId: UserId = LocalCurrentUserId.current,
     onNavigateBack: () -> Unit,
     onSettingsClick: (TopicId) -> Unit,
-    viewModel: ConversationViewModel = hiltViewModel(),
+    viewModel: ConversationViewModel =
+        hiltViewModel<ConversationViewModel, ConversationViewModel.Factory>(
+            key = "conversation-vm-${topicId.value}-${userId.value}",
+        ) { factory ->
+          factory.create(userId = userId, topicId = topicId)
+        },
     // Manage composer viewmodel here as we need to call its clearInputMode
-    composerViewModel: Composer2ViewModel = hiltViewModel(),
+    composerViewModel: Composer2ViewModel =
+        hiltViewModel<Composer2ViewModel, Composer2ViewModel.Factory>(
+            key = "composer-vm-${topicId.value}-${userId.value}",
+        ) { factory ->
+          factory.create(
+              userId = userId,
+              topicId = topicId,
+              onSendUiEvent = viewModel::onSendUiEvent,
+          )
+        },
 ) {
-  val topicName =
-      (viewModel.contextStateFlow.collectAsStateWithLifecycle().value as? ContextState.Success)
-          ?.topic
-          ?.name
+  val basicUiStateHolder = viewModel.basicUiStateFlow.collectAsStateWithLifecycle()
+  val topicName by remember {
+    derivedStateOf {
+      (basicUiStateHolder.value as? ConversationBasicUiState.Success)?.topic?.name
+    }
+  }
+
   val focusManager = LocalFocusManager.current
 
   // Used to close composer and reset composer input mode. It has to be set in the parent level of
   // the composer
-  val handleComposerDismiss = {
-    focusManager.clearFocus()
-    composerViewModel.clearInputMode()
-  }
+  val handleComposerDismiss: () -> Unit =
+      remember(focusManager, composerViewModel) {
+        {
+          focusManager.clearFocus()
+          composerViewModel.clearInputMode()
+        }
+      }
 
   val snackbarHostState = remember { SnackbarHostState() }
-  val context = LocalContext.current
   val resources = LocalResources.current
-  // MessageUiModel supports parcelable, so it's ok to use rememberSavable!
+  // FullScreenContainerUiModel supports parcelable, so it's ok to use rememberSavable!
   var currentFullScreenViewMessage by
-      rememberSaveable() { mutableStateOf<FullScreenContainerUiModel?>(null) }
-  val externalFileOpener = LocalExternalFileOpener.current
+      rememberSaveable(userId, topicId) { mutableStateOf<FullScreenContainerUiModel?>(null) }
+  val externalFileActions = LocalExternalFileActions.current
   // Effect listener, belongs to Smart level
   ObserveAsEvents(viewModel.uiEvents, viewModel) { event ->
     when (event) {
-      is ConversationUiEvent.OpenSharedFile -> {
-        externalFileOpener.openSharedFile(event.path)
-      }
-
-      is ConversationUiEvent.SetFullScreenViewMessage -> {
-        currentFullScreenViewMessage = event.fullScreenMessage
-      }
+      is ConversationUiEvent.OpenFileWithChooser ->
+          launchLatest("externalFile") {
+            externalFileActions.openFile(event.path)
+          }
 
       is ConversationUiEvent.ShowVoiceRecordingNotice -> {
         launchLatest("snackbar") {
@@ -98,51 +119,66 @@ fun ConversationRoute(
         }
       }
       is ConversationUiEvent.ShowVoiceDraftRecoveryNotice -> {
-        launchLatest("snackbar") {
+        // will open audio if it has quarantined file, so use `externalFile`
+        launchLatest("externalFile") {
           val message = event.notice.toMessage(resources)
           val actionLabel = event.notice.toActionLabel(resources)
           val result =
               snackbarHostState.showSnackbar(message, actionLabel, withDismissAction = true)
-          if (result == SnackbarResult.ActionPerformed && actionLabel != null) {
-            externalFileOpener.openSharedAudio(event.notice.quarantinedFilePath!!)
+          val quarantinedFilePath = event.notice.quarantinedFilePath
+          if (
+              result == SnackbarResult.ActionPerformed &&
+                  actionLabel != null &&
+                  // In fact, actionLabel != null => quarantinedFilePath != null. But we have to
+                  // write it down here
+                  quarantinedFilePath != null
+          ) {
+            externalFileActions.openAudio(quarantinedFilePath)
           }
         }
       }
-      is ConversationUiEvent.ShowGeneralNotice -> launchLatest {
-        val message = event.notice.toMessage(resources)
-        snackbarHostState.showSnackbar(message)
-      }
+      is ConversationUiEvent.ShowGeneralNotice ->
+          launchLatest("snackbar") {
+            val message = event.notice.toMessage(resources)
+            snackbarHostState.showSnackbar(message)
+          }
     }
   }
 
-  val mediaPlaybackStateAndAction =
-      MediaPlaybackStateAndAction(
-          activePlaybackStateHolder =
-              viewModel.activeMediaPlaybackState.collectAsStateWithLifecycle(),
-          activePlayPositionHolder =
-              viewModel.activeMediaPlayPosition.collectAsStateWithLifecycle(),
-          inactivePlayPositionGetter = viewModel::getMediaCachedPlayPosition,
-          onTogglePlay = viewModel::toggleMediaPlay,
-          onSeek = viewModel::seekMedia,
-          onCyclePlaybackSpeed = viewModel::cycleMediaPlaybackSpeed,
-      )
+  val activeStateHolder = viewModel.activeMediaPlaybackState.collectAsStateWithLifecycle()
+  val activePositionHolder = viewModel.activeMediaPlayPosition.collectAsStateWithLifecycle()
+
+  val playbackBridge =
+      remember(viewModel, activeStateHolder, activePositionHolder) {
+        MediaPlaybackUiBridge(
+            activePlaybackState = { activeStateHolder.value }, // 外层未调用 Lambda，依然零重组
+            activePlayPositionProvider = { activePositionHolder.value }, // 延迟到最内层才读取
+            getCachedPosition = viewModel::getMediaCachedPlayPosition,
+            onTogglePlay = viewModel::toggleMediaPlay,
+            onSeek = viewModel::seekMedia,
+            onCycleSpeed = viewModel::cycleMediaPlaybackSpeed,
+            videoSurfaceSource = viewModel.videoSurfaceSource,
+        )
+      }
 
   val showFullScreenMessage =
-      ShowFullScreenMessageUiModelAction(
-          showImage = { message ->
-            handleComposerDismiss() // first close the composer if opened
-            viewModel.showImageLikeFullScreenMessage(message)
-          },
-          showVideo = { message ->
-            handleComposerDismiss() // first close the composer if opened
-            viewModel.showImageLikeFullScreenMessage(message)
-          },
-          // It's trivial, just do it in UI side
-          showTextSelection = { textMessage ->
-            handleComposerDismiss()
-            currentFullScreenViewMessage = FullScreenContainerUiModel.TextSelection(textMessage)
-          },
-      )
+      remember(handleComposerDismiss) {
+        ShowFullScreenMessageUiModelAction(
+            showImage = { messageId ->
+              handleComposerDismiss() // first close the composer if opened
+              currentFullScreenViewMessage = FullScreenContainerUiModel.ImageShow(messageId)
+            },
+            showVideo = { messageId ->
+              handleComposerDismiss()
+              currentFullScreenViewMessage = FullScreenContainerUiModel.VideoShow(messageId)
+            },
+            showTextSelection = { messageId, text ->
+              handleComposerDismiss()
+              currentFullScreenViewMessage =
+                  FullScreenContainerUiModel.TextSelection(messageId, text)
+            },
+        )
+      }
 
   val scope = rememberCoroutineScope()
   val snackbarController =
@@ -157,7 +193,7 @@ fun ConversationRoute(
         onDismissFinished = { currentFullScreenViewMessage = null },
         content = {
           ConversationContent(
-              topicId = viewModel.topicId,
+              topicId = topicId,
               topicName = topicName,
               // proxy to composer viewModel to handle the inputMode correctly and then navigate
               // back
@@ -169,7 +205,7 @@ fun ConversationRoute(
                     onTapEmptyArea = handleComposerDismiss,
                     onDragList = handleComposerDismiss,
                     onShowFullScreenMessage = showFullScreenMessage,
-                    mediaPlaybackStateAndAction = mediaPlaybackStateAndAction,
+                    mediaPlaybackUiBridge = playbackBridge,
                     onOpenFile = viewModel::createOpenFileIntentForGenericFileMessage,
                     modifier = modifier,
                 )
@@ -187,8 +223,7 @@ fun ConversationRoute(
     ) { fullScreenViewMessage ->
       FullScreenContainer(
           model = fullScreenViewMessage,
-          player = viewModel.player,
-          mediaPlaybackStateAndAction = mediaPlaybackStateAndAction,
+          mediaPlaybackUiBridge = playbackBridge,
       )
     }
   }

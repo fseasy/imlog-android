@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.repository
+package top.fseasy.imlog.data.commonmain.util
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch

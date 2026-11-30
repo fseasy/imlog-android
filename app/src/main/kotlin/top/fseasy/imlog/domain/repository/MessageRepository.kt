@@ -1,24 +1,29 @@
 package top.fseasy.imlog.domain.repository
 
 import androidx.paging.PagingData
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
-import top.fseasy.imlog.domain.model.FileMetadataUnion
-import top.fseasy.imlog.domain.model.MessageId
-import top.fseasy.imlog.domain.model.MessageProcessingErrorStage
-import top.fseasy.imlog.domain.model.MessageType
 import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.StoragePathModel
-import top.fseasy.imlog.domain.model.TimelineMessage
 import top.fseasy.imlog.domain.model.TopicId
-import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
-import kotlin.time.Instant
+import top.fseasy.imlog.domain.model.message.AttachmentMetadata
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
+import top.fseasy.imlog.domain.model.message.MessageType
+import top.fseasy.imlog.domain.model.message.TimelineMessage
+
+
+data class RawFileStorageKey(val filename: String, val createdAt: Instant)
 
 interface MessageRepository {
   /** NOTE: now we are dependent on paging-common, so it's ok for KMP */
-  fun pagedTopicMessages(topicId: TopicId): Flow<PagingData<TimelineMessage>>
+  fun pagedTopicMessages(signInUserId: UserId, topicId: TopicId): Flow<PagingData<TimelineMessage>>
 
   fun observeStatistics(senderId: UserId): Flow<Statistics>
+
+  /** Main-thread safe: Run in IO */
+  suspend fun getRawFileStorageKey(messageId: MessageId): RawFileStorageKey?
 
   fun syncInsertTextMessage(
       topicId: TopicId,
@@ -46,7 +51,7 @@ interface MessageRepository {
       type: MessageType,
       quotedMessageId: MessageId?,
       createdAt: Instant,
-      fileMetadata: FileMetadataUnion,
+      metadata: AttachmentMetadata,
   ): MessageId
 
   fun syncInsertInitialAttachmentProcessingTaskState(

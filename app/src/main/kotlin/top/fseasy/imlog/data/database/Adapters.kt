@@ -1,20 +1,21 @@
 package top.fseasy.imlog.data.database
 
 import app.cash.sqldelight.ColumnAdapter
+import kotlin.time.Duration.Companion.milliseconds
+import timber.log.Timber
+import top.fseasy.imlog.data.commonmain.audio.WaveformCodec5Bit
+import top.fseasy.imlog.data.commonmain.mapper.createAvatarAdapter
+import top.fseasy.imlog.data.commonmain.util.defaultJson
 import top.fseasy.imlog.data.model.VoiceDraftEntity
-import top.fseasy.imlog.domain.model.AvatarModel
-import top.fseasy.imlog.domain.model.MessageDraft
-import top.fseasy.imlog.domain.model.MessageId
-import top.fseasy.imlog.domain.model.MessageType
+import top.fseasy.imlog.domain.audio.Waveform
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.TopicMemberRole
 import top.fseasy.imlog.domain.model.TopicPresetAvatar
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.UserPresetAvatar
-import top.fseasy.imlog.domain.model.serialize
-import top.fseasy.imlog.domain.util.defaultJson
-import top.fseasy.imlog.ui.model.toAvatarModelOrNull
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.message.MessageType
 
 val userIdAdapter =
     object : ColumnAdapter<UserId, String> {
@@ -23,27 +24,14 @@ val userIdAdapter =
       override fun encode(value: UserId): String = value.value
     }
 
-val userAvatarModelAdapter =
-    object : ColumnAdapter<AvatarModel<UserPresetAvatar>, String> {
-      override fun decode(databaseValue: String): AvatarModel<UserPresetAvatar> =
-          databaseValue.toAvatarModelOrNull() ?: AvatarModel.Preset.default()
-
-      override fun encode(value: AvatarModel<UserPresetAvatar>): String = value.serialize()
-    }
+val userAvatarModelAdapter = createAvatarAdapter<UserPresetAvatar>()
+val topicAvatarModelAdapter = createAvatarAdapter<TopicPresetAvatar>()
 
 val topicIdAdapter =
     object : ColumnAdapter<TopicId, String> {
       override fun decode(databaseValue: String): TopicId = TopicId(databaseValue)
 
       override fun encode(value: TopicId): String = value.value
-    }
-
-val topicAvatarModelAdapter =
-    object : ColumnAdapter<AvatarModel<TopicPresetAvatar>, String> {
-      override fun decode(databaseValue: String): AvatarModel<TopicPresetAvatar> =
-          databaseValue.toAvatarModelOrNull() ?: AvatarModel.Preset.default()
-
-      override fun encode(value: AvatarModel<TopicPresetAvatar>): String = value.serialize()
     }
 
 val topicMemberRoleAdapter =
@@ -64,7 +52,13 @@ val messageIdAdapter =
 val messageTypeAdapter =
     object : ColumnAdapter<MessageType, String> {
       override fun decode(databaseValue: String): MessageType =
-          MessageType.fromValueOrDefault(databaseValue)
+          MessageType.fromValueOrNull(databaseValue)
+              ?: run {
+                Timber.w(
+                    "Invalid message type: $databaseValue, fallback to ${MessageType.defaultType}",
+                )
+                MessageType.defaultType
+              }
 
       override fun encode(value: MessageType): String = value.value
     }
@@ -95,4 +89,27 @@ val intAdapter =
       override fun decode(databaseValue: Long): Int = databaseValue.toInt()
 
       override fun encode(value: Int): Long = value.toLong()
+    }
+
+val instantAdapter =
+    object : ColumnAdapter<kotlin.time.Instant, Long> {
+      override fun decode(databaseValue: Long): kotlin.time.Instant =
+          kotlin.time.Instant.fromEpochMilliseconds(databaseValue)
+
+      override fun encode(value: kotlin.time.Instant): Long = value.toEpochMilliseconds()
+    }
+
+val durationAdapter =
+    object : ColumnAdapter<kotlin.time.Duration, Long> {
+      override fun decode(databaseValue: Long): kotlin.time.Duration = databaseValue.milliseconds
+
+      override fun encode(value: kotlin.time.Duration): Long = value.inWholeMilliseconds
+    }
+
+val waveformAdapter =
+    object : ColumnAdapter<Waveform, ByteArray> {
+      override fun decode(databaseValue: ByteArray): Waveform =
+          WaveformCodec5Bit.unpack(databaseValue)
+
+      override fun encode(value: Waveform): ByteArray = WaveformCodec5Bit.pack(value)
     }

@@ -42,6 +42,10 @@ fun createSqlDelightDb(context: Context): SqlDelightDb {
               quoted_message_idAdapter = messageIdAdapter,
               widthAdapter = intAdapter,
               heightAdapter = intAdapter,
+              waveformAdapter = waveformAdapter,
+              created_atAdapter = instantAdapter,
+              durationAdapter = durationAdapter,
+              attributes_updated_atAdapter = instantAdapter,
           ),
       topic_message_stateAdapter =
           TopicMessageStateAdapter(

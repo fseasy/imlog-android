@@ -1,9 +1,9 @@
 package top.fseasy.imlog.domain.repository
 
-import top.fseasy.imlog.domain.model.FinishSendingFileWorkerPayload
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.FinishSendAttachmentMessagePayload
 
 interface BackgroundTaskRunner {
-  suspend fun finishSendingAttachmentMessage(
-      payload: FinishSendingFileWorkerPayload,
+  suspend fun finishSendAttachmentMessage(
+    payload: FinishSendAttachmentMessagePayload,
   )
 }

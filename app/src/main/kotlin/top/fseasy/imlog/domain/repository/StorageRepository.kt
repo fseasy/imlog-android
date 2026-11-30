@@ -1,15 +1,15 @@
 package top.fseasy.imlog.domain.repository
 
-import top.fseasy.imlog.domain.model.AbsolutePathModel
-import top.fseasy.imlog.domain.model.AudioMetadata
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
+import top.fseasy.imlog.domain.model.message.AudioMetadata
 import top.fseasy.imlog.domain.model.FileCopyResult
 import top.fseasy.imlog.domain.model.FileDeleteResult
-import top.fseasy.imlog.domain.model.GenericFileMetadata
-import top.fseasy.imlog.domain.model.ImageMetadata
+import top.fseasy.imlog.domain.model.message.GenericFileMetadata
+import top.fseasy.imlog.domain.model.message.ImageMetadata
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.VideoMetadata
+import top.fseasy.imlog.domain.model.message.VideoMetadata
 
 data class SavedMedia(
     val filename: String,
@@ -53,6 +53,8 @@ interface StorageRepository {
       userId: UserId,
       uriStr: UriStr?,
   ): Result<Unit>
+
+  suspend fun getSharedStorageRootUri(userId: UserId): UriStr?
 
   /** Run in IO. No exception will be thrown. (all will be swallowed and return default) */
   suspend fun getDisplayNameOrDefault(uriStr: UriStr, defaultName: String): String
@@ -197,7 +199,7 @@ interface StorageRepository {
    * @throws kotlinx.coroutines.CancellationException
    */
   suspend fun deleteFiles(
-      filePath: List<StoragePathModel>,
+    filePaths: List<StoragePathModel>,
   ): Boolean
 
   /**

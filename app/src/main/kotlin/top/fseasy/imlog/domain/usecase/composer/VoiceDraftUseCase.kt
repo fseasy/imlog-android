@@ -158,48 +158,40 @@ class VoiceDraftUseCase(
         }
       }
 
-  /** delete all possible files. */
-  suspend fun deleteDraftFiles(draft: VoiceDraft) =
-      withContext(Dispatchers.IO + NonCancellable) {
-        when (draft) {
-          is VoiceDraft.ActiveRecording.Appending -> {
-            storageRepository.deleteFile(draft.recordingFilePath)
-            storageRepository.deleteFile(draft.base.filePath)
-          }
-          is VoiceDraft.ActiveRecording.Base ->
-              storageRepository.deleteFile(draft.recordingFilePath)
-          is VoiceDraft.Committed -> storageRepository.deleteFile(draft.detail.filePath)
-        }
-      }
-
   suspend fun saveDraftToDb(userId: UserId, topicId: TopicId, draft: VoiceDraft?): Boolean =
       topicRepository.setMessageDraftVoiceContent(userId, topicId = topicId, draft = draft)
 
-  /** 进入聊天页面时调用： 读取、校验并自愈语音草稿，确保输出的 draft 要么为 null，要么是可直接播放/发送的 Committed。 */
+  /**
+   * 进入聊天页面时调用： 读取、校验并自愈语音草稿，确保输出的 draft 要么为 null，要么是可直接播放/发送的 Committed。
+   *
+   * Main-thread safe.
+   */
   suspend fun prepareVoiceDraftOnEnter(
       userId: UserId,
       topicId: TopicId,
-  ): PreparedVoiceDraft {
-    return when (val loaded = topicRepository.getMessageVoiceDraft(userId, topicId)) {
-      LoadedVoiceDraft.None -> PreparedVoiceDraft(draft = null)
+  ): PreparedVoiceDraft =
+      withContext(Dispatchers.IO) {
+        when (val loaded = topicRepository.getMessageVoiceDraft(userId, topicId)) {
+          LoadedVoiceDraft.None -> PreparedVoiceDraft(draft = null)
 
-      LoadedVoiceDraft.Corrupted.Json -> {
-        saveDraftToDb(userId, topicId = topicId, draft = null)
-        PreparedVoiceDraft(
-            draft = null,
-            recoveryNotice = DraftRecoveryNotice.VoiceDraftCorrupted(quarantinedFilePath = null),
-        )
-      }
+          LoadedVoiceDraft.Corrupted.Json -> {
+            saveDraftToDb(userId, topicId = topicId, draft = null)
+            PreparedVoiceDraft(
+                draft = null,
+                recoveryNotice =
+                    DraftRecoveryNotice.VoiceDraftCorrupted(quarantinedFilePath = null),
+            )
+          }
 
-      is LoadedVoiceDraft.Corrupted.WaveformUnpack -> {
-        recoverFromWaveformUnpackFailure(userId, topicId, loaded)
-      }
+          is LoadedVoiceDraft.Corrupted.WaveformUnpack -> {
+            recoverFromWaveformUnpackFailure(userId, topicId, loaded)
+          }
 
-      is LoadedVoiceDraft.Valid -> {
-        reconcileValidVoiceDraft(userId, topicId, loaded.draft)
+          is LoadedVoiceDraft.Valid -> {
+            reconcileValidVoiceDraft(userId, topicId, loaded.draft)
+          }
+        }
       }
-    }
-  }
 
   /**
    * 仅 DB 里的 waveform5BitBase64 损坏，但文件名还在： 利用 recoverPending 重新扫描 base 音频文件并重建 Waveform，尽量做到无感自愈。
@@ -350,8 +342,7 @@ class VoiceDraftUseCase(
         // 先更新 DB 指向新合并的文件，再删除旧源片段，确保崩溃安全
         withContext(Dispatchers.IO + NonCancellable) {
           saveDraftToDb(userId, topicId, committed)
-          storageRepository.deleteFile(appending.base.filePath)
-          storageRepository.deleteFile(appending.recordingFilePath)
+          storageRepository.deleteFiles(getFilesToDeleteWhenDiscard(appending))
         }
         PreparedVoiceDraft(draft = committed)
       }
@@ -457,5 +448,14 @@ class VoiceDraftUseCase(
           filesToDelete = listOf(draft.recordingFilePath),
       )
     }
+
+    /** Pure CPU. No Exception */
+    fun getFilesToDeleteWhenDiscard(draft: VoiceDraft): List<StoragePathModel.Internal> =
+        when (draft) {
+          is VoiceDraft.ActiveRecording.Appending ->
+              listOf(draft.base.filePath, draft.recordingFilePath)
+          is VoiceDraft.ActiveRecording.Base -> listOf(draft.recordingFilePath)
+          is VoiceDraft.Committed -> listOf(draft.detail.filePath)
+        }
   }
 }

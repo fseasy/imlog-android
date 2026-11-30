@@ -14,7 +14,7 @@ import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.audio.AdtsDraftScanner
 import top.fseasy.imlog.data.commonmain.audio.AdtsPendingScanResult
 import top.fseasy.imlog.data.commonmain.audio.AdtsQuickCheckResult
-import top.fseasy.imlog.data.mapper.toFile
+import top.fseasy.imlog.data.mapper.pathmodel.toFile
 import top.fseasy.imlog.domain.PathResolveException
 import top.fseasy.imlog.domain.audio.AppendMergeResult
 import top.fseasy.imlog.domain.audio.AudioRecordResult

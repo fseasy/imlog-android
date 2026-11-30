@@ -37,7 +37,7 @@ import com.google.accompanist.permissions.rememberPermissionState
 import kotlinx.coroutines.yield
 import timber.log.Timber
 import top.fseasy.imlog.R
-import top.fseasy.imlog.domain.model.MessageType
+import top.fseasy.imlog.domain.model.message.MessageType
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalPermissionsApi::class)
 @Composable

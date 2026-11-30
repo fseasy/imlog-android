@@ -9,10 +9,22 @@ import java.io.FileOutputStream
 import java.io.IOException
 import timber.log.Timber
 import top.fseasy.imlog.data.constants.FILE_PROVIDER_AUTHORITIES
+import top.fseasy.imlog.domain.PathResolveException
 import top.fseasy.imlog.domain.model.FileDeleteResult
 
-fun File.toFileProviderUri(context: Context): Uri =
-    FileProvider.getUriForFile(context, FILE_PROVIDER_AUTHORITIES, this)
+/**
+ * Pure CPU.
+ *
+ * 整个过程不打开文件、不读写磁盘、不走 Binder/IPC，也不检查文件是否真实存在。它是同步、快速、无阻塞的。
+ *
+ * @throws PathResolveException
+ */
+fun File.toFileProviderUriOrThrow(context: Context): Uri =
+    try {
+      FileProvider.getUriForFile(context, FILE_PROVIDER_AUTHORITIES, this)
+    } catch (e: IllegalArgumentException) {
+      throw PathResolveException("File to Uri failed: $e", e)
+    }
 
 /**
  * Append multiple sub path segments to base File. No io, pure CPU operations.

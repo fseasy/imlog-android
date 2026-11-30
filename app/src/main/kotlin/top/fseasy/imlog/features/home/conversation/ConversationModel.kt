@@ -1,33 +1,30 @@
 package top.fseasy.imlog.features.home.conversation
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.State
 import kotlin.time.Duration
-import top.fseasy.imlog.data.util.MediaPlaybackState
-import top.fseasy.imlog.domain.model.MessageId
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.Topic
-import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.player.MediaPlaybackState
+import top.fseasy.imlog.domain.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.usecase.composer.DraftRecoveryNotice
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceRecordingNotice
-import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainerUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.MessageContentUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.MessageUiModel
 
-sealed interface ContextState {
-  @Immutable object Loading : ContextState
+sealed interface ConversationBasicUiState {
+  object Loading : ConversationBasicUiState
 
-  @Immutable data class Error(val reason: String) : ContextState
+  data class Error(val reason: String) : ConversationBasicUiState
 
-  @Immutable
   data class Success(
       val topic: Topic,
-      val currentUserId: UserId,
-  ) : ContextState
+  ) : ConversationBasicUiState
 }
 
 sealed interface GeneralNotice {
   data object FailedToResolveFile : GeneralNotice
+
+  data class FailedToResolveFileWithName(val displayName: String) : GeneralNotice
 }
 
 sealed interface ConversationUiEvent {
@@ -37,25 +34,25 @@ sealed interface ConversationUiEvent {
 
   data class ShowGeneralNotice(val notice: GeneralNotice) : ConversationUiEvent
 
-  data class OpenSharedFile(val path: StoragePathModel.Shared) : ConversationUiEvent
-
-  data class SetFullScreenViewMessage(val fullScreenMessage: FullScreenContainerUiModel) :
-      ConversationUiEvent
+  data class OpenFileWithChooser(val path: StoragePathModel) : ConversationUiEvent
 }
 
+data object EmptyVideoSurfaceSource : VideoSurfaceSource
+
 @Immutable
-data class MediaPlaybackStateAndAction(
-    val activePlaybackStateHolder: State<MediaPlaybackState>,
-    val activePlayPositionHolder: State<Duration>,
-    val inactivePlayPositionGetter: (MessageId) -> Duration,
-    val onTogglePlay: (MessageUiModel<MessageContentUiModel.AudioPlaySupported>) -> Unit,
-    val onSeek: (MessageUiModel<MessageContentUiModel.AudioPlaySupported>, ratio: Float) -> Unit,
-    val onCyclePlaybackSpeed: (MessageId) -> Unit,
+data class MediaPlaybackUiBridge(
+    val activePlaybackState: () -> MediaPlaybackState,
+    val activePlayPositionProvider: () -> Duration,
+    val getCachedPosition: (MediaPlaybackTarget) -> Duration,
+    val onTogglePlay: (MediaPlaybackTarget) -> Unit,
+    val onSeek: (MediaPlaybackTarget, Float) -> Unit,
+    val onCycleSpeed: (MediaPlaybackTarget) -> Unit,
+    val videoSurfaceSource: VideoSurfaceSource = EmptyVideoSurfaceSource,
 )
 
 @Immutable
 data class ShowFullScreenMessageUiModelAction(
-    val showImage: (MessageUiModel<MessageContentUiModel.Image>) -> Unit,
-    val showVideo: (MessageUiModel<MessageContentUiModel.Video>) -> Unit,
-    val showTextSelection: (MessageUiModel<MessageContentUiModel.Text>) -> Unit,
+    val showImage: (MessageId) -> Unit,
+    val showVideo: (MessageId) -> Unit,
+    val showTextSelection: (MessageId, text: String) -> Unit,
 )

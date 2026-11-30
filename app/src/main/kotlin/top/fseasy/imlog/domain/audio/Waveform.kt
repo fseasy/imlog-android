@@ -14,8 +14,10 @@ class Waveform(val bars: FloatArray) {
   /** 弹性重采样（供 UI 层调用以适配不同屏幕宽度、横竖屏） */
   fun resample(targetBarCount: Int): FloatArray {
     if (targetBarCount <= 0) return FloatArray(0)
-    if (bars.isEmpty()) return FloatArray(targetBarCount) { 0.1f }
-    if (bars.size == targetBarCount) return bars.copyOf()
+    if (bars.isEmpty()) return FloatArray(targetBarCount) { SILENCE_AMPLITUDE }
+    if (bars.size == targetBarCount) {
+      return FloatArray(bars.size) { i -> sanitizeAmplitude(bars[i]) }
+    }
 
     val result = FloatArray(targetBarCount)
     val step = (bars.size - 1).toFloat() / (targetBarCount - 1).coerceAtLeast(1)
@@ -25,21 +27,23 @@ class Waveform(val bars: FloatArray) {
       val low = exactIndex.toInt()
       val high = (low + 1).coerceAtMost(bars.lastIndex)
       val fraction = exactIndex - low
-      result[i] = bars[low] * (1f - fraction) + bars[high] * fraction
+      val lowVal = sanitizeAmplitude(bars[low])
+      val highVal = sanitizeAmplitude(bars[high])
+      result[i] = lowVal * (1f - fraction) + highVal * fraction
     }
     return result
   }
 
   fun appendWaveform(
-      oldDuration: Duration,
-      other: Waveform,
-      otherDuration: Duration,
+    oldDuration: Duration,
+    other: Waveform,
+    otherDuration: Duration,
   ) =
-      appendSegment(
-          oldDuration = oldDuration,
-          newRawAmplitudes = other.bars,
-          newDuration = otherDuration,
-      )
+    appendSegment(
+      oldDuration = oldDuration,
+      newRawAmplitudes = other.bars,
+      newDuration = otherDuration,
+    )
 
   /**
    * 将新音频片段的原始采样追加到当前波形之后。全程直接在 FloatArray 上运算，零编解码消耗。
@@ -47,24 +51,32 @@ class Waveform(val bars: FloatArray) {
    * Return a new Waveform instance.
    */
   fun appendSegment(
-      oldDuration: Duration,
-      newRawAmplitudes: FloatArray,
-      newDuration: Duration,
+    oldDuration: Duration,
+    newRawAmplitudes: FloatArray,
+    newDuration: Duration,
   ): Waveform {
-    val totalDuration = oldDuration + newDuration
+    val safeOldDuration = if (oldDuration > Duration.ZERO) oldDuration else Duration.ZERO
+    val safeNewDuration = if (newDuration > Duration.ZERO) newDuration else Duration.ZERO
+
+    val totalDuration = safeOldDuration + safeNewDuration
     val totalTargetBars = calculateTargetBars(totalDuration)
 
-    if (bars.isEmpty() || oldDuration <= Duration.ZERO) {
+    if (bars.isEmpty() || safeOldDuration <= Duration.ZERO) {
       return fromRawAmplitudes(newRawAmplitudes, totalTargetBars)
     }
-    if (newRawAmplitudes.isEmpty() || newDuration <= Duration.ZERO) {
+    if (newRawAmplitudes.isEmpty() || safeNewDuration <= Duration.ZERO) {
       return this
     }
 
-    // 1. 按精确时长比例分配柱子数量（避免 < 1s 的片段按整秒截断为 0）
+    // 1. 按精确时长比例分配柱子数量（防护 INFINITE / 溢出导致 NaN.roundToInt() 崩溃）
+    val oldMs = safeOldDuration.toDouble(DurationUnit.MILLISECONDS)
+    val totalMs = totalDuration.toDouble(DurationUnit.MILLISECONDS)
     val oldRatio =
-        oldDuration.toDouble(DurationUnit.MILLISECONDS) /
-            totalDuration.toDouble(DurationUnit.MILLISECONDS)
+      if (totalMs > 0.0 && totalMs.isFinite() && oldMs.isFinite()) {
+        (oldMs / totalMs).coerceIn(0.0, 1.0)
+      } else {
+        0.5
+      }
     val oldTargetBars = (oldRatio * totalTargetBars).roundToInt().coerceIn(1, totalTargetBars - 1)
     val newTargetBars = totalTargetBars - oldTargetBars
 
@@ -90,10 +102,14 @@ class Waveform(val bars: FloatArray) {
   }
 
   companion object {
+    const val MIN_AMPLITUDE = 0.05f
+    const val MAX_AMPLITUDE = 1.0f
+    const val SILENCE_AMPLITUDE = 0.1f
+
     val EMPTY = Waveform(FloatArray(0))
 
     fun getSilencePlaceholder(duration: Duration) =
-        Waveform(FloatArray(calculateTargetBars(duration)) { 0.1f })
+      Waveform(FloatArray(calculateTargetBars(duration)) { SILENCE_AMPLITUDE })
 
     /** 先在 Long 范围限制 [0, 70] 再转 Int，防止超长/INFINITE Duration 溢出. 输出范围 30 ～ 100 */
     fun calculateTargetBars(duration: Duration): Int {
@@ -106,7 +122,11 @@ class Waveform(val bars: FloatArray) {
     }
 
     fun fromRawAmplitudes(rawAmplitudes: FloatArray, duration: Duration) =
-        fromRawAmplitudes(rawAmplitudes, calculateTargetBars(duration))
+      fromRawAmplitudes(rawAmplitudes, calculateTargetBars(duration))
+
+    private fun sanitizeAmplitude(value: Float): Float {
+      return if (value.isNaN()) MIN_AMPLITUDE else value.coerceIn(MIN_AMPLITUDE, MAX_AMPLITUDE)
+    }
 
     private fun downsample(rawAmplitudes: FloatArray, targetBars: Int): FloatArray {
       if (rawAmplitudes.isEmpty() || targetBars <= 0) return FloatArray(0)
@@ -119,13 +139,17 @@ class Waveform(val bars: FloatArray) {
         var max = 0f
         if (start < end) {
           for (j in start until end) {
-            if (rawAmplitudes[j] > max) max = rawAmplitudes[j]
+            val v = rawAmplitudes[j]
+            if (!v.isNaN() && v > max) max = v
           }
         } else {
           val idx = start.coerceAtMost(rawAmplitudes.lastIndex)
-          max = if (idx >= 0) rawAmplitudes[idx] else 0f
+          if (idx >= 0) {
+            val v = rawAmplitudes[idx]
+            max = if (v.isNaN()) 0f else v
+          }
         }
-        sampled[i] = max.coerceIn(0.05f, 1f)
+        sampled[i] = sanitizeAmplitude(max)
       }
       return sampled
     }

@@ -1,47 +1,34 @@
 package top.fseasy.imlog.features.home.conversation
 
-import android.content.Context
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
-import androidx.navigation.toRoute
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
-import top.fseasy.imlog.data.mapper.toUriStr
-import top.fseasy.imlog.data.util.ExoPlayerStateHolder
-import top.fseasy.imlog.data.util.MediaInput
-import top.fseasy.imlog.domain.model.AbsolutePathModel
-import top.fseasy.imlog.domain.model.AuthState
-import top.fseasy.imlog.domain.model.MessageId
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.MessageContent
+import top.fseasy.imlog.domain.model.message.TimelineMessage
+import top.fseasy.imlog.domain.player.MediaPlaybackController
+import top.fseasy.imlog.domain.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
+import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
 import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
-import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainerUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.MessageContentUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.MessageUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.buildFileUri
-import top.fseasy.imlog.features.home.conversation.timeline.buildStoragePath
-import top.fseasy.imlog.features.home.conversation.timeline.narrow
-import top.fseasy.imlog.navigation.MainScreen
 
 /**
  * Conversation view model.
@@ -58,231 +45,119 @@ import top.fseasy.imlog.navigation.MainScreen
  * - mark topic read when init
  */
 @UnstableApi
-@HiltViewModel
+@HiltViewModel(assistedFactory = ConversationViewModel.Factory::class)
 class ConversationViewModel
 @Inject
 constructor(
-    savedStateHandle: SavedStateHandle,
+    @Assisted val userId: UserId,
+    @Assisted val topicId: TopicId,
     topicRepository: TopicRepository,
-    private val userRepository: UserRepository,
-    private val storagePathUseCase: StoragePathUseCase,
-    private val storageRepository: StorageRepository,
-    @param:ApplicationContext private val context: Context,
+    private val attachmentPathUseCase: AttachmentPathUseCase,
+    mediaPlaybackControllerFactory: MediaPlaybackController.Factory,
 ) : ViewModel() {
 
-  val topicId: TopicId = TopicId(savedStateHandle.toRoute<MainScreen.Conversation>().topicId)
-
-  init {
-    launchWithUserId { userId ->
-      runSuspendCatching { topicRepository.markTopicAsRead(userId = userId, topicId = topicId) }
-          .onFailure { e ->
-            Timber.w(e, "Failed to mark topic [$topicId] as read")
-          }
-          .onSuccess { isSuccess -> Timber.d("Mark topic as read result: $isSuccess") }
-    }
+  /** For Hilt injection on assisted param */
+  @AssistedFactory
+  interface Factory {
+    fun create(userId: UserId, topicId: TopicId): ConversationViewModel
   }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  val contextStateFlow: StateFlow<ContextState> =
-      combine(
-              userRepository.authState.filterIsInstance<AuthState.Authenticated>(),
-              topicRepository.observeTopicOrNull(topicId),
-          ) { authState, topic ->
-            when (topic) {
-              null -> ContextState.Error("Failed to load Topic for id: $topicId")
-              else ->
-                  ContextState.Success(
-                      currentUserId = authState.userId,
-                      topic = topic,
-                  )
-            }
-          }
-          .stateIn(
-              scope = viewModelScope,
-              started = SharingStarted.WhileSubscribed(5000),
-              initialValue = ContextState.Loading,
-          )
-
-  private val _uiEvents = Channel<ConversationUiEvent>()
+  private val _uiEvents = Channel<ConversationUiEvent>(Channel.BUFFERED)
   val uiEvents = _uiEvents.receiveAsFlow()
 
-  // For audio/voice message playing position cache
-  private val inactiveMediaPlayPositionCache = mutableMapOf<String, kotlin.time.Duration>()
-  private val exoPlayerStateHolder =
-      ExoPlayerStateHolder(
-              context = context,
-              onPlayingStopped = { state, playPosition ->
-                val playingId = state.playingId ?: return@ExoPlayerStateHolder
-                val totalDuration = state.duration
-                if (totalDuration < 1.minutes) return@ExoPlayerStateHolder
-                if (totalDuration - playPosition < 10.seconds) {
-                  // play done. REMOVE
-                  inactiveMediaPlayPositionCache.remove(playingId)
-                } else {
-                  inactiveMediaPlayPositionCache[playingId] = playPosition
-                }
+  private val mediaPlaybackController: MediaPlaybackController =
+      mediaPlaybackControllerFactory
+          .create(
+              onResolveFileFailed = {
+                _uiEvents.trySend(
+                    ConversationUiEvent.ShowGeneralNotice(GeneralNotice.FailedToResolveFile),
+                )
               },
           )
           .also(::addCloseable)
 
-  /** Playback State/Position are global state! which means, there is at most 1 playing media */
-  val activeMediaPlaybackState = exoPlayerStateHolder.playbackState
-  val activeMediaPlayPosition = exoPlayerStateHolder.playPositionState
-  val player = exoPlayerStateHolder.exoPlayer
+  // For audio/voice message playing position cache
+  val activeMediaPlaybackState = mediaPlaybackController.playbackState
+  val activeMediaPlayPosition = mediaPlaybackController.playPositionState
+  val videoSurfaceSource = mediaPlaybackController.videoSurfaceSource
 
-  fun getMediaCachedPlayPosition(messageId: MessageId) =
-      inactiveMediaPlayPositionCache[toMediaInputId(messageId)] ?: 0.milliseconds
+  val basicUiStateFlow =
+      topicRepository
+          .observeTopicOrNull(topicId)
+          .map { topic ->
+            if (topic == null) {
+              ConversationBasicUiState.Error("topic is null for $topicId")
+            } else {
+              ConversationBasicUiState.Success(topic = topic)
+            }
+          }
+          .stateIn(
+              scope = viewModelScope,
+              started = SharingStarted.WhileSubscribed(5.seconds),
+              initialValue = ConversationBasicUiState.Loading,
+          )
+
+  init {
+    viewModelScope.launch {
+      runSuspendCatching { topicRepository.markTopicAsRead(userId = userId, topicId = topicId) }
+          .onFailure { e ->
+            Timber.w(e, "Failed to mark topic [$topicId] as read")
+          }
+    }
+  }
+
+  fun getMediaCachedPlayPosition(target: MediaPlaybackTarget): Duration =
+      mediaPlaybackController.getCachedPlayPosition(target)
+
+  fun toggleMediaPlay(target: MediaPlaybackTarget) {
+    mediaPlaybackController.togglePlayPause(target)
+  }
+
+  fun seekMedia(target: MediaPlaybackTarget, ratio: Float) {
+    mediaPlaybackController.seekToRatio(target, ratio)
+  }
 
   /** Cycle Playback Speed in range of {1, 1.5, 2}. Only work when trigger id == playing id */
-  fun cycleMediaPlaybackSpeed(triggerMessageId: MessageId) {
-    if (toMediaInputId(triggerMessageId) != activeMediaPlaybackState.value.playingId) return
-    val newSpeed =
-        when (activeMediaPlaybackState.value.speed) {
-          1.0f -> 1.5f
-          1.5f -> 2.0f
-          else -> 1.0f
-        }
-    viewModelScope.launch { exoPlayerStateHolder.changeSpeed(newSpeed) }
+  fun cycleMediaPlaybackSpeed(triggerTarget: MediaPlaybackTarget) {
+    mediaPlaybackController.cyclePlaybackSpeed(triggerTarget)
   }
 
-  /** Build MediaInput without cache as the db data may change */
-  fun seekMedia(message: MessageUiModel<MessageContentUiModel.AudioPlaySupported>, ratio: Float) {
-    val content = message.content
-
-    launchWithUserId { userId ->
-      val uri =
-          runSuspendCatching {
-            content.buildFileUri(
-                signInUserId = userId,
-                topicId = topicId,
-                messageCreatedAt = message.createdAt,
-                audioSupportedContent = content,
-                storagePathUseCase = storagePathUseCase,
-                storageRepository = storageRepository,
-            )
-          }
-              .getOrNull()
-              ?: run {
-                _uiEvents.send(
-                    ConversationUiEvent.ShowGeneralNotice(
-                        GeneralNotice.FailedToResolveFile,
-                    ),
-                )
-                return@launchWithUserId
-              }
-      val input =
-          MediaInput(
-              id = toMediaInputId(message.id),
-              uri = uri,
-              fileDuration = content.duration,
-          )
-      exoPlayerStateHolder.seekToRatio(input, ratio = ratio)
-    }
+  fun stopMediaIfActive(target: MediaPlaybackTarget) {
+    mediaPlaybackController.stopIfActive(target)
   }
 
-  /** Build MediaInput without cache as the db data may change */
-  fun toggleMediaPlay(message: MessageUiModel<MessageContentUiModel.AudioPlaySupported>) {
-    val content = message.content
-
-    launchWithUserId { userId ->
-      val uri =
-          runSuspendCatching {
-            content.buildFileUri(
-                signInUserId = userId,
-                topicId = topicId,
-                messageCreatedAt = message.createdAt,
-                audioSupportedContent = content,
-                storagePathUseCase = storagePathUseCase,
-                storageRepository = storageRepository,
-            )
-          }
-              .getOrNull()
-              ?: run {
-                _uiEvents.send(
-                    ConversationUiEvent.ShowGeneralNotice(GeneralNotice.FailedToResolveFile),
-                )
-                return@launchWithUserId
-              }
-
-      exoPlayerStateHolder.togglePlayPause(
-          MediaInput(
-              id = toMediaInputId(message.id),
-              uri = uri,
-              fileDuration = content.duration,
-          ),
-      )
-    }
+  fun stopAllMedia() {
+    mediaPlaybackController.stopAndReset()
   }
 
   /** Create the OpenFileChoose intent for GenericFile Message. Send UI Effect when success */
   fun createOpenFileIntentForGenericFileMessage(
-      message: MessageUiModel<MessageContentUiModel.GenericFile>,
+      message: TimelineMessage,
   ) {
-    val fileMessageContent = message.content
-    launchWithUserId { userId ->
+    // limit the message type
+    val content = (message.content as? MessageContent.GenericFile)
+    if (content == null) {
+      Timber.w("call createOpenFileIntentForGenericFileMessage while content = ${message.content}")
+      return
+    }
+    viewModelScope.launch {
       val storagePath =
-          fileMessageContent.buildStoragePath(
-              signInUserId = userId,
+          attachmentPathUseCase.queryStoredRawFilePath(
+              message.id,
+              userId = userId,
               topicId = topicId,
-              messageCreatedAt = message.createdAt,
-              storagePathUseCase = storagePathUseCase,
           )
       if (storagePath == null) {
         _uiEvents.send(
-            ConversationUiEvent.ShowGeneralNotice(GeneralNotice.FailedToResolveFile),
+            ConversationUiEvent.ShowGeneralNotice(
+                GeneralNotice.FailedToResolveFileWithName(content.displayFilename),
+            ),
         )
       } else {
-        _uiEvents.send(ConversationUiEvent.OpenSharedFile(storagePath))
+        _uiEvents.send(ConversationUiEvent.OpenFileWithChooser(storagePath))
       }
     }
   }
 
-  fun showImageLikeFullScreenMessage(message: MessageUiModel<MessageContentUiModel.ImageLike>) {
-    launchWithUserId { userId ->
-      val path = buildImageLikeFileUri(userId, message = message) ?: return@launchWithUserId
-      val model =
-          when (message.content) {
-            is MessageContentUiModel.Image ->
-                FullScreenContainerUiModel.ImageShow(message.narrow(), path = path)
-            is MessageContentUiModel.Video ->
-                FullScreenContainerUiModel.VideoShow(message.narrow(), path = path)
-          }
-      _uiEvents.send(ConversationUiEvent.SetFullScreenViewMessage(model))
-    }
-  }
-
   fun onSendUiEvent(event: ConversationUiEvent) = viewModelScope.launch { _uiEvents.send(event) }
-
-  private fun launchWithUserId(block: suspend (userId: UserId) -> Unit) {
-    (userRepository.authState.value as? AuthState.Authenticated)?.userId?.let { uid ->
-      viewModelScope.launch { block(uid) }
-    }
-  }
-
-  private suspend fun buildImageLikeFileUri(
-      userId: UserId,
-      message: MessageUiModel<MessageContentUiModel.ImageLike>,
-  ): AbsolutePathModel.UriStrModel? {
-    Timber.d("before build file uri")
-    val uri =
-        runSuspendCatching {
-          message.content.buildFileUri(
-              signInUserId = userId,
-              topicId = topicId,
-              messageCreatedAt = message.createdAt,
-              storagePathUseCase = storagePathUseCase,
-              storageRepository = storageRepository,
-          )
-        }
-            .onFailure { e -> Timber.w(e, "FullScreenView build storage uri failed") }
-            .getOrNull()
-            ?: run {
-              _uiEvents.send(
-                  ConversationUiEvent.ShowGeneralNotice(GeneralNotice.FailedToResolveFile),
-              )
-              return null
-            }
-    Timber.d("build file uri done")
-    return AbsolutePathModel.UriStrModel(uri.toUriStr())
-  }
 }

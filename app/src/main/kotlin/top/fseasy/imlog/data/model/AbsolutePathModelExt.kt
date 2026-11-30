@@ -6,7 +6,6 @@ import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
 import timber.log.Timber
-import top.fseasy.imlog.domain.model.AbsolutePathModel
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -14,6 +13,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import androidx.core.net.toUri
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 
 /**
  * NO io thread guarantee

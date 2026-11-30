@@ -16,7 +16,6 @@ import top.fseasy.imlog.common.TransitionResult
 import top.fseasy.imlog.common.launchCatching
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.common.tryTransition
-import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
 
 /**
@@ -27,25 +26,22 @@ import top.fseasy.imlog.domain.model.VoiceDraft
  */
 internal class VoiceDraftUiStateStore(
     private val appScope: CoroutineScope,
-    private val persistDraft: suspend (userId: UserId, draft: VoiceDraft?) -> Unit,
+    private val persistDraft: suspend (draft: VoiceDraft?) -> Unit,
 ) {
   private val _state = MutableStateFlow<VoiceDraftUiState>(VoiceDraftUiState.Initializing)
   val state: StateFlow<VoiceDraftUiState> = _state.asStateFlow()
 
   private val dbPersistMutex = Mutex()
   private var lastPersistedDraft: VoiceDraft? = null
-  private var authenticatedUserId: UserId? = null
 
   /** init 加载与自愈完成后调用一次，建立基准并离开 Initializing - 更新内部状态，不会写库，用于从 db 里已加载、修正出正确状态时调用 */
   suspend fun markInitialized(
-      userId: UserId,
       initialDraft: VoiceDraft.Committed?,
   ) {
     val initUiState =
         if (initialDraft == null) VoiceDraftUiState.Idle
         else VoiceDraftUiState.CommittedDraft(initialDraft)
     dbPersistMutex.withLock {
-      authenticatedUserId = userId
       lastPersistedDraft = initialDraft
       _state.update { initUiState }
     }
@@ -79,14 +75,13 @@ internal class VoiceDraftUiStateStore(
    * Main-thread safe.
    */
   suspend fun persistLatestNow() {
-    val userId = authenticatedUserId ?: return
     withContext(NonCancellable + Dispatchers.IO) {
       dbPersistMutex.withLock {
         val current = _state.value
         if (current is VoiceDraftUiState.Initializing) return@withLock
         val targetDraft = current.toPersistableDraftOrNull()
         if (targetDraft != lastPersistedDraft) {
-          runSuspendCatching { persistDraft(userId, targetDraft) }
+          runSuspendCatching { persistDraft(targetDraft) }
               .onSuccess { lastPersistedDraft = targetDraft }
               .onFailure { e -> Timber.e(e, "Failed to persist voice draft") }
         }

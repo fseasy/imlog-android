@@ -1,6 +1,6 @@
 package top.fseasy.imlog.features.home.conversation
 
-import top.fseasy.imlog.domain.model.MessageId
+import top.fseasy.imlog.domain.model.message.MessageId
 
 fun toMediaInputId(messageId: MessageId) = messageId.value
 

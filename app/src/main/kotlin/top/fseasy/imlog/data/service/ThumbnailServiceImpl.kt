@@ -20,7 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.fseasy.imlog.data.mapper.toActualFileOrUri
 import top.fseasy.imlog.data.mapper.toBitmapCompressFormat
-import top.fseasy.imlog.data.mapper.toUri
+import top.fseasy.imlog.data.mapper.pathmodel.toUri
 import top.fseasy.imlog.domain.model.AppImageFormat
 import top.fseasy.imlog.domain.service.ThumbnailGenerateRequest
 import top.fseasy.imlog.domain.service.ThumbnailService

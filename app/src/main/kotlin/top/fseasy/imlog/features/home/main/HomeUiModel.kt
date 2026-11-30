@@ -6,7 +6,7 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.MessageDraft
 import top.fseasy.imlog.domain.model.MessagePreview
-import top.fseasy.imlog.domain.model.MessageType
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase

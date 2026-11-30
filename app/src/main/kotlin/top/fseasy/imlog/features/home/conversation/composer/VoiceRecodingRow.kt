@@ -39,7 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.domain.util.toAppMessageTimeFormat
+import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
 
 @Composable
 fun VoiceRecodingRow(

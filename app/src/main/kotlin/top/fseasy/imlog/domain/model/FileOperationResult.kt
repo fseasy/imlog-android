@@ -1,5 +1,6 @@
 package top.fseasy.imlog.domain.model
 
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import java.io.FileNotFoundException
 import java.io.IOException
 

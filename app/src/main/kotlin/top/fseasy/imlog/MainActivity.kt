@@ -11,14 +11,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import top.fseasy.imlog.navigation.RootAppScreen
-import top.fseasy.imlog.ui.commonmain.ExternalFileOpener
-import top.fseasy.imlog.ui.commonmain.LocalExternalFileOpener
+import top.fseasy.imlog.appentry.AppEntryRoute
+import top.fseasy.imlog.ui.commonmain.ExternalFileActions
+import top.fseasy.imlog.ui.commonmain.LocalExternalFileActions
 import top.fseasy.imlog.ui.theme.ImlogTheme
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-  @Inject lateinit var externalFileOpener: ExternalFileOpener
+  @Inject lateinit var externalFileActions: ExternalFileActions
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -36,8 +36,8 @@ class MainActivity : ComponentActivity() {
         Surface(
             modifier = Modifier.fillMaxSize(),
         ) {
-          CompositionLocalProvider(LocalExternalFileOpener provides externalFileOpener) {
-            RootAppScreen()
+          CompositionLocalProvider(LocalExternalFileActions provides externalFileActions) {
+            AppEntryRoute()
           }
         }
       }

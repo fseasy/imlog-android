@@ -39,7 +39,7 @@ import androidx.paging.compose.itemKey
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import timber.log.Timber
-import top.fseasy.imlog.features.home.conversation.MediaPlaybackStateAndAction
+import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
 import top.fseasy.imlog.features.home.conversation.ShowFullScreenMessageUiModelAction
 import top.fseasy.imlog.features.home.conversation.timeline.contextmenu.MessageContextMenu
 import top.fseasy.imlog.features.home.conversation.timeline.messagebubble.MessageBubble
@@ -48,40 +48,40 @@ import top.fseasy.imlog.ui.components.overlaylayout.overlayRegisterViewport
 
 @Composable
 fun MessageTimeline(
-    composerBaseHeightPx: Int, // 传入输入框无键盘时的基准像素高
-    onTapEmptyArea: () -> Unit,
-    onDragList: () -> Unit,
-    onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
-    onOpenFile: (MessageUiModel<MessageContentUiModel.GenericFile>) -> Unit,
-    mediaPlaybackStateAndAction: MediaPlaybackStateAndAction,
-    modifier: Modifier = Modifier,
-    viewModel: MessageTimelineViewModel = hiltViewModel(),
+  composerBaseHeightPx: Int, // 传入输入框无键盘时的基准像素高
+  onTapEmptyArea: () -> Unit,
+  onDragList: () -> Unit,
+  onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
+  onOpenFile: (MessageUiModel<MessageContentUiModel.GenericFile>) -> Unit,
+  mediaPlaybackUiBridge: MediaPlaybackUiBridge,
+  modifier: Modifier = Modifier,
+  viewModel: MessageTimelineViewModel = hiltViewModel(),
 ) {
   val lazyPagingMessages = viewModel.pagedMessagesStateFlow.collectAsLazyPagingItems()
 
   TimelineContent(
-      pagedItems = lazyPagingMessages,
-      composerBaseHeightPx = composerBaseHeightPx, // 传入输入框无键盘时的基准像素高
-      onTapEmptyArea = onTapEmptyArea,
-      onDragList = onDragList,
-      mediaPlaybackStateAndAction = mediaPlaybackStateAndAction,
-      onShowFullScreenMessage = onShowFullScreenMessage,
-      onOpenFile = onOpenFile,
-      modifier = modifier,
+    pagedItems = lazyPagingMessages,
+    composerBaseHeightPx = composerBaseHeightPx, // 传入输入框无键盘时的基准像素高
+    onTapEmptyArea = onTapEmptyArea,
+    onDragList = onDragList,
+    mediaPlaybackUiBridge = mediaPlaybackUiBridge,
+    onShowFullScreenMessage = onShowFullScreenMessage,
+    onOpenFile = onOpenFile,
+    modifier = modifier,
   )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimelineContent(
-    pagedItems: LazyPagingItems<TimelineItemUiModel>,
-    composerBaseHeightPx: Int, // 传入输入框无键盘时的基准像素高
-    onTapEmptyArea: () -> Unit,
-    onDragList: () -> Unit,
-    mediaPlaybackStateAndAction: MediaPlaybackStateAndAction,
-    onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
-    onOpenFile: (MessageUiModel<MessageContentUiModel.GenericFile>) -> Unit,
-    modifier: Modifier = Modifier,
+  pagedItems: LazyPagingItems<TimelineItemUiModel>,
+  composerBaseHeightPx: Int, // 传入输入框无键盘时的基准像素高
+  onTapEmptyArea: () -> Unit,
+  onDragList: () -> Unit,
+  mediaPlaybackUiBridge: MediaPlaybackUiBridge,
+  onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
+  onOpenFile: (MessageUiModel<MessageContentUiModel.GenericFile>) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   val messageListState = rememberLazyListState()
   // Clear focus & inputMode when user drag timeline list
@@ -209,11 +209,11 @@ fun TimelineContent(
           is TimelineItemUiModel.DateSeparator -> DateDivider(text = item.formatedText)
           is TimelineItemUiModel.MessageItem ->
               MessageBubble(
-                  message = item.message,
-                  mediaPlaybackStateAndAction = mediaPlaybackStateAndAction,
-                  onShowFullScreenMessage = onShowFullScreenMessage,
-                  onOpenFile = onOpenFile,
-                  onShowContextMenu = { position ->
+                messageItem = item.message,
+                mediaPlaybackUiBridge = mediaPlaybackUiBridge,
+                onShowFullScreenMessage = onShowFullScreenMessage,
+                onOpenFile = onOpenFile,
+                onShowContextMenu = { position ->
                     contextMenuState.show(item.message, position)
                   },
               )

@@ -1,4 +1,4 @@
-import top.fseasy.imlog.domain.model.MessageId;
+import top.fseasy.imlog.domain.model.message.MessageId;
 import top.fseasy.imlog.domain.model.StoragePathModel;
 import top.fseasy.imlog.domain.model.TopicId;
 import top.fseasy.imlog.domain.model.UserId;
@@ -77,3 +77,11 @@ FROM topic_message_state;
 DROP TABLE topic_message_state;
 -- rename temp
 ALTER TABLE tmp_topic_message_state RENAME TO topic_message_state;
+
+
+---------
+-- table `messages` migration
+-- add waveform column
+-- directly alter table.
+---------
+ALTER TABLE messages ADD COLUMN waveform BLOB;

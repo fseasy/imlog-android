@@ -17,11 +17,11 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import top.fseasy.imlog.R
 import top.fseasy.imlog.data.mapper.toAppPath
-import top.fseasy.imlog.data.mapper.toNioPathOrThrow
+import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
 import top.fseasy.imlog.data.mapper.toUriStr
 import top.fseasy.imlog.data.util.TempFileCleaner
 import top.fseasy.imlog.di.ApplicationIoScope
-import top.fseasy.imlog.domain.model.AbsolutePathModel
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import top.fseasy.imlog.domain.model.AppImageFormat
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.FileCopyResult

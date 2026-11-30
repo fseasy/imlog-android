@@ -49,21 +49,20 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.Player
-import androidx.media3.ui.compose.PlayerSurface
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.R
-import top.fseasy.imlog.data.util.MediaPlaybackState
 import top.fseasy.imlog.data.util.PlayerStatus
-import top.fseasy.imlog.domain.model.MessageId
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.player.MediaPlaybackState
+import top.fseasy.imlog.domain.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.util.safeDivision
-import top.fseasy.imlog.domain.util.toAppMessageTimeFormat
+import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
 import top.fseasy.imlog.features.home.conversation.timeline.MessageContentUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.aspectRatio
 import top.fseasy.imlog.features.home.conversation.timeline.messagebubble.WaveformSlider
 import top.fseasy.imlog.features.home.conversation.toMediaInputId
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
+import top.fseasy.imlog.ui.components.MediaVideoSurface
 import top.fseasy.imlog.ui.components.gesture.DismissSource
 import top.fseasy.imlog.ui.components.gesture.DismissibleBox
 import top.fseasy.imlog.ui.components.gesture.ZoomableBox
@@ -78,50 +77,18 @@ import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun OverlayLayoutScope.VideoFullScreenPlayer(
-    messageId: MessageId,
-    content: MessageContentUiModel.Video,
-    player: Player,
-    playbackState: MediaPlaybackState,
-    activePlayPositionHolder: State<Duration>,
-    inactivePlayPosition: Duration,
-    onTogglePlay: () -> Unit,
-    onSeek: (Float) -> Unit,
-    onSpeedCycle: () -> Unit,
-    modifier: Modifier = Modifier,
+  messageId: MessageId,
+  content: MessageContentUiModel.Video,
+  videoSurfaceSource: VideoSurfaceSource,
+  playbackState: MediaPlaybackState,
+  activePlayPositionProvider: () -> Duration,
+  inactivePlayPosition: Duration,
+  onTogglePlay: () -> Unit,
+  onSeek: (Float) -> Unit,
+  onSpeedCycle: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
 
-  VideoFullScreenPlayerContent(
-      content = content,
-      messageId = messageId,
-      playbackState = playbackState,
-      activePlayPositionHolder = activePlayPositionHolder,
-      inactivePlayPosition = inactivePlayPosition,
-      onTogglePlay = onTogglePlay,
-      onSeek = onSeek,
-      onSpeedCycle = onSpeedCycle,
-      videoSurface = {
-        PlayerSurface(
-            player = player,
-            modifier = Modifier.fillMaxSize().aspectRatio(content.aspectRatio),
-        )
-      },
-      modifier = modifier,
-  )
-}
-
-@Composable
-fun OverlayLayoutScope.VideoFullScreenPlayerContent(
-    messageId: MessageId,
-    content: MessageContentUiModel.Video,
-    playbackState: MediaPlaybackState,
-    activePlayPositionHolder: State<Duration>,
-    inactivePlayPosition: Duration,
-    onTogglePlay: () -> Unit,
-    onSeek: (Float) -> Unit,
-    onSpeedCycle: () -> Unit,
-    videoSurface: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-) {
   var areControlsVisible by remember { mutableStateOf(true) }
   val toggleControlsVisible = { areControlsVisible = !areControlsVisible }
 
@@ -171,7 +138,9 @@ fun OverlayLayoutScope.VideoFullScreenPlayerContent(
         onSingleTap = toggleControlsVisible,
         modifier = Modifier.fillMaxSize(),
     ) {
-      videoSurface()
+      MediaVideoSurface(
+        surfaceSource = videoSurfaceSource,
+      )
     }
 
     // Hidden controls during dismissing. state is discrete, so recomposition is acceptable
@@ -185,15 +154,15 @@ fun OverlayLayoutScope.VideoFullScreenPlayerContent(
         modifier = Modifier.fillMaxSize(),
     ) {
       ControlsOverlay(
-          messageId = messageId,
-          content = content,
-          playbackState = playbackState,
-          activePlayPositionHolder = activePlayPositionHolder,
-          inactivePlayPosition = inactivePlayPosition,
-          onTogglePlay = onTogglePlay,
-          onSeek = onSeek,
-          onSpeedCycle = onSpeedCycle,
-          onExit = dismissFromVisualRect,
+        messageId = messageId,
+        content = content,
+        playbackState = playbackState,
+        activePlayPositionHolder = activePlayPositionProvider,
+        inactivePlayPosition = inactivePlayPosition,
+        onTogglePlay = onTogglePlay,
+        onSeek = onSeek,
+        onSpeedCycle = onSpeedCycle,
+        onExit = dismissFromVisualRect,
       )
     }
   }
@@ -244,7 +213,6 @@ private fun ControlsOverlay(
       }
     }
 
-    val isVideoActive = playbackState.isThisMediaActive(toMediaInputId(messageId))
     PlayControllerDock(
         modifier =
             Modifier.fillMaxWidth()

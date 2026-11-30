@@ -1,7 +1,5 @@
 package top.fseasy.imlog.domain.model
 
-import kotlinx.serialization.Serializable
-import top.fseasy.imlog.domain.util.defaultJson
 import kotlin.enums.enumEntries
 
 interface PresetAvatar
@@ -18,11 +16,9 @@ enum class TopicPresetAvatar : PresetAvatar {
   Raindrop,
 }
 
-@Serializable
 sealed interface AvatarModel<out T : PresetAvatar> {
-  @Serializable data class StorageFile(val name: String) : AvatarModel<Nothing>
+  data class StorageFile(val name: String) : AvatarModel<Nothing>
 
-  @Serializable
   data class Preset<T : PresetAvatar>(val value: T) : AvatarModel<T> {
     companion object {
       inline fun <reified T> default(): Preset<T> where T : Enum<T>, T : PresetAvatar {
@@ -43,6 +39,3 @@ typealias TopicAvatarModel = AvatarModel<TopicPresetAvatar>
 fun defaultUserPresetAvatar(): UserAvatarModel = AvatarModel.Preset.default()
 
 fun defaultTopicPresetAvatar(): TopicAvatarModel = AvatarModel.Preset.default()
-
-inline fun <reified T : PresetAvatar> AvatarModel<T>.serialize(): String =
-    defaultJson.encodeToString(this)

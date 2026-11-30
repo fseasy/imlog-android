@@ -72,7 +72,7 @@ fun <T> ObserveAsEvents(
       // - LaunchedEffect 默认跑在 Compose 的 AndroidUiDispatcher（走 Handler / Choreographer 排队），不是
       // immediate。
       // - 在 Channel 已经把元素从队列里取出来、准备交给 collect { ... } 代码块执行之间，如果发生了一次 Handler.post
-      // 调度排队，而恰好在这一瞬间页面退后台触发 repeatOnLifecycle 取消，取出来的那个事件就丢了（没执行，也没放回队列）。
+      // 调度排队，而恰好在这一 瞬间 页面退后台触发 repeatOnLifecycle 取消，取出来的那个事件就丢了（没执行，也没放回队列）。
       // - 套一层 Dispatchers.Main.immediate 可以让已经处于主线程的恢复/回调立刻同步执行，不再往消息队列尾部抛一次，极大降低这个并发窗口丢事件的概率。
       withContext(Dispatchers.Main.immediate) {
         val eventScope = EventScope(this)

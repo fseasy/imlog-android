@@ -31,7 +31,7 @@ object VideoUtil {
    * @throws CancellationException
    */
   suspend fun readDimensionOrNull(context: Context, file: File): VideoDimension? =
-      readDimensionOrNull(context, file.toFileProviderUri(context))
+      readDimensionOrNull(context, file.toFileProviderUriOrThrow(context))
 
   /**
    * Use Media3-inspector to retrieve video metadata

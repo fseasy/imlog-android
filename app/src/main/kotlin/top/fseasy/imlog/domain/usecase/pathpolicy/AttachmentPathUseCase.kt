@@ -4,12 +4,18 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.repository.MessageRepository
 
 @Singleton
 class AttachmentPathUseCase
 @Inject
-constructor(private val storagePathUseCase: StoragePathUseCase) {
+constructor(
+    private val storagePathUseCase: StoragePathUseCase,
+    private val messageRepository: MessageRepository,
+) {
   fun generateInternalFilename(
       messageTimestamp: Instant,
       originalDisplayName: String,
@@ -29,12 +35,31 @@ constructor(private val storagePathUseCase: StoragePathUseCase) {
           filename = cacheFilename,
       )
 
-
-
   fun isPathAlreadyInInternalCache(path: StoragePathModel, userId: UserId): Boolean {
     // Trick: we make a dummy path and then compare them.
     // - if no filename, it can't be internal cache
     val filename = path.fullRelativePath.lastOrNull() ?: return false
     return path == generateInternalCachePath(userId, filename)
+  }
+
+  /**
+   * main-thread safe. run io in io thread
+   *
+   * NOTE: currently we just query the shared path, didn't consider the internal cache location. =>
+   * if we want to fall back to it, we have to introduce the LeaseManager to avoid background delete
+   * the cache file!
+   */
+  suspend fun queryStoredRawFilePath(
+      messageId: MessageId,
+      userId: UserId,
+      topicId: TopicId,
+  ): StoragePathModel? {
+    val storageKey = messageRepository.getRawFileStorageKey(messageId) ?: return null
+    return storagePathUseCase.buildMessageRawFileStoragePath(
+        userId = userId,
+        topicId = topicId,
+        timestamp = storageKey.createdAt,
+        filename = storageKey.filename,
+    )
   }
 }

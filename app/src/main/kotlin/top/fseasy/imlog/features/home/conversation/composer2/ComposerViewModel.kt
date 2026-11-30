@@ -6,10 +6,10 @@ import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -41,27 +41,31 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import top.fseasy.imlog.ImLogApplication
+import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.data.mapper.toUriStr
 import top.fseasy.imlog.data.util.MimeTypeUtils
 import top.fseasy.imlog.data.util.VoiceRecorderState
+import top.fseasy.imlog.di.ApplicationDefaultScope
 import top.fseasy.imlog.di.ApplicationIoScope
 import top.fseasy.imlog.domain.DbUnexpectedResultException
+import top.fseasy.imlog.domain.audio.VoiceDraftAudioProcessor
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.MessageDraft
-import top.fseasy.imlog.domain.model.MessageType
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
+import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
-import top.fseasy.imlog.domain.repository.UserRepository
 import top.fseasy.imlog.domain.usecase.composer.SendTextMessageUseCase
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ResolveMetadataResult
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendAttachmentUseCaseBase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendUriUseCaseBase
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendUriUseCaseFactory
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendVoiceMessageUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.fileMimeTypeToMessageType
-import top.fseasy.imlog.common.runSuspendCatching
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathUseCase
+import top.fseasy.imlog.features.home.conversation.ConversationUiEvent
 import top.fseasy.imlog.features.home.conversation.composer.ComposerUiEffect
 import top.fseasy.imlog.features.home.conversation.composer.MessageInputModeUi
 import top.fseasy.imlog.features.home.conversation.composer.VoiceRecorderStateHolder
@@ -69,31 +73,41 @@ import top.fseasy.imlog.features.home.conversation.composer.toDomain
 import top.fseasy.imlog.features.home.conversation.composer.toUiState
 import top.fseasy.imlog.features.home.conversation.composer2.classic.ClassicComposerUiStateHolder
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceComposerStateHolder
-import top.fseasy.imlog.navigation.MainScreen
 
 // SQLite writing is single thread, so it is useless that set it higher
 private const val ATTACHMENT_RESOLVE_METADATA_CONCURRENCY = 6
 private const val ATTACHMENT_COPY_CONCURRENCY = 3
-
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class Composer2ViewModel
 @Inject
 constructor(
+    @Assisted private val topicId: TopicId,
+    @Assisted private val userId: UserId,
     storagePathUseCase: StoragePathUseCase,
     private val sendTextMessageUseCase: SendTextMessageUseCase,
     sendVoiceMessageUseCase: SendVoiceMessageUseCase,
-    userRepository: UserRepository,
-    savedStateHandle: SavedStateHandle,
     private val topicRepository: TopicRepository,
-    private val sendUriUseCaseFactory: SendUriUseCaseFactory,
+    private val sendUriUseCaseFactory: SendAttachmentUseCaseBase,
     @param:ApplicationContext private val context: Context,
-    @ApplicationIoScope private val applicationIoScope: CoroutineScope,
+    @ApplicationDefaultScope private val applicationDefaultScope: CoroutineScope,
+    storageRepository: StorageRepository,
+    voiceDraftPathUseCase: VoiceDraftPathUseCase,
+    voiceDraftAudioProcessor: VoiceDraftAudioProcessor,
+    @Assisted onSendUiEvent: (ConversationUiEvent) -> Unit,
     application: Application,
 ) : ViewModel() {
-  private val topicId = TopicId(savedStateHandle.toRoute<MainScreen.Conversation>().topicId)
-  private val authState = userRepository.authState
+
+  /** For Hilt injection on assisted param */
+  @AssistedFactory
+  interface Factory {
+    fun create(
+        userId: UserId,
+        topicId: TopicId,
+        onSendUiEvent: (ConversationUiEvent) -> Unit,
+    ): Composer2ViewModel
+  }
 
   private val voiceRecordingCoordinator = (application as ImLogApplication).recordingCoordinator
 
@@ -106,14 +120,19 @@ constructor(
           )
           .also(::addCloseable)
   val voiceComposerStateHolder =
-    VoiceComposerStateHolder(
-      viewModelScope = viewModelScope,
-      coordinator = (application as ImLogApplication).recordingCoordinator,
-      storagePathUseCase = storagePathUseCase,
-      topicId = topicId,
-      authState = authState,
-      context = context,
-    )
+      VoiceComposerStateHolder(
+          viewModelScope = viewModelScope,
+          appScope = applicationDefaultScope,
+          coordinator = (application as ImLogApplication).recordingCoordinator,
+          topicId = topicId,
+          userId = userId,
+          storageRepository = storageRepository,
+          topicRepository = topicRepository,
+          sendVoiceMessageUseCase = sendVoiceMessageUseCase,
+          draftPathUseCase = voiceDraftPathUseCase,
+          draftAudioProcessor = voiceDraftAudioProcessor,
+          onSendUiEvent = onSendUiEvent,
+      )
 
   val textFieldState = TextFieldState(initialText = "")
   private val isTextNotEmpty: StateFlow<Boolean> = snapshotFlow {
@@ -317,7 +336,7 @@ constructor(
                   MimeTypeUtils.getMimeType(
                       context,
                       uri = uri,
-                  )
+                  ),
               )
       val usecase = sendUriUseCaseFactory.get(inputMessageType)
       val result =
@@ -431,10 +450,10 @@ private object MessageDraftUtil {
       voiceDraft: VoiceDraft?,
   ) =
       MessageDraft(
-        inputMode = inputMode?.toDomain(),
-        quotedMessageId = null, // TODO: add quoteMessage impl
-        text = inputText,
-        voice = voiceDraft,
+          inputMode = inputMode?.toDomain(),
+          quotedMessageId = null, // TODO: add quoteMessage impl
+          text = inputText,
+          voice = voiceDraft,
       )
 
   /** Run in IO in blocking way. */

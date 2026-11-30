@@ -3,6 +3,8 @@ package top.fseasy.imlog.domain.model
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.message.MessageType
 import kotlin.time.Instant
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -114,7 +116,7 @@ enum class MessageInputMode(val value: String) {
  */
 @Serializable
 data class MessageBasicDraft(
-    val inputMode: MessageInputMode? = null,
-    val quotedMessageId: MessageId? = null,
-    val text: String? = null,
+  val inputMode: MessageInputMode? = null,
+  val quotedMessageId: MessageId? = null,
+  val text: String? = null,
 )

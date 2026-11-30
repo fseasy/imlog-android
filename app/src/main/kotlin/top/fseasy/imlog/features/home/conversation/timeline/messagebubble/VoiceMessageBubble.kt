@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.data.util.MediaPlaybackState
-import top.fseasy.imlog.domain.model.MessageId
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.features.home.conversation.timeline.MessageContentUiModel
 import top.fseasy.imlog.features.home.conversation.timeline.MessageSenderUiModel
 import top.fseasy.imlog.features.home.conversation.toMediaInputId
