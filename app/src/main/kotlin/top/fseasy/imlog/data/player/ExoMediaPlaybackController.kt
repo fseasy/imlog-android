@@ -1,15 +1,11 @@
 package top.fseasy.imlog.data.player
 
-import android.content.Context
-import android.net.Uri
 import androidx.annotation.MainThread
-import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,65 +15,45 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.data.commonmain.player.AcquiredMediaSource
+import top.fseasy.imlog.data.commonmain.player.MediaInput
+import top.fseasy.imlog.data.commonmain.player.MediaUri
 import top.fseasy.imlog.data.commonmain.player.PlayableAttachmentSourceResolver
+import top.fseasy.imlog.data.commonmain.player.PlayerStateHolderFactory
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.player.MediaPlaybackController
 import top.fseasy.imlog.domain.player.MediaPlaybackState
 import top.fseasy.imlog.domain.player.MediaPlaybackTarget
-import top.fseasy.imlog.domain.repository.StorageRepository
+import top.fseasy.imlog.domain.player.VideoSurfaceSource
 
 @MainThread
 class ExoMediaPlaybackController
-private constructor(
-    context: Context,
-    private val sourceResolver: PlayableAttachmentSourceResolver, // 单例：内部持有 LeaseManager + appScope
-    private val storagePathToUri: suspend (StoragePathModel) -> Uri?, // 封装你原有的路径转 Uri 逻辑
-    private val onResolveFileFailed: (() -> Unit)? = null, // 可选：解析失败时通知 UI 弹 Snackbar
-) : MediaPlaybackController, AutoCloseable {
+internal constructor(
+    private val sourceResolver: PlayableAttachmentSourceResolver,
+    private val storagePathToUri: suspend (StoragePathModel) -> MediaUri?,
+    holderFactory: PlayerStateHolderFactory,
+    private val onResolveFileFailed: () -> Unit,
+    mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+) : MediaPlaybackController {
 
-  @Singleton
-  class Factory
-  @Inject
-  constructor(
-      @param:ApplicationContext private val context: Context,
-      private val sourceResolver: PlayableAttachmentSourceResolver,
-      private val storageRepository: StorageRepository,
-  ) : MediaPlaybackController.Factory {
-
-    override fun create(onResolveFileFailed: () -> Unit): MediaPlaybackController =
-        ExoMediaPlaybackController(
-            context = context,
-            sourceResolver = sourceResolver,
-            storagePathToUri = storageRepository::toUri,
-            onResolveFileFailed = onResolveFileFailed,
-        )
-  }
-
-  // 与 ExoPlayerStateHolder 共用同一个生命周期作用域
-  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  // 与 PlayerStateHolder 共用同一个生命周期作用域
+  private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
 
   private val inactivePlayPositionCache = mutableMapOf<String, Duration>()
 
   private val holder =
-      ExoPlayerStateHolder(
-          context = context,
-          scope = scope,
-          onPlayingStopped = { state, playPosition ->
-            val playingId = state.playingId ?: return@ExoPlayerStateHolder
-            val totalDuration = state.totalDuration
-            if (totalDuration < 1.minutes) return@ExoPlayerStateHolder
-            if (totalDuration - playPosition < 10.seconds) {
-              inactivePlayPositionCache.remove(playingId)
-            } else {
-              inactivePlayPositionCache[playingId] = playPosition
-            }
-          },
-      )
+      holderFactory.create(scope = scope) { state, playPosition ->
+        val playingId = state.playingId ?: return@create
+        val totalDuration = state.totalDuration
+        if (totalDuration < 1.minutes) return@create
+        if (totalDuration - playPosition < 10.seconds) {
+          inactivePlayPositionCache.remove(playingId)
+        } else {
+          inactivePlayPositionCache[playingId] = playPosition
+        }
+      }
 
-  override val videoSurfaceSource =
-      AndroidVideoSurfaceSource(
-          playerProvider = { holder.exoPlayer },
-      )
+  override val videoSurfaceSource: VideoSurfaceSource
+    get() = holder.videoSurfaceSource
 
   override val playbackState: StateFlow<MediaPlaybackState> = holder.playbackState
   override val playPositionState: StateFlow<Duration> = holder.playPositionState
@@ -245,7 +221,7 @@ private constructor(
   private fun switchSourceAndPlay(
       targetId: String,
       newSource: AcquiredMediaSource,
-      uri: Uri,
+      uri: MediaUri,
       initialPositionMs: Long,
   ) {
     pendingTargetId = null
@@ -254,7 +230,13 @@ private constructor(
 
     // playNewTrack 内部会先 exoPlayer.stop() + clearMediaItems()，确保关闭旧文件句柄
     holder.playNewTrack(
-        input = MediaInput(id = targetId, uri = uri, fileDuration = newSource.duration),
+        input =
+            MediaInput(
+                id = targetId,
+                uri = uri,
+                fileDuration = newSource.duration,
+                mimeType = newSource.mimeType,
+            ),
         initialPositionMs = initialPositionMs,
     )
 

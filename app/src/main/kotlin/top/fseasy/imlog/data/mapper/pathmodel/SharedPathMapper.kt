@@ -2,19 +2,19 @@ package top.fseasy.imlog.data.mapper.pathmodel
 
 import android.content.Context
 import android.net.Uri
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
+import top.fseasy.imlog.data.mapper.toUriStr
 import top.fseasy.imlog.data.util.FindOrCreateFileUriResult
 import top.fseasy.imlog.data.util.UriPathUtil
 import top.fseasy.imlog.domain.PathResolveException
-import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
-import top.fseasy.imlog.data.mapper.toUriStr
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.UserId
 
 /**
  * Ensure file uri: find or create file (+ mimeType) uri for the given path and root uri. Run in IO
  * for io parts.
- * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository]
  *
+ * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository]
  * @throws Exception
  */
 suspend fun StoragePathModel.Shared.ensureFileUri(
@@ -41,8 +41,8 @@ suspend fun StoragePathModel.Shared.ensureFileUri(
 
 /**
  * Ensure file uri: find or create dir uri for the given path and root uri. Run in IO for io parts.
- * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository]
  *
+ * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository]
  * @throws Exception
  */
 suspend fun StoragePathModel.Shared.ensureDirectorUri(
@@ -65,10 +65,9 @@ suspend fun StoragePathModel.Shared.ensureDirectorUri(
 }
 
 /**
- * Find uri: find (only) file (+ mimeType) uri for the given path and root uri. Run in IO for io
- * parts.
- * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository]
+ * Find uri: find (only) uri for the given path. Run in IO for io parts.
  *
+ * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository]
  * @throws PathResolveException
  * @throws kotlinx.coroutines.CancellationException
  */
@@ -92,15 +91,33 @@ suspend fun StoragePathModel.Shared.findUriOrThrow(
 }
 
 /**
+ * check path if exists. Run in IO for io parts.
+ *
+ * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository]
+ * @throws kotlinx.coroutines.CancellationException
+ */
+suspend fun StoragePathModel.Shared.exists(
+    userRootUriProvider: suspend (UserId) -> Uri?,
+    context: Context,
+): Boolean {
+  val rootUri = this.root.toUriOrNull(userRootUriProvider) ?: return false
+  return UriPathUtil.exists(
+      context = context,
+      rootTreeUri = rootUri,
+      relativePathSegments = this.fullRelativePath,
+  )
+}
+
+/**
  * Transform @StoragePathModel to absolute path model without creating non-existed uri.
  *
  * io parts run in IO.
- * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository]
  *
+ * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository]
  * @throws PathResolveException
  * @throws kotlinx.coroutines.CancellationException
  */
-suspend fun StoragePathModel.Shared.toAbsolutePath(
+suspend fun StoragePathModel.Shared.toAbsolutePathOrThrow(
     userRootUriProvider: suspend (UserId) -> Uri?,
     context: Context,
 ) = AbsolutePathModel.UriStrModel(findUriOrThrow(userRootUriProvider, context = context).toUriStr())
@@ -114,8 +131,7 @@ suspend fun StoragePathModel.Shared.toAbsolutePath(
  * @throws PathResolveException
  * @throws kotlinx.coroutines.CancellationException
  */
-suspend fun StoragePathModel.Shared.toUri(
+suspend fun StoragePathModel.Shared.toUriOrThrow(
     userRootUriProvider: suspend (UserId) -> Uri?,
     context: Context,
 ) = findUriOrThrow(userRootUriProvider, context = context)
-

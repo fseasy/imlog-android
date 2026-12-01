@@ -2,7 +2,6 @@ package top.fseasy.imlog.domain.player
 
 import androidx.compose.runtime.Immutable
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.message.MessageId
 
@@ -20,7 +19,7 @@ data class MediaPlaybackState(
     val playingId: String? = null,
     val status: PlayerStatus = PlayerStatus.Idle,
     // It's the duration that will be updated by the player (more accurate)
-    val totalDuration: Duration = 0.milliseconds,
+    val totalDuration: Duration = Duration.ZERO,
     val speed: Float = 1.0f,
     val error: String? = null,
 ) {
@@ -45,6 +44,7 @@ sealed interface MediaPlaybackTarget {
       val key: String, // 例如 "voice_draft_${topicId.value}"
       val path: StoragePathModel,
       val duration: Duration,
+      val mimeType: String?,
   ) : MediaPlaybackTarget {
     override val playbackId: String
       get() = "file:$key"

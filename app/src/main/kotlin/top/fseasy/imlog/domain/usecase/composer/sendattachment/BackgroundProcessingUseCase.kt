@@ -40,8 +40,8 @@ constructor(
   ) {
     val internalCacheFilePath =
         attachmentPathUseCase.generateInternalCachePath(
-            userId = payload.userId,
-            cacheFilename = payload.internalCacheFilename,
+          signInUserId = payload.userId,
+          cacheFilename = payload.internalCacheFilename,
         )
     val messageId = payload.messageId
     // 1. generate thumbnail

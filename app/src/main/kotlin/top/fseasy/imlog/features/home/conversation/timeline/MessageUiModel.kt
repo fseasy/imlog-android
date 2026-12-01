@@ -1,35 +1,35 @@
 package top.fseasy.imlog.features.home.conversation.timeline
 
 import androidx.compose.runtime.Immutable
-import top.fseasy.imlog.domain.model.message.TimelineMessage
+import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.MessageContent
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.message.QuotedMessageContent
+import top.fseasy.imlog.ui.model.UserAvatarUiModel
 
+sealed interface QuotedMessageSenderUiModel {
+  data object Own : QuotedMessageSenderUiModel
 
-//
-// @Parcelize
-// sealed interface QuotedMessageSenderUiModel : Parcelable {
-//  @Parcelize data object Own : QuotedMessageSenderUiModel
-//
-//  @Parcelize data class Other(val name: String) : QuotedMessageSenderUiModel
-// }
-//
-// @Parcelize
-// sealed interface MessageSenderUiModel : Parcelable {
-//  val avatar: UserAvatarUiModel
-//
-//  @Parcelize data class Own(override val avatar: UserAvatarUiModel) : MessageSenderUiModel
-//
-//  @Parcelize
-//  @TypeParceler<UserId, UserIdParceler>
-//  data class Other(val id: UserId, val name: String, override val avatar: UserAvatarUiModel) :
-//      MessageSenderUiModel
-// }
-//
-// @Parcelize
-// sealed interface QuotedMessageContentUiModel : Parcelable {
-//  @Parcelize data class Text(val text: String) : QuotedMessageContentUiModel
+  data class Other(val name: String) : QuotedMessageSenderUiModel
+}
+
+fun QuotedMessageSenderUiModel.isOwn() = this is QuotedMessageSenderUiModel.Own
+
+sealed interface MessageSenderUiModel {
+  val avatar: UserAvatarUiModel
+
+  data class Own(override val avatar: UserAvatarUiModel) : MessageSenderUiModel
+
+  data class Other(val id: UserId, val name: String, override val avatar: UserAvatarUiModel) :
+      MessageSenderUiModel
+}
+
+fun MessageSenderUiModel.isOwn() = this is MessageSenderUiModel.Own
+
+// sealed interface QuotedMessageContentUiModel{
+//  data class Text(val text: String) : QuotedMessageContentUiModel
 //
 //  // audio, generic file
-//  @Parcelize
 //  data class File(val displayFilename: String, @DrawableRes val iconRes: Int) :
 //      QuotedMessageContentUiModel
 //
@@ -43,18 +43,16 @@ import top.fseasy.imlog.domain.model.message.TimelineMessage
 //  @TypeParceler<Path?, NioPathParceler>()
 //  data class Video(val path: Path?) : QuotedMessageContentUiModel
 // }
-//
-// @Parcelize
-// sealed interface QuotedMessageUiModel : Parcelable {
-//  @Parcelize data object Deleted : QuotedMessageUiModel
-//
-//  @Parcelize
-//  data class Matched(
-//      val sender: QuotedMessageSenderUiModel,
-//      val content: QuotedMessageContentUiModel,
-//  ) : QuotedMessageUiModel
-// }
-//
+
+sealed interface QuotedMessageUiModel {
+  data object Deleted : QuotedMessageUiModel
+
+  data class Matched(
+      val sender: QuotedMessageSenderUiModel,
+      val content: QuotedMessageContent, // 直接复用 Domain 模型
+  ) : QuotedMessageUiModel
+}
+
 // @Immutable
 // @Parcelize
 // sealed interface MessageContentUiModel : Parcelable {
@@ -190,8 +188,9 @@ import top.fseasy.imlog.domain.model.message.TimelineMessage
 
 @Immutable
 data class TimelineMessageUiItem(
-    val isOwn: Boolean,
-    val quotedSenderIsOwn: Boolean?,
-    val message: TimelineMessage, // 直接复用 Domain 模型
+    val id: MessageId,
+    val sender: MessageSenderUiModel,
+    val quotedMessage: QuotedMessageUiModel?,
+    val content: MessageContent, // 直接复用 Domain 模型
     val formattedCreatedAt: String,
 )

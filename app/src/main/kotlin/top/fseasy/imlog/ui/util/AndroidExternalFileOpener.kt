@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.R
 import top.fseasy.imlog.data.mapper.pathmodel.createUserRootUriProviderWithStorageRepository
-import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePath
+import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePathOrThrow
 import top.fseasy.imlog.data.mapper.pathmodel.toJavaIoFile
 import top.fseasy.imlog.data.mapper.toUri
 import top.fseasy.imlog.data.util.MetadataResolveUtils
@@ -124,7 +124,7 @@ constructor(
         is StoragePathModel.Shared ->
             withContext(Dispatchers.IO) {
               path
-                  .toAbsolutePath(
+                  .toAbsolutePathOrThrow(
                       createUserRootUriProviderWithStorageRepository(storageRepository),
                       context,
                   )

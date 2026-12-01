@@ -28,9 +28,9 @@ import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
+import top.fseasy.imlog.domain.player.AttachmentPlaybackInfo
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.domain.repository.RawFileStorageKey
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
 import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states as FileProcessingTaskStateEntity
 import top.fseasy.imlog.sqldelight.Messages as MessageEntity
 import top.fseasy.imlog.sqldelight.SqlDelightDb
@@ -42,7 +42,7 @@ constructor(
     @param:ApplicationContext val context: Context,
     private val database: SqlDelightDb,
     private val dispatcher: CoroutineDispatcher,
-    private val storagePathUsecase: StoragePathUseCase,
+    private val pathPolicy: AttachmentPathUseCase,
 ) : MessageRepository {
 
   /** To render the timeline message list. */
@@ -72,7 +72,7 @@ constructor(
             pagingData.map { messageEntity ->
               messageEntity.toDomain(
                   context = context,
-                  storagePathUseCase = storagePathUsecase,
+                  pathPolicy = pathPolicy,
                   signInUserId = signInUserId,
                   topicId = topicId,
               )
@@ -84,13 +84,39 @@ constructor(
         Statistics(totalDays = it.total_days, totalMessages = it.total_messages)
       }
 
-  override suspend fun getRawFileStorageKey(messageId: MessageId): RawFileStorageKey? =
+  override suspend fun getAttachmentFileSharedPath(
+      messageId: MessageId,
+      topicId: TopicId,
+      signInUserId: UserId,
+  ): StoragePathModel.Shared? =
       withContext(dispatcher) {
         val entity =
             database.messageQueries.getMessageRawFileStorageKey(messageId).executeAsOneOrNull()
                 ?: return@withContext null
         val filename = entity.raw_filename ?: return@withContext null
-        RawFileStorageKey(filename, entity.created_at)
+        pathPolicy.generateSharedPersistPath(
+            signInUserId = signInUserId,
+            topicId = topicId,
+            messageTimestamp = entity.created_at,
+            filename = filename,
+        )
+      }
+
+  override suspend fun getAttachmentPlaybackInfo(
+      messageId: MessageId,
+      topicId: TopicId,
+      signInUserId: UserId,
+  ): AttachmentPlaybackInfo? =
+      withContext(dispatcher) {
+        val entity =
+            database.messageQueries.getAttachmentMessagePlaybackInfo(messageId).executeAsOneOrNull()
+                ?: return@withContext null
+        entity.toDomain(
+            messageId = messageId,
+            pathPolicy = pathPolicy,
+            signInUserId = signInUserId,
+            topicId = topicId,
+        )
       }
 
   override fun syncInsertInitialAttachmentMessage(

@@ -23,12 +23,12 @@ suspend fun StoragePathModel.toAbsolutePaths(
 ): List<AbsolutePathModel> {
 
   return when (this) {
-    is StoragePathModel.Shared -> listOf(toAbsolutePath(userRootUriProvider, context))
-    is StoragePathModel.Internal -> listOf(toAbsolutePath(context))
+    is StoragePathModel.Shared -> listOf(toAbsolutePathOrThrow(userRootUriProvider, context))
+    is StoragePathModel.Internal -> listOf(toAbsolutePathOrThrow(context))
     is StoragePathModel.Dual ->
         listOf(
-            this.toShared().toAbsolutePath(userRootUriProvider, context),
-            this.toInternal().toAbsolutePath(context),
+          this.toShared().toAbsolutePathOrThrow(userRootUriProvider, context),
+          this.toInternal().toAbsolutePathOrThrow(context),
         )
   }
 }

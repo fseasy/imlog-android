@@ -39,6 +39,8 @@ import androidx.paging.compose.itemKey
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import timber.log.Timber
+import top.fseasy.imlog.domain.model.message.MessageContent
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
 import top.fseasy.imlog.features.home.conversation.ShowFullScreenMessageUiModelAction
 import top.fseasy.imlog.features.home.conversation.timeline.contextmenu.MessageContextMenu
@@ -48,40 +50,40 @@ import top.fseasy.imlog.ui.components.overlaylayout.overlayRegisterViewport
 
 @Composable
 fun MessageTimeline(
-  composerBaseHeightPx: Int, // 传入输入框无键盘时的基准像素高
-  onTapEmptyArea: () -> Unit,
-  onDragList: () -> Unit,
-  onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
-  onOpenFile: (MessageUiModel<MessageContentUiModel.GenericFile>) -> Unit,
-  mediaPlaybackUiBridge: MediaPlaybackUiBridge,
-  modifier: Modifier = Modifier,
-  viewModel: MessageTimelineViewModel = hiltViewModel(),
+    composerBaseHeightPx: Int, // 传入输入框无键盘时的基准像素高
+    onTapEmptyArea: () -> Unit,
+    onDragList: () -> Unit,
+    onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
+    onOpenFile: (messageId: MessageId, content: MessageContent.GenericFile) -> Unit,
+    mediaPlaybackUiBridge: MediaPlaybackUiBridge,
+    modifier: Modifier = Modifier,
+    viewModel: MessageTimelineViewModel = hiltViewModel(),
 ) {
   val lazyPagingMessages = viewModel.pagedMessagesStateFlow.collectAsLazyPagingItems()
 
   TimelineContent(
-    pagedItems = lazyPagingMessages,
-    composerBaseHeightPx = composerBaseHeightPx, // 传入输入框无键盘时的基准像素高
-    onTapEmptyArea = onTapEmptyArea,
-    onDragList = onDragList,
-    mediaPlaybackUiBridge = mediaPlaybackUiBridge,
-    onShowFullScreenMessage = onShowFullScreenMessage,
-    onOpenFile = onOpenFile,
-    modifier = modifier,
+      pagedItems = lazyPagingMessages,
+      composerBaseHeightPx = composerBaseHeightPx, // 传入输入框无键盘时的基准像素高
+      onTapEmptyArea = onTapEmptyArea,
+      onDragList = onDragList,
+      mediaPlaybackUiBridge = mediaPlaybackUiBridge,
+      onShowFullScreenMessage = onShowFullScreenMessage,
+      onOpenFile = onOpenFile,
+      modifier = modifier,
   )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimelineContent(
-  pagedItems: LazyPagingItems<TimelineItemUiModel>,
-  composerBaseHeightPx: Int, // 传入输入框无键盘时的基准像素高
-  onTapEmptyArea: () -> Unit,
-  onDragList: () -> Unit,
-  mediaPlaybackUiBridge: MediaPlaybackUiBridge,
-  onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
-  onOpenFile: (MessageUiModel<MessageContentUiModel.GenericFile>) -> Unit,
-  modifier: Modifier = Modifier,
+    pagedItems: LazyPagingItems<TimelineItemUiModel>,
+    composerBaseHeightPx: Int, // 传入输入框无键盘时的基准像素高
+    onTapEmptyArea: () -> Unit,
+    onDragList: () -> Unit,
+    mediaPlaybackUiBridge: MediaPlaybackUiBridge,
+    onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
+    onOpenFile: (messageId: MessageId, content: MessageContent.GenericFile) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
   val messageListState = rememberLazyListState()
   // Clear focus & inputMode when user drag timeline list
@@ -116,7 +118,7 @@ fun TimelineContent(
             val historyMessageNumThreshold = 2
             val isViewingHistory =
                 messageListState.firstVisibleItemIndex >= historyMessageNumThreshold
-            val isOwnMessage = latestItem.message.sender is MessageSenderUiModel.Own
+            val isOwnMessage = latestItem.message.sender.isOwn()
             if (isOwnMessage || !isViewingHistory) {
               // go to bottom
               val longDistanceMessageNumThreshold = 6
@@ -133,7 +135,7 @@ fun TimelineContent(
   val isListEmpty =
       pagedItems.loadState.refresh is LoadState.NotLoading && pagedItems.itemCount == 0
 
-  val contextMenuState = rememberContextMenuState<AnyMessageUiModel>()
+  val contextMenuState = rememberContextMenuState<TimelineMessageUiItem>()
 
   val density = LocalDensity.current
   val imeInsets = WindowInsets.ime
@@ -168,7 +170,7 @@ fun TimelineContent(
                     onLongPress = {},
                 )
               }
-              .overlayRegisterViewport()
+              .overlayRegisterViewport(),
   ) {
     // Items
     LazyColumn(
@@ -195,12 +197,12 @@ fun TimelineContent(
                           constraints.copy(
                               minHeight = totalSpacerHeight,
                               maxHeight = totalSpacerHeight,
-                          )
+                          ),
                       )
                   layout(placeable.width, placeable.height) {
                     placeable.place(0, 0)
                   }
-                }
+                },
         )
       }
       // Key must be savable in bundle => primitive String does
@@ -209,11 +211,11 @@ fun TimelineContent(
           is TimelineItemUiModel.DateSeparator -> DateDivider(text = item.formatedText)
           is TimelineItemUiModel.MessageItem ->
               MessageBubble(
-                messageItem = item.message,
-                mediaPlaybackUiBridge = mediaPlaybackUiBridge,
-                onShowFullScreenMessage = onShowFullScreenMessage,
-                onOpenFile = onOpenFile,
-                onShowContextMenu = { position ->
+                  messageItem = item.message,
+                  mediaPlaybackUiBridge = mediaPlaybackUiBridge,
+                  onShowFullScreenMessage = onShowFullScreenMessage,
+                  onOpenFile = onOpenFile,
+                  onShowContextMenu = { position ->
                     contextMenuState.show(item.message, position)
                   },
               )

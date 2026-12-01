@@ -20,9 +20,9 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.audio.WaveformStreamingAccumulator
-import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePath
+import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePathOrThrow
 import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
-import top.fseasy.imlog.data.mapper.pathmodel.toUri
+import top.fseasy.imlog.data.mapper.pathmodel.toUriOrThrow
 import top.fseasy.imlog.domain.audio.AudioWaveformExtractor
 import top.fseasy.imlog.domain.audio.AudioWaveformResult
 import top.fseasy.imlog.domain.model.StoragePathModel
@@ -61,13 +61,13 @@ class AndroidAudioWaveformExtractor(
               }
               is StoragePathModel.Shared -> {
                 val sharedPath =
-                    path.toAbsolutePath(
+                    path.toAbsolutePathOrThrow(
                         suspend { uid: UserId ->
-                          checkNotNull(storageRepository.getSharedStorageRootUri(uid)?.toUri())
+                          checkNotNull(storageRepository.getSharedStorageRootUri(uid)?.toUriOrThrow())
                         },
                         context = context,
                     )
-                extractor.setDataSource(context, sharedPath.value.toUri(), null)
+                extractor.setDataSource(context, sharedPath.value.toUriOrThrow(), null)
               }
             }
 

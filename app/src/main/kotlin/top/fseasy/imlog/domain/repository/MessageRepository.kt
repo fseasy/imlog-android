@@ -1,6 +1,7 @@
 package top.fseasy.imlog.domain.repository
 
 import androidx.paging.PagingData
+import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import top.fseasy.imlog.domain.model.Statistics
@@ -13,8 +14,14 @@ import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
 
-
-data class RawFileStorageKey(val filename: String, val createdAt: Instant)
+data class AttachmentPlaybackInfo(
+    val messageId: MessageId,
+    val duration: Duration,
+    val mimeType: String?,
+    val sharedPath: StoragePathModel?,
+    val internalPath: StoragePathModel?,
+    val sourcePath: StoragePathModel?,
+)
 
 interface MessageRepository {
   /** NOTE: now we are dependent on paging-common, so it's ok for KMP */
@@ -22,8 +29,25 @@ interface MessageRepository {
 
   fun observeStatistics(senderId: UserId): Flow<Statistics>
 
-  /** Main-thread safe: Run in IO */
-  suspend fun getRawFileStorageKey(messageId: MessageId): RawFileStorageKey?
+  /**
+   * Main-thread safe: Run in IO file
+   *
+   * * NOTE: currently we just query the shared path, didn't consider the internal cache location.
+   *   =>
+   * * if we want to fall back to it, we have to introduce the LeaseManager to avoid background
+   *   delete the cache file!
+   */
+  suspend fun getAttachmentFileSharedPath(
+      messageId: MessageId,
+      topicId: TopicId,
+      signInUserId: UserId,
+  ): StoragePathModel.Shared?
+
+  suspend fun getAttachmentPlaybackInfo(
+      messageId: MessageId,
+      topicId: TopicId,
+      signInUserId: UserId,
+  ): AttachmentPlaybackInfo?
 
   fun syncInsertTextMessage(
       topicId: TopicId,

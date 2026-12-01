@@ -17,33 +17,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.domain.model.message.MessageContent
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
-import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRender
+import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRenderForMessage
 import top.fseasy.imlog.features.home.conversation.ShowFullScreenMessageUiModelAction
-import top.fseasy.imlog.features.home.conversation.timeline.MessageContentUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.MessageSenderUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.MessageUiModel
 import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiItem
-import top.fseasy.imlog.features.home.conversation.timeline.narrow
+import top.fseasy.imlog.features.home.conversation.timeline.isOwn
 import top.fseasy.imlog.ui.components.contextmenu.contextMenuClickable
 
 @Composable
 fun MessageBubble(
-  messageItem: TimelineMessageUiItem,
-  mediaPlaybackUiBridge: MediaPlaybackUiBridge,
-  onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
-  onOpenFile: (MessageUiModel<MessageContentUiModel.GenericFile>) -> Unit,
-  onShowContextMenu: (IntOffset) -> Unit,
-  modifier: Modifier = Modifier,
+    messageItem: TimelineMessageUiItem,
+    mediaPlaybackUiBridge: MediaPlaybackUiBridge,
+    onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
+    onOpenFile: (messageId: MessageId, content: MessageContent.GenericFile) -> Unit,
+    onShowContextMenu: (IntOffset) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-  val isOwn = messageItem.isOwn
+  val isOwn = messageItem.sender.isOwn()
 
   Row(
       modifier = modifier.fillMaxWidth(),
       horizontalArrangement = if (isOwn) Arrangement.End else Arrangement.Start,
   ) {
-    val message = messageItem.message
-    when (val content = message.content) {
+    when (val content = messageItem.content) {
       is MessageContent.Text -> {
         BubbleCard(
             onShowContextMenu = onShowContextMenu,
@@ -59,95 +56,94 @@ fun MessageBubble(
 
       is MessageContent.Image -> {
         BubbleCard(
-          onClick = { onShowFullScreenMessage.showImage(messageItem.narrow()) },
-          onShowContextMenu = onShowContextMenu,
-          containerColor = Color.Transparent,
+            onClick = { onShowFullScreenMessage.showImage(messageItem.id) },
+            onShowContextMenu = onShowContextMenu,
+            containerColor = Color.Transparent,
         ) {
-          BoxWithFloatingTimeBadge(messageItem.formatedCreatedAt) {
+          BoxWithFloatingTimeBadge(messageItem.formattedCreatedAt) {
             ImageMessageBubble(
-              messageId = messageItem.id,
-              content = content,
+                messageId = messageItem.id,
+                content = content,
             )
           }
         }
       }
 
-      is MessageContentUiModel.Video -> {
+      is MessageContent.Video -> {
         BubbleCard(
-          onClick = { onShowFullScreenMessage.showVideo(messageItem.narrow()) },
-          onShowContextMenu = onShowContextMenu,
-          containerColor = Color.Transparent,
+            onClick = { onShowFullScreenMessage.showVideo(messageItem.id) },
+            onShowContextMenu = onShowContextMenu,
+            containerColor = Color.Transparent,
         ) {
-          BoxWithFloatingTimeBadge(messageItem.formatedCreatedAt) {
+          BoxWithFloatingTimeBadge(messageItem.formattedCreatedAt) {
             VideoMessageBubble(
-              messageId = messageItem.id,
-              content = content,
+                messageId = messageItem.id,
+                content = content,
             )
           }
         }
       }
 
-      is MessageContentUiModel.Voice -> {
+      is MessageContent.Voice -> {
         BubbleCard(
             onShowContextMenu = onShowContextMenu,
             containerColor = getCardContainerColor(isOwn),
         ) {
-          ColumnWithTimeText(messageItem.formatedCreatedAt) {
-            ReadMediaPlaybackStateAndRender(
-              mediaPlaybackUiBridge = mediaPlaybackUiBridge,
-              target =
-            ) { currentPlaybackState, inactivePlayPosition ->
+          ColumnWithTimeText(messageItem.formattedCreatedAt) {
+            ReadMediaPlaybackStateAndRenderForMessage(
+                mediaPlaybackUiBridge = mediaPlaybackUiBridge,
+                messageId = messageItem.id,
+                totalDuration = content.duration,
+            ) { playTarget, currentPlaybackState, playPositionProvider ->
               VoiceMessageBubble(
-                messageId = messageItem.id,
-                sender = messageItem.sender,
-                content = content,
-                isOwnMessage = isOwn,
-                playbackState = currentPlaybackState,
-                activePlayPositionHolder = mediaPlaybackUiBridge.activePlayPositionHolder,
-                inactivePlayPosition = inactivePlayPosition,
-                onTogglePlay = { mediaPlaybackUiBridge.onTogglePlay(messageItem.narrow()) },
-                onSeek = { ratio -> mediaPlaybackUiBridge.onSeek(messageItem.narrow(), ratio) },
-                onSpeedChange = { mediaPlaybackUiBridge.onCyclePlaybackSpeed(messageItem.id) },
+                  playTarget,
+                  sender = messageItem.sender,
+                  content = content,
+                  isOwnMessage = isOwn,
+                  playbackState = currentPlaybackState,
+                  playPositionProvider = playPositionProvider,
+                  onTogglePlay = { mediaPlaybackUiBridge.onTogglePlay(playTarget) },
+                  onSeek = { ratio -> mediaPlaybackUiBridge.onSeek(playTarget, ratio) },
+                  onSpeedChange = { mediaPlaybackUiBridge.onCycleSpeed(playTarget) },
               )
             }
           }
         }
       }
 
-      is MessageContentUiModel.Audio -> {
+      is MessageContent.Audio -> {
         BubbleCard(
             onShowContextMenu = onShowContextMenu,
             containerColor = getCardContainerColor(isOwn),
         ) {
-          ColumnWithTimeText(messageItem.formatedCreatedAt) {
-            ReadMediaPlaybackStateAndRender(
-              mediaPlaybackUiBride = mediaPlaybackUiBridge,
-              messageId = messageItem.id,
-              messageContent = content,
-            ) { currentPlaybackState, inactivePlayPosition ->
-              AudioMessageBubble(
+          ColumnWithTimeText(messageItem.formattedCreatedAt) {
+            ReadMediaPlaybackStateAndRenderForMessage(
+                mediaPlaybackUiBridge = mediaPlaybackUiBridge,
                 messageId = messageItem.id,
-                content = content,
-                isOwnMessage = isOwn,
-                playbackState = currentPlaybackState,
-                activePlayPositionHolder = mediaPlaybackUiBridge.activePlayPositionHolder,
-                inactivePlayPosition = inactivePlayPosition,
-                onTogglePlay = { mediaPlaybackUiBridge.onTogglePlay(messageItem.narrow()) },
-                onSeek = { ratio -> mediaPlaybackUiBridge.onSeek(messageItem.narrow(), ratio) },
-                onSpeedChange = { mediaPlaybackUiBridge.onCyclePlaybackSpeed(messageItem.id) },
+                content.duration,
+            ) { playTarget, currentPlaybackState, playPositionProvider ->
+              AudioMessageBubble(
+                  playTarget,
+                  content = content,
+                  isOwnMessage = isOwn,
+                  playbackState = currentPlaybackState,
+                  playPositionProvider = playPositionProvider,
+                  onTogglePlay = { mediaPlaybackUiBridge.onTogglePlay(playTarget) },
+                  onSeek = { ratio -> mediaPlaybackUiBridge.onSeek(playTarget, ratio) },
+                  onSpeedChange = { mediaPlaybackUiBridge.onCycleSpeed(playTarget) },
               )
             }
           }
         }
       }
 
-      is MessageContentUiModel.GenericFile -> {
+      is MessageContent.GenericFile -> {
         BubbleCard(
-          onClick = { onOpenFile(messageItem.narrow()) },
-          onShowContextMenu = onShowContextMenu,
-          containerColor = getCardContainerColor(isOwn),
+            onClick = { onOpenFile(messageItem.id, content) },
+            onShowContextMenu = onShowContextMenu,
+            containerColor = getCardContainerColor(isOwn),
         ) {
-          ColumnWithTimeText(messageItem.formatedCreatedAt) {
+          ColumnWithTimeText(messageItem.formattedCreatedAt) {
             GenericFileMessageBubble(content = content)
           }
         }

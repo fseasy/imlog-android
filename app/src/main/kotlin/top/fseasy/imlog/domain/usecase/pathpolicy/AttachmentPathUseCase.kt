@@ -6,16 +6,14 @@ import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.repository.MessageRepository
 
 @Singleton
 class AttachmentPathUseCase
 @Inject
 constructor(
     private val storagePathUseCase: StoragePathUseCase,
-    private val messageRepository: MessageRepository,
 ) {
+  /** internal filename (for raw file) */
   fun generateInternalFilename(
       messageTimestamp: Instant,
       originalDisplayName: String,
@@ -29,10 +27,10 @@ constructor(
    * 内部临时存储位置，用作 copy 到外部的缓冲位置；底层对应 DraftPath, 因为这些缓存内容，其实可以看作 draft 也同时用来存储 voice composer draft
    * audio，这样可以省掉一个 copy 的代价（配合下面的 [isPathAlreadyInInternalCache]）
    */
-  fun generateInternalCachePath(userId: UserId, cacheFilename: String) =
+  fun generateInternalCachePath(signInUserId: UserId, cacheFilename: String) =
       storagePathUseCase.buildDraftPath(
-          userId,
-          filename = cacheFilename,
+        signInUserId,
+        filename = cacheFilename,
       )
 
   fun isPathAlreadyInInternalCache(path: StoragePathModel, userId: UserId): Boolean {
@@ -42,24 +40,30 @@ constructor(
     return path == generateInternalCachePath(userId, filename)
   }
 
-  /**
-   * main-thread safe. run io in io thread
-   *
-   * NOTE: currently we just query the shared path, didn't consider the internal cache location. =>
-   * if we want to fall back to it, we have to introduce the LeaseManager to avoid background delete
-   * the cache file!
-   */
-  suspend fun queryStoredRawFilePath(
-      messageId: MessageId,
-      userId: UserId,
+  /** 外部持久存储的位置 */
+  fun generateSharedPersistPath(
+      signInUserId: UserId,
       topicId: TopicId,
-  ): StoragePathModel? {
-    val storageKey = messageRepository.getRawFileStorageKey(messageId) ?: return null
-    return storagePathUseCase.buildMessageRawFileStoragePath(
-        userId = userId,
-        topicId = topicId,
-        timestamp = storageKey.createdAt,
-        filename = storageKey.filename,
-    )
-  }
+      messageTimestamp: Instant,
+      filename: String,
+  ) =
+      storagePathUseCase.buildMessageRawFileStoragePath(
+          userId = signInUserId,
+          topicId = topicId,
+          timestamp = messageTimestamp,
+          filename = filename,
+      )
+
+  fun generateThumbnailPath(
+      signInUserId: UserId,
+      topicId: TopicId,
+      messageTimestamp: Instant,
+      filename: String,
+  ) =
+      storagePathUseCase.buildMessageThumbnailStoragePath(
+          userId = signInUserId,
+          topicId = topicId,
+          timestamp = messageTimestamp,
+          filename = filename,
+      )
 }

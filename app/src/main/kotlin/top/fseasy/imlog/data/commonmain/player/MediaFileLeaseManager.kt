@@ -23,7 +23,7 @@ interface MediaFileLease {
   suspend fun release()
 }
 
-/** 放在 data 层，作为 App 全局 @Singleton，由播放器和后台清理任务共享。 */
+/** 放在 data 层，作为 App 全局 @Singleton，由播放器和后台清理任务共享。 Android 侧，由 di 注入 singleton, 这里不需要注解。 */
 class MediaFileLeaseManager(
     private val fileOperator: StagingFileOperator,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,

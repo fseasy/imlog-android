@@ -21,14 +21,11 @@ import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageContent
-import top.fseasy.imlog.domain.model.message.TimelineMessage
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.player.MediaPlaybackController
 import top.fseasy.imlog.domain.player.MediaPlaybackTarget
-import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
-import top.fseasy.imlog.domain.repository.UserRepository
 import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
 
 /**
  * Conversation view model.
@@ -130,20 +127,12 @@ constructor(
     mediaPlaybackController.stopAndReset()
   }
 
-  /** Create the OpenFileChoose intent for GenericFile Message. Send UI Effect when success */
-  fun createOpenFileIntentForGenericFileMessage(
-      message: TimelineMessage,
-  ) {
-    // limit the message type
-    val content = (message.content as? MessageContent.GenericFile)
-    if (content == null) {
-      Timber.w("call createOpenFileIntentForGenericFileMessage while content = ${message.content}")
-      return
-    }
+  /** query storage path, if not null then sending UI Effect */
+  fun requestOpenGenericFile(messageId: MessageId, content: MessageContent.GenericFile) {
     viewModelScope.launch {
       val storagePath =
           attachmentPathUseCase.queryStoredRawFilePath(
-              message.id,
+            messageId,
               userId = userId,
               topicId = topicId,
           )

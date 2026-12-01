@@ -20,7 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.fseasy.imlog.data.mapper.toActualFileOrUri
 import top.fseasy.imlog.data.mapper.toBitmapCompressFormat
-import top.fseasy.imlog.data.mapper.pathmodel.toUri
+import top.fseasy.imlog.data.mapper.pathmodel.toUriOrThrow
 import top.fseasy.imlog.domain.model.AppImageFormat
 import top.fseasy.imlog.domain.service.ThumbnailGenerateRequest
 import top.fseasy.imlog.domain.service.ThumbnailService
@@ -71,7 +71,7 @@ constructor(
   @OptIn(UnstableApi::class)
   override suspend fun generateVideoThumbnail(request: ThumbnailGenerateRequest): ByteArray =
       withContext(Dispatchers.IO) {
-        val mediaItem = MediaItem.fromUri(request.input.toUri(context))
+        val mediaItem = MediaItem.fromUri(request.input.toUriOrThrow(context))
         val (targetW, targetH) =
             request.scale.calculateScaledWidthHeight(
                 request.inputWidth,

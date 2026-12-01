@@ -19,6 +19,11 @@ class Waveform(val bars: FloatArray) {
       return FloatArray(bars.size) { i -> sanitizeAmplitude(bars[i]) }
     }
 
+    // 缩小时走峰值降采样，保留鼓点/人声峰值；放大时走线性插值
+    if (targetBarCount < bars.size) {
+      return downsample(bars, targetBarCount)
+    }
+
     val result = FloatArray(targetBarCount)
     val step = (bars.size - 1).toFloat() / (targetBarCount - 1).coerceAtLeast(1)
 

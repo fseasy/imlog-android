@@ -1,7 +1,6 @@
 package top.fseasy.imlog.data.player
 
 import android.content.Context
-import android.net.Uri
 import androidx.annotation.MainThread
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -25,14 +24,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import top.fseasy.imlog.data.commonmain.player.MediaInput
+import top.fseasy.imlog.data.commonmain.player.PlayerStateHolder
 import top.fseasy.imlog.domain.player.MediaPlaybackState
 import top.fseasy.imlog.domain.player.PlayerStatus
-
-data class MediaInput(
-    val id: String,
-    val uri: Uri,
-    val fileDuration: Duration, // it's the prior duration.
-)
+import top.fseasy.imlog.domain.player.VideoSurfaceSource
 
 /** created & use must be in main thread as ExoPlayer requirements */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -43,15 +39,15 @@ class ExoPlayerStateHolder(
     private val onPlayingStopped: (state: MediaPlaybackState, playPosition: Duration) -> Unit =
         { _, _ ->
         },
-) : AutoCloseable {
+) : PlayerStateHolder {
 
   // low frequency state
   private val _playbackState = MutableStateFlow(MediaPlaybackState())
-  val playbackState: StateFlow<MediaPlaybackState> = _playbackState.asStateFlow()
+  override val playbackState: StateFlow<MediaPlaybackState> = _playbackState.asStateFlow()
 
   // high frequency state
   private val _playPositionState = MutableStateFlow(0.milliseconds)
-  val playPositionState: StateFlow<Duration> = _playPositionState.asStateFlow()
+  override val playPositionState: StateFlow<Duration> = _playPositionState.asStateFlow()
 
   private val appContext = context.applicationContext
 
@@ -66,12 +62,13 @@ class ExoPlayerStateHolder(
         createExoPlayer().also(::attachPlayerListener)
       }
 
-  val exoPlayer: ExoPlayer
-    get() = playerLazy.value
+  override val videoSurfaceSource: VideoSurfaceSource = AndroidVideoSurfaceSource(
+    playerProvider = { playerLazy.value }
+  )
 
   private var progressJob: Job? = null
 
-  fun toggleCurrentPlayPause() {
+  override fun toggleCurrentPlayPause() {
     if (!playerLazy.isInitialized()) return
     if (exoPlayer.isPlaying) {
       exoPlayer.pause()
@@ -83,7 +80,7 @@ class ExoPlayerStateHolder(
     }
   }
 
-  fun seekCurrentToRatio(ratio: Float) {
+  override fun seekCurrentToRatio(ratio: Float) {
     if (!playerLazy.isInitialized()) return
     val duration = _playbackState.value.totalDuration.inWholeMilliseconds
     if (duration <= 0L) return
@@ -96,14 +93,21 @@ class ExoPlayerStateHolder(
     }
   }
 
-  fun playNewTrack(input: MediaInput, initialPositionMs: Long = 0L) {
+  override fun playNewTrack(input: MediaInput, initialPositionMs: Long) {
     val currentSpeed = _playbackState.value.speed
 
     exoPlayer.stop()
     exoPlayer.clearMediaItems()
 
     val mediaItem =
-        MediaItem.Builder().setMediaId(input.id).setTag(input).setUri(input.uri.toString()).build()
+        MediaItem.Builder()
+            .setMediaId(input.id)
+            .setTag(input)
+            .setUri(input.uri.value)
+            // 加一个 ?.takeIf { it.isNotBlank() } 只是为了防呆，避免上游传进空字符串 ""
+            // 在 Media3 里只有 null 才会回退到按 URI 推断类型
+            .setMimeType(input.mimeType?.takeIf { it.isNotBlank() })
+            .build()
 
     if (initialPositionMs > 0L) {
       exoPlayer.setMediaItem(mediaItem, initialPositionMs)
@@ -115,7 +119,7 @@ class ExoPlayerStateHolder(
     exoPlayer.play()
   }
 
-  fun changeSpeed(speed: Float) {
+  override fun changeSpeed(speed: Float) {
     if (playerLazy.isInitialized()) {
       exoPlayer.setPlaybackSpeed(speed)
     } else {
@@ -123,7 +127,7 @@ class ExoPlayerStateHolder(
     }
   }
 
-  fun stopAndReset() {
+  override fun stopAndReset() {
     stopUpdatePlayPosition()
     if (playerLazy.isInitialized()) {
       exoPlayer.stop()
@@ -141,7 +145,7 @@ class ExoPlayerStateHolder(
     // scope 由外层 ExoMediaPlaybackController 统一 cancel
   }
 
-  fun createExoPlayer(): ExoPlayer {
+  private fun createExoPlayer(): ExoPlayer {
     // 创建 ExtractorsFactory，并开启常数码率 Seek 预测
     // - 用于对所有支持 CBR 的格式（MP3、ADTS/AAC、AMR）做 Seek，否则 Seek 无效
     val extractorsFactory =
@@ -176,10 +180,10 @@ class ExoPlayerStateHolder(
               // Keep the speed, then reset state to another
               _playbackState.update {
                 it.copy(
-                  playingId = item.id,
-                  status = getCurrentExoPlayerPlaybackStatus(),
-                  totalDuration = item.fileDuration,
-                  error = null,
+                    playingId = item.id,
+                    status = getCurrentExoPlayerPlaybackStatus(),
+                    totalDuration = item.fileDuration,
+                    error = null,
                 )
               }
             }

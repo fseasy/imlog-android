@@ -27,7 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
@@ -201,13 +200,13 @@ fun ConversationRoute(
               onSettingsClick = onSettingsClick,
               timelineSection = { modifier, composerBaseHeightPx ->
                 MessageTimeline(
-                    composerBaseHeightPx = composerBaseHeightPx,
-                    onTapEmptyArea = handleComposerDismiss,
-                    onDragList = handleComposerDismiss,
-                    onShowFullScreenMessage = showFullScreenMessage,
-                    mediaPlaybackUiBridge = playbackBridge,
-                    onOpenFile = viewModel::createOpenFileIntentForGenericFileMessage,
-                    modifier = modifier,
+                  composerBaseHeightPx = composerBaseHeightPx,
+                  onTapEmptyArea = handleComposerDismiss,
+                  onDragList = handleComposerDismiss,
+                  onShowFullScreenMessage = showFullScreenMessage,
+                  mediaPlaybackUiBridge = playbackBridge,
+                  onOpenFile = viewModel::requestOpenGenericFile,
+                  modifier = modifier,
                 )
               },
               composerSection = { onBaseHeightPxChanged ->

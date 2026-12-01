@@ -17,12 +17,12 @@ import top.fseasy.imlog.domain.model.message.QuotedMessage
 import top.fseasy.imlog.domain.model.message.QuotedMessageContent
 import top.fseasy.imlog.domain.model.message.QuotedMessageSender
 import top.fseasy.imlog.domain.model.message.TimelineMessage
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
 import top.fseasy.imlog.sqldelight.GetPagedMessages as PagedMessageEntity
 
 fun PagedMessageEntity.toDomain(
     context: Context,
-    storagePathUseCase: StoragePathUseCase,
+    pathPolicy: AttachmentPathUseCase,
     signInUserId: UserId,
     topicId: TopicId,
 ): TimelineMessage {
@@ -40,7 +40,7 @@ fun PagedMessageEntity.toDomain(
       quotedMessage =
           buildQuotedMessage(
               context,
-              storagePathUseCase = storagePathUseCase,
+              pathPolicy = pathPolicy,
               signInUserId = signInUserId,
               topicId = topicId,
           ),
@@ -48,7 +48,7 @@ fun PagedMessageEntity.toDomain(
       content =
           buildMessageContent(
               context = context,
-              storagePathUseCase = storagePathUseCase,
+              pathPolicy = pathPolicy,
               signInUserId = signInUserId,
               topicId = topicId,
           ),
@@ -77,7 +77,7 @@ private fun getFallbackDisplayFilename(context: Context) =
  *   [StoragePathModel.Shared], but here we just use the parent type
  */
 private fun buildThumbnailPath(
-    storagePathUseCase: StoragePathUseCase,
+    pathPolicy: AttachmentPathUseCase,
     signInUserId: UserId,
     topicId: TopicId,
     createdAt: Instant,
@@ -86,17 +86,17 @@ private fun buildThumbnailPath(
     rawFilePathFromSourceTemporary: StoragePathModel?,
 ): StoragePathModel? {
   return if (thumbnailFilename != null) {
-    storagePathUseCase.buildMessageThumbnailStoragePath(
-        userId = signInUserId,
+    pathPolicy.generateThumbnailPath(
+        signInUserId = signInUserId,
         topicId = topicId,
-        timestamp = createdAt,
+        messageTimestamp = createdAt,
         filename = thumbnailFilename,
     )
   } else if (rawFilenameInShared != null) {
-    storagePathUseCase.buildMessageRawFileStoragePath(
-        userId = signInUserId,
+    pathPolicy.generateSharedPersistPath(
+        signInUserId = signInUserId,
         topicId = topicId,
-        timestamp = createdAt,
+        messageTimestamp = createdAt,
         filename = rawFilenameInShared,
     )
   } else rawFilePathFromSourceTemporary
@@ -104,7 +104,7 @@ private fun buildThumbnailPath(
 
 private fun PagedMessageEntity.buildQuotedMessage(
     context: Context,
-    storagePathUseCase: StoragePathUseCase,
+    pathPolicy: AttachmentPathUseCase,
     signInUserId: UserId,
     topicId: TopicId,
 ): QuotedMessage? {
@@ -127,7 +127,7 @@ private fun PagedMessageEntity.buildQuotedMessage(
   val createdAt = quoted_created_at
   val buildQuotedThumbnailPath = {
     buildThumbnailPath(
-        storagePathUseCase = storagePathUseCase,
+        pathPolicy = pathPolicy,
         signInUserId = signInUserId,
         topicId = topicId,
         createdAt = createdAt,
@@ -163,7 +163,7 @@ private fun PagedMessageEntity.buildQuotedMessage(
 
 private fun PagedMessageEntity.buildMessageContent(
     context: Context,
-    storagePathUseCase: StoragePathUseCase,
+    pathPolicy: AttachmentPathUseCase,
     signInUserId: UserId,
     topicId: TopicId,
 ): MessageContent {
@@ -177,7 +177,7 @@ private fun PagedMessageEntity.buildMessageContent(
         MessageContent.Image(
             thumbnailPath =
                 buildThumbnailPath(
-                    storagePathUseCase = storagePathUseCase,
+                    pathPolicy = pathPolicy,
                     signInUserId = signInUserId,
                     topicId = topicId,
                     createdAt = createdAt,
@@ -192,7 +192,7 @@ private fun PagedMessageEntity.buildMessageContent(
         MessageContent.Video(
             thumbnailPath =
                 buildThumbnailPath(
-                    storagePathUseCase = storagePathUseCase,
+                    pathPolicy = pathPolicy,
                     signInUserId = signInUserId,
                     topicId = topicId,
                     createdAt = createdAt,

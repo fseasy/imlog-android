@@ -8,7 +8,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createParentDirectories
-import kotlin.io.path.exists
 import kotlin.io.path.fileSize
 import kotlin.io.path.writeBytes
 import kotlinx.coroutines.CancellationException
@@ -16,14 +15,17 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import top.fseasy.imlog.data.mapper.pathmodel.ensureDirectorUri
 import top.fseasy.imlog.data.mapper.pathmodel.ensureFileUri
+import top.fseasy.imlog.data.mapper.pathmodel.exists
 import top.fseasy.imlog.data.mapper.pathmodel.findUriOrThrow
-import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePath
+import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePathOrThrow
 import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePaths
-import top.fseasy.imlog.data.mapper.pathmodel.toFile
+import top.fseasy.imlog.data.mapper.pathmodel.toJavaIoFile
 import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
-import top.fseasy.imlog.data.mapper.pathmodel.toUri
+import top.fseasy.imlog.data.mapper.toFile
+import top.fseasy.imlog.data.mapper.toUri
 import top.fseasy.imlog.data.mapper.toUriOrNull
 import top.fseasy.imlog.data.mapper.toUriStr
 import top.fseasy.imlog.data.model.syncAppendContent
@@ -39,7 +41,6 @@ import top.fseasy.imlog.data.util.syncDeleteFile as syncDeleteJavaFile
 import top.fseasy.imlog.data.util.writeData2Uri
 import top.fseasy.imlog.domain.FileIoException
 import top.fseasy.imlog.domain.PathResolveException
-import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import top.fseasy.imlog.domain.model.FileCopyResult
 import top.fseasy.imlog.domain.model.FileDeleteResult
 import top.fseasy.imlog.domain.model.StoragePathModel
@@ -94,9 +95,16 @@ constructor(
   override suspend fun setSharedStorageRootUriAndUpdateInitData(
       userId: UserId,
       uriStr: UriStr?,
-  ): Result<Unit> = runCatching {
-    val uri = uriStr?.toUri() // Parse first to verify
+  ): Result<Unit> = runSuspendCatching {
+    val uri = uriStr?.toUri()
     withContext(dispatcher) {
+      if (uri != null) {
+        // validate
+        val isExists = UriPathUtil.exists(context, uri, null)
+        if (!isExists) {
+          throw PathResolveException("Uri: $uriStr doesn't exist")
+        }
+      }
       database.transaction {
         database.userPreferenceQueries.upsertSharedStorageRootUri(
             userId = userId,
@@ -122,7 +130,7 @@ constructor(
   /** @throws top.fseasy.imlog.domain.PathResolveException */
   override fun resolveInternalPathOrThrow(
       internalStoragePath: StoragePathModel.Internal,
-  ): AbsolutePathModel.AppPathModel = internalStoragePath.toAbsolutePath(context)
+  ): AbsolutePathModel.AppPathModel = internalStoragePath.toAbsolutePathOrThrow(context)
 
   /**
    * @throws top.fseasy.imlog.domain.PathResolveException
@@ -131,7 +139,7 @@ constructor(
   override suspend fun resolveSharedPathOrThrow(
       sharedStoragePath: StoragePathModel.Shared,
   ): AbsolutePathModel.UriStrModel =
-      sharedStoragePath.toAbsolutePath(::getSharedStorageRootUriWithCache, context)
+      sharedStoragePath.toAbsolutePathOrThrow(::getSharedStorageRootUriWithCache, context)
 
   override suspend fun getDisplayNameOrDefault(uriStr: UriStr, defaultName: String): String =
       uriStr.toUriOrNull()?.let {
@@ -220,12 +228,18 @@ constructor(
     return uri?.toUriStr()
   }
 
-  override suspend fun fileExists(path: StoragePathModel.Internal): Boolean {
-    val nioPath = path.toNioPathOrThrow(context)
-    return withContext(dispatcher) {
-      nioPath.exists()
-    }
-  }
+  override suspend fun fileExists(path: StoragePathModel): Boolean =
+      withContext(dispatcher) {
+        when (path) {
+          is StoragePathModel.Dual -> fileExists(path.toInternal()) && fileExists(path.toShared())
+          is StoragePathModel.Internal -> {
+            runCatching { path.toJavaIoFile(context).exists() }
+                .onFailure { e -> Timber.w(e, "check internal path $path exists get exception") }
+                .getOrDefault(false)
+          }
+          is StoragePathModel.Shared -> path.exists(::getSharedStorageRootUriWithCache, context)
+        }
+      }
 
   override suspend fun fileSizeOrNull(path: StoragePathModel.Internal): Long? {
     val nioPath = path.toNioPathOrThrow(context)

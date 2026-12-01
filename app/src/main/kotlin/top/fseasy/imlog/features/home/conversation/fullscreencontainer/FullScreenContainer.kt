@@ -3,10 +3,9 @@ package top.fseasy.imlog.features.home.conversation.fullscreencontainer
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.media3.exoplayer.ExoPlayer
 import top.fseasy.imlog.data.mapper.toActualFileOrUri
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
-import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRender
+import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRenderForMessage
 import top.fseasy.imlog.features.home.conversation.toMemoryCacheKey
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
 import top.fseasy.imlog.ui.components.overlaylayout.OverlayLayoutScope
@@ -31,7 +30,7 @@ fun OverlayLayoutScope.FullScreenContainer(
     }
 
     is FullScreenContainerUiModel.VideoShow ->
-        ReadMediaPlaybackStateAndRender(
+        ReadMediaPlaybackStateAndRenderForMessage(
           mediaPlaybackUiBride = mediaPlaybackUiBridge,
           target =
           renderContent = { isActive, currentPlaybackState, inactivePlayPosition ->

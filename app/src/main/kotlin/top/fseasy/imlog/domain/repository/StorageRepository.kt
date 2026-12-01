@@ -102,10 +102,8 @@ interface StorageRepository {
   /**
    * Run in IO thread in io parts. It's effective both for file & directory
    *
-   * TODO: currently we only impl the Internal api. for Shared, we need another overload function.
-   *   DON't impl a function that accept the direct StoragePathModel, as it has `Dual` subtype.
    */
-  suspend fun fileExists(path: StoragePathModel.Internal): Boolean
+  suspend fun fileExists(path: StoragePathModel): Boolean
 
   /**
    * Run in IO thread in io parts.

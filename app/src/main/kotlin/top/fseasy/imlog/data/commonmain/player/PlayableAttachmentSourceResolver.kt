@@ -1,36 +1,21 @@
 package top.fseasy.imlog.data.commonmain.player
 
-import javax.inject.Singleton
 import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.repository.AttachmentPlaybackInfo
 
-/** 由本地数据库实现：按主键查单条附件的路径与时长 */
-interface AttachmentPlaybackDataSource {
-  suspend fun getPlaybackInfo(messageId: MessageId): AttachmentPlaybackInfo?
-}
-
-data class AttachmentPlaybackInfo(
-    val messageId: MessageId,
-    val duration: Duration,
-    val sharedPath: StoragePathModel?,
-    val internalPath: StoragePathModel?,
-    val sourcePath: StoragePathModel?,
-)
-
-class AcquiredMediaSource(
-    val path: StoragePathModel,
-    val duration: Duration,
-    val isFinalShared: Boolean,
-    private val onRelease: () -> Unit,
-) {
-  fun release() = onRelease()
-}
-
-@Singleton
+/**
+ * 在 [AttachmentPlaybackDataSource] 解析 messageId -> source 基础之上，增加一个 LeaseManager, 用于解决播放 internal
+ * cache 文件的同时，cache 文件可能被后台 worker 删除的问题。
+ *
+ * 通过**全局**的 leaseManager 来让它在播放完之后，释放资源——内部在释放时，检查是否已经被申请 release，若申请则直接删除 cache file.
+ *
+ * @param leaseManager A singleton will be injected by DI
+ */
 class PlayableAttachmentSourceResolver(
     private val dataSource: AttachmentPlaybackDataSource,
     private val leaseManager: MediaFileLeaseManager,
@@ -54,6 +39,7 @@ class PlayableAttachmentSourceResolver(
     return AcquiredMediaSource(
         path = shared,
         duration = info.duration,
+        mimeType = info.mimeType,
         isFinalShared = true,
         onRelease = {},
     )
@@ -67,6 +53,7 @@ class PlayableAttachmentSourceResolver(
       return AcquiredMediaSource(
           path = shared,
           duration = info.duration,
+          mimeType = info.mimeType,
           isFinalShared = true,
           onRelease = {},
       )
@@ -80,6 +67,7 @@ class PlayableAttachmentSourceResolver(
         return AcquiredMediaSource(
             path = internal,
             duration = info.duration,
+            mimeType = info.mimeType,
             isFinalShared = false,
             onRelease = { appScope.launch { lease.release() } },
         )
@@ -91,6 +79,7 @@ class PlayableAttachmentSourceResolver(
         return AcquiredMediaSource(
             path = latestShared,
             duration = info.duration,
+            mimeType = info.mimeType,
             isFinalShared = true,
             onRelease = {},
         )
@@ -102,6 +91,7 @@ class PlayableAttachmentSourceResolver(
       AcquiredMediaSource(
           path = source,
           duration = info.duration,
+          mimeType = info.mimeType,
           isFinalShared = false,
           onRelease = {},
       )
@@ -115,8 +105,26 @@ class PlayableAttachmentSourceResolver(
     return AcquiredMediaSource(
         path = target.path,
         duration = target.duration,
+        mimeType = target.mimeType,
         isFinalShared = false,
         onRelease = { appScope.launch { lease.release() } },
     )
   }
+}
+
+/** 定义一个用于 messageId -> PlaybackInfo 的 interface, 由 */
+fun interface AttachmentPlaybackDataSource {
+  suspend fun getPlaybackInfo(
+      messageId: MessageId,
+  ): AttachmentPlaybackInfo?
+}
+
+class AcquiredMediaSource(
+    val path: StoragePathModel,
+    val duration: Duration,
+    val mimeType: String?,
+    val isFinalShared: Boolean,
+    private val onRelease: () -> Unit,
+) {
+  fun release() = onRelease()
 }
