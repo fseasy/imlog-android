@@ -52,7 +52,7 @@ android {
           file(
               System.getenv("SIGNING_STORE_FILE")
                   ?: keystoreProperties["storeFile"] as? String
-                  ?: "release.jks"
+                  ?: "release.jks",
           )
       storePassword =
           System.getenv("SIGNING_STORE_PASSWORD") ?: keystoreProperties["storePassword"] as? String
@@ -84,6 +84,12 @@ android {
     buildConfig = true
   }
   buildToolsVersion = "37.0.0"
+}
+
+composeCompiler {
+  stabilityConfigurationFiles.add(
+      rootProject.layout.projectDirectory.file("compose_compiler_config.conf"),
+  )
 }
 
 kotlin {

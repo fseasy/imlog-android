@@ -24,7 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -99,9 +99,9 @@ fun ConversationRoute(
 
   val snackbarHostState = remember { SnackbarHostState() }
   val resources = LocalResources.current
-  // FullScreenContainerUiModel supports parcelable, so it's ok to use rememberSavable!
+  // it must support Serializable
   var currentFullScreenViewMessage by
-      rememberSaveable(userId, topicId) { mutableStateOf<FullScreenContainerUiModel?>(null) }
+      rememberSerializable(userId, topicId) { mutableStateOf<FullScreenContainerUiModel?>(null) }
   val externalFileActions = LocalExternalFileActions.current
   // Effect listener, belongs to Smart level
   ObserveAsEvents(viewModel.uiEvents, viewModel) { event ->
@@ -167,9 +167,14 @@ fun ConversationRoute(
               handleComposerDismiss() // first close the composer if opened
               currentFullScreenViewMessage = FullScreenContainerUiModel.ImageShow(messageId)
             },
-            showVideo = { messageId ->
+            showVideo = { messageId, content ->
               handleComposerDismiss()
-              currentFullScreenViewMessage = FullScreenContainerUiModel.VideoShow(messageId)
+              currentFullScreenViewMessage =
+                  FullScreenContainerUiModel.VideoShow(
+                      messageId,
+                      totalDuration = content.duration,
+                      waveform = content.waveform,
+                  )
             },
             showTextSelection = { messageId, text ->
               handleComposerDismiss()
@@ -200,13 +205,13 @@ fun ConversationRoute(
               onSettingsClick = onSettingsClick,
               timelineSection = { modifier, composerBaseHeightPx ->
                 MessageTimeline(
-                  composerBaseHeightPx = composerBaseHeightPx,
-                  onTapEmptyArea = handleComposerDismiss,
-                  onDragList = handleComposerDismiss,
-                  onShowFullScreenMessage = showFullScreenMessage,
-                  mediaPlaybackUiBridge = playbackBridge,
-                  onOpenFile = viewModel::requestOpenGenericFile,
-                  modifier = modifier,
+                    composerBaseHeightPx = composerBaseHeightPx,
+                    onTapEmptyArea = handleComposerDismiss,
+                    onDragList = handleComposerDismiss,
+                    onShowFullScreenMessage = showFullScreenMessage,
+                    mediaPlaybackUiBridge = playbackBridge,
+                    onOpenFile = viewModel::requestOpenGenericFile,
+                    modifier = modifier,
                 )
               },
               composerSection = { onBaseHeightPxChanged ->

@@ -20,6 +20,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import top.fseasy.imlog.R
+import top.fseasy.imlog.domain.model.message.MessageContent
+import top.fseasy.imlog.domain.model.message.aspectRatio
+import top.fseasy.imlog.ui.commonmain.CoilMediaInputModel
 import top.fseasy.imlog.ui.components.overlaylayout.recordThumbnailBounds
 
 object IMMediaDefaults {
@@ -79,10 +82,8 @@ fun calculateIMMediaSize(
 /** NOTE: there is no click function, please put click function to the upper level */
 @Composable
 fun MediaThumbnailBubble(
-    url: Any?,
-    widthPx: Int,
-    heightPx: Int,
-    imageMemoryCacheKey: String,
+    model: CoilMediaInputModel?,
+    content: MessageContent.WithThumbnail,
     overlayItemKey: String,
     modifier: Modifier = Modifier,
     overlayContent: (@Composable BoxScope.() -> Unit)? = null,
@@ -90,27 +91,30 @@ fun MediaThumbnailBubble(
   val context = LocalContext.current
   val density = LocalDensity.current
   val mediaSize =
-      remember(widthPx, heightPx, density) {
+      remember(content, density) {
         calculateIMMediaSize(
-            srcWidthPx = widthPx,
-            srcHeightPx = heightPx,
+            srcWidthPx = content.width,
+            srcHeightPx = content.height,
             density = density,
         )
       }
-  val mediaRatio = widthPx / heightPx.toFloat().coerceAtLeast(1f)
+  val mediaRatio = content.aspectRatio()
   Box(
       modifier = modifier.size(mediaSize),
       contentAlignment = Alignment.Center,
   ) {
     val imageRequest =
-        remember(url, imageMemoryCacheKey) {
-          ImageRequest.Builder(context).data(url).memoryCacheKey(imageMemoryCacheKey).build()
+        remember(model, context) {
+          // placeholderMemoryCacheKey 需要单独定义，因为它在解析 data 之前
+          ImageRequest.Builder(context)
+              .data(model)
+              .placeholderMemoryCacheKey(model?.cacheKey)
+              .build()
         }
     AsyncImage(
         model = imageRequest,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        filterQuality = FilterQuality.Medium,
         modifier =
             Modifier.fillMaxSize()
                 .recordThumbnailBounds(

@@ -19,12 +19,12 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import top.fseasy.imlog.data.commonmain.audio.WaveformStreamingAccumulator
+import top.fseasy.imlog.data.commonmain.media.audio.WaveformStreamingAccumulator
 import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePathOrThrow
 import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
 import top.fseasy.imlog.data.mapper.pathmodel.toUriOrThrow
-import top.fseasy.imlog.domain.audio.AudioWaveformExtractor
-import top.fseasy.imlog.domain.audio.AudioWaveformResult
+import top.fseasy.imlog.domain.media.audio.AudioWaveformExtractor
+import top.fseasy.imlog.domain.media.audio.AudioWaveformResult
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.StorageRepository

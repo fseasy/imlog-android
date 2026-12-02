@@ -5,8 +5,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
@@ -22,8 +22,8 @@ import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.player.MediaPlaybackController
-import top.fseasy.imlog.domain.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.media.player.MediaPlaybackController
+import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
 
@@ -44,7 +44,7 @@ import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
 @UnstableApi
 @HiltViewModel(assistedFactory = ConversationViewModel.Factory::class)
 class ConversationViewModel
-@Inject
+@AssistedInject
 constructor(
     @Assisted val userId: UserId,
     @Assisted val topicId: TopicId,

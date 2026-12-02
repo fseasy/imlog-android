@@ -5,8 +5,8 @@ package top.fseasy.imlog.data.commonmain.mapper
 import kotlin.time.Duration
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import top.fseasy.imlog.data.commonmain.audio.WaveformBase64Serializer
-import top.fseasy.imlog.domain.audio.Waveform
+import top.fseasy.imlog.data.commonmain.media.audio.WaveformBase64Serializer
+import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.message.AttachmentMetadata
 import top.fseasy.imlog.domain.model.message.AudioMetadata
 import top.fseasy.imlog.domain.model.message.GenericFileMetadata

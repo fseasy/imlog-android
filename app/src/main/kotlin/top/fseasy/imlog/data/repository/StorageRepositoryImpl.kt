@@ -16,8 +16,8 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
-import top.fseasy.imlog.data.mapper.pathmodel.ensureDirectorUri
-import top.fseasy.imlog.data.mapper.pathmodel.ensureFileUri
+import top.fseasy.imlog.data.mapper.pathmodel.ensureDirectoryUriOrThrow
+import top.fseasy.imlog.data.mapper.pathmodel.ensureFileUriOrThrow
 import top.fseasy.imlog.data.mapper.pathmodel.exists
 import top.fseasy.imlog.data.mapper.pathmodel.findUriOrThrow
 import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePathOrThrow
@@ -211,11 +211,11 @@ constructor(
             mkdirsForInternal(filePath.toInternal())
             filePath
                 .toShared()
-                .ensureDirectorUri(::getSharedStorageRootUriWithCache, context = context)
+                .ensureDirectoryUriOrThrow(::getSharedStorageRootUriWithCache, context = context)
           }
 
           is StoragePathModel.Shared ->
-              filePath.ensureDirectorUri(
+              filePath.ensureDirectoryUriOrThrow(
                   ::getSharedStorageRootUriWithCache,
                   context = context,
               )
@@ -228,6 +228,11 @@ constructor(
     return uri?.toUriStr()
   }
 
+  /**
+   * Main-thread safe.
+   *
+   * @throws CancellationException
+   */
   override suspend fun fileExists(path: StoragePathModel): Boolean =
       withContext(dispatcher) {
         when (path) {
@@ -326,7 +331,7 @@ constructor(
       mimeType: String,
   ): UriStr {
     val fileUri =
-        filePath.ensureFileUri(
+        filePath.ensureFileUriOrThrow(
             ::getSharedStorageRootUriWithCache,
             context = context,
             mimeType = mimeType,
@@ -415,7 +420,7 @@ constructor(
       srcMimeType: String,
   ): FileCopyResult {
     val tgtUri =
-        pathModel.ensureFileUri(
+        pathModel.ensureFileUriOrThrow(
             ::getSharedStorageRootUriWithCache,
             context = context,
             mimeType = srcMimeType,

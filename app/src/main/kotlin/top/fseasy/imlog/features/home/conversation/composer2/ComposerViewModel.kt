@@ -10,9 +10,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
@@ -48,13 +48,13 @@ import top.fseasy.imlog.data.util.VoiceRecorderState
 import top.fseasy.imlog.di.ApplicationDefaultScope
 import top.fseasy.imlog.di.ApplicationIoScope
 import top.fseasy.imlog.domain.DbUnexpectedResultException
-import top.fseasy.imlog.domain.audio.VoiceDraftAudioProcessor
+import top.fseasy.imlog.domain.media.audio.VoiceDraftAudioProcessor
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.MessageDraft
-import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.SendTextMessageUseCase
@@ -81,7 +81,7 @@ private const val ATTACHMENT_COPY_CONCURRENCY = 3
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class Composer2ViewModel
-@Inject
+@AssistedInject
 constructor(
     @Assisted private val topicId: TopicId,
     @Assisted private val userId: UserId,

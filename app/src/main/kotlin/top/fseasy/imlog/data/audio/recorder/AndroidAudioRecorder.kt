@@ -12,11 +12,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import top.fseasy.imlog.common.launchCatching
-import top.fseasy.imlog.domain.audio.AudioRecordException
-import top.fseasy.imlog.domain.audio.AudioRecordResult
-import top.fseasy.imlog.domain.audio.AudioRecorder
-import top.fseasy.imlog.domain.audio.RecordingOsEvent
-import top.fseasy.imlog.domain.audio.RecordingSnapshot
+import top.fseasy.imlog.domain.media.audio.AudioRecordException
+import top.fseasy.imlog.domain.media.audio.AudioRecordResult
+import top.fseasy.imlog.domain.media.audio.AudioRecorder
+import top.fseasy.imlog.domain.media.audio.RecordingOsEvent
+import top.fseasy.imlog.domain.media.audio.RecordingSnapshot
 import top.fseasy.imlog.domain.model.StoragePathModel
 
 class AndroidAudioRecorder(

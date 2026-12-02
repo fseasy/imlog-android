@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.audio.Waveform
+import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
 
 /**

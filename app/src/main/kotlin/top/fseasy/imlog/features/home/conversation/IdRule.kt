@@ -7,5 +7,7 @@ fun toMediaInputId(messageId: MessageId) = messageId.value
 /** For OverlayLayout */
 fun toOverlayItemKey(messageId: MessageId) = messageId.value
 
-/** Used for Coil async memory reuse */
-fun toMemoryCacheKey(messageId: MessageId) = messageId.value
+/** Used for Coil async memory reuse. We need to distinguish the thumbnail & fullscreen */
+fun toCoilThumbnailCacheKey(messageId: MessageId) = "${messageId.value}_thumb"
+
+fun toCoilFullScreenImageCacheKey(messageId: MessageId) = "${messageId.value}_fs"

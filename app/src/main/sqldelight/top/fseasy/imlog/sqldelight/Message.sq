@@ -1,4 +1,4 @@
-import top.fseasy.imlog.domain.audio.Waveform;
+import top.fseasy.imlog.domain.media.audio.Waveform;
 import top.fseasy.imlog.domain.model.StoragePathModel;
 import top.fseasy.imlog.domain.model.TopicId;
 import top.fseasy.imlog.domain.model.UserId;
@@ -82,9 +82,19 @@ SELECT raw_filename, created_at
 FROM messages
 WHERE id = :messageId;
 
-getAttachmentMessagePlaybackInfo:
+getAttachmentPlaybackMeta:
 SELECT
-    m.created_at, m.duration, m.mime_type,
+    m.created_at, m.duration, m.mime_type, m.topic_id,
+    m.raw_filename,
+    processing.src_path AS src_temporary_path,
+    processing.internal_cached_filename AS internal_cache_filename
+FROM messages m
+LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
+WHERE id = :messageId;
+
+getAttachmentPathSnapshot:
+SELECT
+    m.created_at, m.topic_id,
     m.raw_filename,
     processing.src_path AS src_temporary_path,
     processing.internal_cached_filename AS internal_cache_filename

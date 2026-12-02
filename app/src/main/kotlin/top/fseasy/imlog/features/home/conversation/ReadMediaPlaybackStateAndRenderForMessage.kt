@@ -4,8 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import kotlin.time.Duration
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.player.MediaPlaybackState
-import top.fseasy.imlog.domain.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.media.player.MediaPlaybackState
+import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
 
 /**
  * Read `.activePlaybackStateHolder.value` and `.inactivePlayPositionGetter` of

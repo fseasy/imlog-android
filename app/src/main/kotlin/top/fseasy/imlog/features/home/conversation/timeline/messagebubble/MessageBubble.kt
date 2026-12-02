@@ -71,7 +71,7 @@ fun MessageBubble(
 
       is MessageContent.Video -> {
         BubbleCard(
-            onClick = { onShowFullScreenMessage.showVideo(messageItem.id) },
+            onClick = { onShowFullScreenMessage.showVideo(messageItem.id, content) },
             onShowContextMenu = onShowContextMenu,
             containerColor = Color.Transparent,
         ) {

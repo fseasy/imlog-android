@@ -1,8 +1,8 @@
 package top.fseasy.imlog.features.home.conversation.composer2.voice
 
-import top.fseasy.imlog.domain.audio.AudioRecordError
-import top.fseasy.imlog.domain.audio.MergeFailureReason
-import top.fseasy.imlog.domain.audio.RecordingOsEvent
+import top.fseasy.imlog.domain.media.audio.AudioRecordError
+import top.fseasy.imlog.domain.media.audio.MergeFailureReason
+import top.fseasy.imlog.domain.media.audio.RecordingOsEvent
 
 sealed interface VoiceRecordingNotice {
   data class StopSuccessOnOsEvent(val osEvent: RecordingOsEvent) : VoiceRecordingNotice

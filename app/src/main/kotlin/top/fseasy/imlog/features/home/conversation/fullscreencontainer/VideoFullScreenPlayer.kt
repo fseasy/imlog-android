@@ -32,7 +32,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,19 +48,21 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.R
-import top.fseasy.imlog.data.util.PlayerStatus
+import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.player.MediaPlaybackState
-import top.fseasy.imlog.domain.player.VideoSurfaceSource
+import top.fseasy.imlog.domain.media.player.MediaPlaybackState
+import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.media.player.PlayerStatus
+import top.fseasy.imlog.domain.media.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.util.safeDivision
-import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
-import top.fseasy.imlog.features.home.conversation.timeline.MessageContentUiModel
 import top.fseasy.imlog.features.home.conversation.timeline.messagebubble.WaveformSlider
-import top.fseasy.imlog.features.home.conversation.toMediaInputId
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
+import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
 import top.fseasy.imlog.ui.components.MediaVideoSurface
 import top.fseasy.imlog.ui.components.gesture.DismissSource
 import top.fseasy.imlog.ui.components.gesture.DismissibleBox
@@ -72,27 +73,24 @@ import top.fseasy.imlog.ui.components.gesture.rememberZoomableState
 import top.fseasy.imlog.ui.components.overlaylayout.OverlayLayoutScope
 import top.fseasy.imlog.ui.components.overlaylayout.PreviewOverlayLayoutScope
 import top.fseasy.imlog.ui.theme.ImlogTheme
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun OverlayLayoutScope.VideoFullScreenPlayer(
-  messageId: MessageId,
-  content: MessageContentUiModel.Video,
-  videoSurfaceSource: VideoSurfaceSource,
-  playbackState: MediaPlaybackState,
-  activePlayPositionProvider: () -> Duration,
-  inactivePlayPosition: Duration,
-  onTogglePlay: () -> Unit,
-  onSeek: (Float) -> Unit,
-  onSpeedCycle: () -> Unit,
-  modifier: Modifier = Modifier,
+    target: MediaPlaybackTarget,
+    model: FullScreenContainerUiModel.VideoShow,
+    videoSurfaceSource: VideoSurfaceSource,
+    playbackState: MediaPlaybackState,
+    playPositionProvider: () -> Duration,
+    onTogglePlay: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onSpeedCycle: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
 
   var areControlsVisible by remember { mutableStateOf(true) }
   val toggleControlsVisible = { areControlsVisible = !areControlsVisible }
 
-  val overlayItemKey = toOverlayItemKey(messageId)
+  val overlayItemKey = toOverlayItemKey(model.id)
   val zoomState = rememberZoomableState(overlayItemKey)
   val dismissState = rememberDismissState(overlayItemKey)
 
@@ -139,7 +137,7 @@ fun OverlayLayoutScope.VideoFullScreenPlayer(
         modifier = Modifier.fillMaxSize(),
     ) {
       MediaVideoSurface(
-        surfaceSource = videoSurfaceSource,
+          surfaceSource = videoSurfaceSource,
       )
     }
 
@@ -154,15 +152,14 @@ fun OverlayLayoutScope.VideoFullScreenPlayer(
         modifier = Modifier.fillMaxSize(),
     ) {
       ControlsOverlay(
-        messageId = messageId,
-        content = content,
-        playbackState = playbackState,
-        activePlayPositionHolder = activePlayPositionProvider,
-        inactivePlayPosition = inactivePlayPosition,
-        onTogglePlay = onTogglePlay,
-        onSeek = onSeek,
-        onSpeedCycle = onSpeedCycle,
-        onExit = dismissFromVisualRect,
+          playTarget = target,
+          model = model,
+          playbackState = playbackState,
+          playPositionProvider = playPositionProvider,
+          onTogglePlay = onTogglePlay,
+          onSeek = onSeek,
+          onSpeedCycle = onSpeedCycle,
+          onExit = dismissFromVisualRect,
       )
     }
   }
@@ -173,11 +170,10 @@ private const val EXTRA_START_PADDING_IN_DP = 12
 
 @Composable
 private fun ControlsOverlay(
-    messageId: MessageId,
-    content: MessageContentUiModel.Video,
+    playTarget: MediaPlaybackTarget,
+    model: FullScreenContainerUiModel.VideoShow,
     playbackState: MediaPlaybackState,
-    activePlayPositionHolder: State<Duration>,
-    inactivePlayPosition: Duration,
+    playPositionProvider: () -> Duration,
     onTogglePlay: () -> Unit,
     onSeek: (Float) -> Unit,
     onSpeedCycle: () -> Unit,
@@ -214,41 +210,35 @@ private fun ControlsOverlay(
     }
 
     PlayControllerDock(
+        target = playTarget,
+        playbackState = playbackState,
+        waveform = model.waveform,
+        onTogglePlay = onTogglePlay,
+        onSeek = onSeek,
+        onSpeedCycle = onSpeedCycle,
+        positionProvider = playPositionProvider,
         modifier =
             Modifier.fillMaxWidth()
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 24.dp),
-        isPlaying = playbackState.isThisMediaPlaying(toMediaInputId(messageId)),
-        duration = playbackState.duration,
-        speed = playbackState.speed,
-        amplitudes = content.amplitudes,
-        onTogglePlay = onTogglePlay,
-        onSeek = onSeek,
-        onSpeedCycle = onSpeedCycle,
-        positionProvider = {
-          if (isVideoActive) {
-            activePlayPositionHolder.value
-          } else {
-            inactivePlayPosition
-          }
-        },
     )
   }
 }
 
 @Composable
 private fun PlayControllerDock(
-    isPlaying: Boolean,
-    duration: Duration,
-    speed: Float,
-    amplitudes: List<Float>,
+    target: MediaPlaybackTarget,
+    playbackState: MediaPlaybackState,
+    waveform: Waveform,
     onTogglePlay: () -> Unit,
     onSeek: (Float) -> Unit,
     onSpeedCycle: () -> Unit,
     positionProvider: () -> Duration,
     modifier: Modifier = Modifier,
 ) {
+  val isPlaying = playbackState.isThisMediaPlaying(target.playbackId)
+  val totalDuration = playbackState.totalDuration
   val tintColor = Color.White
 
   // 记录用户是否点击过倍速（初始未点击显示“倍速”，点击后显示数值）
@@ -303,7 +293,7 @@ private fun PlayControllerDock(
             color = tintColor.copy(alpha = 0.7f),
         )
         Text(
-            text = " / ${duration.toAppMessageTimeFormat()}",
+            text = " / ${totalDuration.toAppMessageTimeFormat()}",
             style = MaterialTheme.typography.labelSmall,
             color = tintColor.copy(alpha = 0.7f),
         )
@@ -314,9 +304,9 @@ private fun PlayControllerDock(
       WaveformSlider(
           progressProvider = {
             val current = positionProvider()
-            current.safeDivision(duration).coerceIn(0f, 1f)
+            current.safeDivision(totalDuration).coerceIn(0f, 1f)
           },
-          amplitudes = amplitudes,
+          waveform = waveform,
           tintColor = tintColor,
           onSeek = onSeek,
           stretchToFit = true,
@@ -327,6 +317,7 @@ private fun PlayControllerDock(
     }
 
     // 倍速展示：未点击显示“倍速”，点击后显示数字
+    val speed = playbackState.speed
     val speedText =
         if (!hasInteractedSpeed) {
           stringResource(R.string.term_media_play_speed)
@@ -353,40 +344,27 @@ private fun PlayControllerDock(
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun VideoFullScreenPlayerPreview() {
-
+  val msgId = MessageId.random()
   ImlogTheme {
     with(PreviewOverlayLayoutScope) {
-      VideoFullScreenPlayerContent(
-          messageId = MessageId("msg_123"),
-          content =
-              MessageContentUiModel.Video(
-                  amplitudes = listOf(0.2f, 0.5f, 0.8f, 0.4f, 0.9f, 0.3f, 0.6f, 0.7f),
-                  storedFilename = "Test.mp4",
-                  sourceTemporaryUri = null,
-                  thumbnailPath = null,
-                  width = 1080,
-                  height = 720,
-                  duration = 30.seconds,
+      VideoFullScreenPlayer(
+          target = MediaPlaybackTarget.fromMessageId(msgId),
+          model =
+              FullScreenContainerUiModel.VideoShow(
+                  id = msgId,
+                  totalDuration = 10.22.seconds,
+                  waveform = Waveform.getSilencePlaceholder(10.seconds),
               ),
           playbackState =
               MediaPlaybackState(
                   status = PlayerStatus.Playing,
                   speed = 1.0f,
               ),
-          activePlayPositionHolder = remember { mutableStateOf(20.seconds) },
-          inactivePlayPosition = Duration.ZERO,
+          playPositionProvider = remember { { 5.seconds } },
           onTogglePlay = {},
           onSeek = {},
           onSpeedCycle = {},
-          videoSurface = {
-            // placeholder
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color(0xFF1E1E1E)),
-                contentAlignment = Alignment.Center,
-            ) {
-              Text("Video Surface Preview", color = Color.DarkGray)
-            }
-          },
+          videoSurfaceSource = object : VideoSurfaceSource {},
       )
     }
   }

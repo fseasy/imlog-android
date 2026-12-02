@@ -4,10 +4,11 @@ import androidx.compose.runtime.Immutable
 import kotlin.time.Duration
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.Topic
+import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.player.MediaPlaybackState
-import top.fseasy.imlog.domain.player.MediaPlaybackTarget
-import top.fseasy.imlog.domain.player.VideoSurfaceSource
+import top.fseasy.imlog.domain.media.player.MediaPlaybackState
+import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.media.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.usecase.composer.DraftRecoveryNotice
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceRecordingNotice
 
@@ -53,6 +54,6 @@ data class MediaPlaybackUiBridge(
 @Immutable
 data class ShowFullScreenMessageUiModelAction(
     val showImage: (MessageId) -> Unit,
-    val showVideo: (MessageId) -> Unit,
+    val showVideo: (MessageId, MessageContent.Video) -> Unit,
     val showTextSelection: (MessageId, text: String) -> Unit,
 )

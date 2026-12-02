@@ -8,28 +8,27 @@ androidxConcurrent = "1.3.0"
 appPackageName = "top.fseasy.imlog"
 # @keep (used in code internal to escape the i18n app_name field)
 appStaticName = "imlog"
-coil = "3.5.0"
-composeBom = "2026.05.01"
-coreKtx = "1.19.0"
-datastore = "1.2.1"
-hilt = "2.59.2"
-hiltCommon = "1.3.0"
-hiltNavigationCompose = "1.3.0"
-hiltWork = "1.3.0"
-kotlin = "2.4.0"
+coil = "3.6.3"
+composeBom = "2026.11.01"
+coreKtx = "1.19.1"
+datastore = "1.3.0"
+hilt = "2.60.1"
+hiltCommon = "1.4.0"
+hiltNavigationCompose = "1.4.0"
+hiltWork = "1.4.0"
+kotlin = "2.4.21"
 kotlinxCoroutines = "1.11.0"
-kotlinxSerializationJson = "1.11.0"
+kotlinxSerializationJson = "1.13.0"
 kotlinxDatetime = "0.8.0"
 ksp = "2.3.9"
-lifecycle = "2.10.0"
-media3 = "1.10.1"
-navigationCompose = "2.9.8"
-sqldelight = "2.3.2"
+lifecycle = "2.11.1"
+media3 = "1.11.1"
+navigationCompose = "2.10.2"
+sqldelight = "2.4.1"
 timber = "5.0.1"
-version-catalog-update = "1.1.0"
-workRuntimeKtx = "2.11.2"
-androidxPaging3 = "3.5.0"
-foundationLayout = "1.12.1"
+version-catalog-update = "1.1.2"
+workRuntimeKtx = "2.12.0"
+androidxPaging3 = "3.5.3"
 
 [libraries]
 accompanist-permissions = { module = "com.google.accompanist:accompanist-permissions", version.ref = "accompanist" }
@@ -82,7 +81,6 @@ sqldelight-android = { module = "app.cash.sqldelight:android-driver", version.re
 sqldelight-coroutines = { module = "app.cash.sqldelight:coroutines-extensions", version.ref = "sqldelight" }
 sqldelight-paging3 = { module = "app.cash.sqldelight:androidx-paging3-extensions", version.ref = "sqldelight" }
 timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
-androidx-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayout" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

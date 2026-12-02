@@ -3,6 +3,7 @@ package top.fseasy.imlog.features.home.conversation.fullscreencontainer
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import kotlin.time.Duration.Companion.milliseconds
 import top.fseasy.imlog.data.mapper.toActualFileOrUri
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
 import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRenderForMessage
@@ -14,9 +15,9 @@ import top.fseasy.imlog.ui.components.overlaylayout.OverlayLayoutScope
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun OverlayLayoutScope.FullScreenContainer(
-  model: FullScreenContainerUiModel,
-  mediaPlaybackUiBridge: MediaPlaybackUiBridge,
-  modifier: Modifier = Modifier,
+    model: FullScreenContainerUiModel,
+    mediaPlaybackUiBridge: MediaPlaybackUiBridge,
+    modifier: Modifier = Modifier,
 ) {
 
   when (model) {
@@ -31,30 +32,25 @@ fun OverlayLayoutScope.FullScreenContainer(
 
     is FullScreenContainerUiModel.VideoShow ->
         ReadMediaPlaybackStateAndRenderForMessage(
-          mediaPlaybackUiBride = mediaPlaybackUiBridge,
-          target =
-          renderContent = { isActive, currentPlaybackState, inactivePlayPosition ->
-              VideoFullScreenPlayer(
-                messageId = model.message.id,
-                content = model.message.content,
-                videoSurfaceSource = mediaPlaybackUiBridge.videoSurfaceSource,
-                playbackState = currentPlaybackState,
-                activePlayPositionProvider = mediaPlaybackUiBridge.activePlayPositionProvider,
-                inactivePlayPosition = inactivePlayPosition,
-                onTogglePlay = { mediaPlaybackUiBridge.onTogglePlay(model.message) },
-                onSeek = { ratio ->
-                    mediaPlaybackUiBridge.onSeek(model.message, ratio)
-                  },
-                onSpeedCycle = {
-                    mediaPlaybackUiBridge.onCyclePlaybackSpeed(model.message.id)
-                  },
-                modifier = modifier,
-              )
-            },
-        )
+            mediaPlaybackUiBridge = mediaPlaybackUiBridge,
+            messageId = model.id,
+            totalDuration = 1.milliseconds,
+        ) { target, currentPlaybackState, playPositionProvider ->
+          VideoFullScreenPlayer(
+              target = target,
+              model = model,
+              videoSurfaceSource = mediaPlaybackUiBridge.videoSurfaceSource,
+              playbackState = currentPlaybackState,
+              playPositionProvider = playPositionProvider,
+              onTogglePlay = { mediaPlaybackUiBridge.onTogglePlay(target) },
+              onSeek = { ratio -> mediaPlaybackUiBridge.onSeek(target, ratio) },
+              onSpeedCycle = { mediaPlaybackUiBridge.onCycleSpeed(target) },
+              modifier = modifier,
+          )
+        }
     is FullScreenContainerUiModel.TextSelection ->
         MessageTextSelectionFullScreen(
-            text = model.message.content.text,
+            text = model.text,
             modifier = modifier,
         )
   }

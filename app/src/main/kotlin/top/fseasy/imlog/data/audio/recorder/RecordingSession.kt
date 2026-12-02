@@ -24,11 +24,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
-import top.fseasy.imlog.domain.audio.AudioRecordCancelResult
-import top.fseasy.imlog.domain.audio.AudioRecordError
-import top.fseasy.imlog.domain.audio.AudioRecordException
-import top.fseasy.imlog.domain.audio.AudioRecordResult
-import top.fseasy.imlog.domain.audio.RecordingOsEvent
+import top.fseasy.imlog.domain.media.audio.AudioRecordCancelResult
+import top.fseasy.imlog.domain.media.audio.AudioRecordError
+import top.fseasy.imlog.domain.media.audio.AudioRecordException
+import top.fseasy.imlog.domain.media.audio.AudioRecordResult
+import top.fseasy.imlog.domain.media.audio.RecordingOsEvent
 import top.fseasy.imlog.domain.model.StoragePathModel
 
 private class OsErrorState

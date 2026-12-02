@@ -4,8 +4,8 @@ package top.fseasy.imlog.domain.model
 import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.fseasy.imlog.domain.audio.AudioRecordResult
-import top.fseasy.imlog.domain.audio.Waveform
+import top.fseasy.imlog.domain.media.audio.AudioRecordResult
+import top.fseasy.imlog.domain.media.audio.Waveform
 
 data class VoiceDraftDetail(
     val filePath: StoragePathModel.Internal,

@@ -1,8 +1,8 @@
 package top.fseasy.imlog.features.home.conversation.composer2.voice
 
 import androidx.compose.runtime.Immutable
-import top.fseasy.imlog.domain.audio.RecordingOsEvent
-import top.fseasy.imlog.domain.audio.Waveform
+import top.fseasy.imlog.domain.media.audio.RecordingOsEvent
+import top.fseasy.imlog.domain.media.audio.Waveform
 
 @Immutable
 data class VoicePlayerUiState(

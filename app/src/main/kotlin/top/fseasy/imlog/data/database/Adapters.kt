@@ -3,11 +3,11 @@ package top.fseasy.imlog.data.database
 import app.cash.sqldelight.ColumnAdapter
 import kotlin.time.Duration.Companion.milliseconds
 import timber.log.Timber
-import top.fseasy.imlog.data.commonmain.audio.WaveformCodec5Bit
+import top.fseasy.imlog.data.commonmain.media.audio.WaveformCodec5Bit
 import top.fseasy.imlog.data.commonmain.mapper.createAvatarAdapter
 import top.fseasy.imlog.data.commonmain.util.defaultJson
 import top.fseasy.imlog.data.model.VoiceDraftEntity
-import top.fseasy.imlog.domain.audio.Waveform
+import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.TopicMemberRole
 import top.fseasy.imlog.domain.model.TopicPresetAvatar

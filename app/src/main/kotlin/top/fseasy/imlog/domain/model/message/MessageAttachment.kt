@@ -1,7 +1,7 @@
 package top.fseasy.imlog.domain.model.message
 
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.audio.Waveform
+import top.fseasy.imlog.domain.media.audio.Waveform
 
 /** Used for DTO -> Domain */
 enum class MessageAttachmentType {

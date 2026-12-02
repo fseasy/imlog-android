@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import top.fseasy.imlog.data.commonmain.mapper.toDto
 import top.fseasy.imlog.data.repository.entitymapper.toDomain
 import top.fseasy.imlog.data.util.retryOnAnyException
+import top.fseasy.imlog.domain.media.AttachmentFile
 import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
@@ -28,7 +29,7 @@ import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
-import top.fseasy.imlog.domain.player.AttachmentPlaybackInfo
+import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
 import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states as FileProcessingTaskStateEntity
@@ -102,20 +103,42 @@ constructor(
         )
       }
 
-  override suspend fun getAttachmentPlaybackInfo(
+  override suspend fun getAttachmentPlaybackMetaSnapshot(
       messageId: MessageId,
-      topicId: TopicId,
       signInUserId: UserId,
-  ): AttachmentPlaybackInfo? =
+  ): AttachmentFile<AttachmentPlaybackMeta>? =
       withContext(dispatcher) {
         val entity =
-            database.messageQueries.getAttachmentMessagePlaybackInfo(messageId).executeAsOneOrNull()
+            database.messageQueries.getAttachmentPlaybackMeta(messageId).executeAsOneOrNull()
                 ?: return@withContext null
         entity.toDomain(
             messageId = messageId,
             pathPolicy = pathPolicy,
             signInUserId = signInUserId,
-            topicId = topicId,
+        )
+      }
+
+  override suspend fun getAttachmentPathSnapshot(
+      messageId: MessageId,
+      signInUserId: UserId,
+  ) =
+      withContext(dispatcher) {
+        val entity =
+            database.messageQueries.getAttachmentPathSnapshot(messageId).executeAsOneOrNull()
+                ?: return@withContext null
+
+        val paths =
+            pathPolicy.resolvePlaybackPathSnapshot(
+                signInUserId = signInUserId,
+                topicId = entity.topic_id,
+                messageTimestamp = entity.created_at,
+                sharedFilename = entity.raw_filename,
+                cacheFilename = entity.internal_cache_filename,
+                fallbackSourcePath = entity.src_temporary_path,
+            ) ?: return@withContext null
+        AttachmentFile(
+            paths = paths,
+            metadata = Unit,
         )
       }
 

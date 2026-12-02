@@ -5,7 +5,7 @@ import kotlin.time.Duration
 import kotlin.time.Instant
 import top.fseasy.imlog.R
 import top.fseasy.imlog.data.util.MimeTypeUtils
-import top.fseasy.imlog.domain.audio.Waveform
+import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
@@ -69,7 +69,8 @@ private fun getFallbackDisplayFilename(context: Context) =
  *
  * NOTE:
  * 1. we assume `source temporary uri` has the same life with `raw file in cache`, so we don't
- *    consider it anymore
+ *    consider it anymore. What's more, if we introduce the cache file, we need the
+ *    [top.fseasy.imlog.data.commonmain.media.MediaFileLeaseManager], it's much complex.
  * 2. for video, don't consider the raw file as it'll too big
  * 3. also for quoted-message, as when quoted, thumbnail missing should be rare
  *

@@ -4,6 +4,7 @@ import androidx.paging.PagingData
 import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import top.fseasy.imlog.domain.media.AttachmentFile
 import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
@@ -14,13 +15,10 @@ import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
 
-data class AttachmentPlaybackInfo(
+data class AttachmentPlaybackMeta(
     val messageId: MessageId,
     val duration: Duration,
     val mimeType: String?,
-    val sharedPath: StoragePathModel?,
-    val internalPath: StoragePathModel?,
-    val sourcePath: StoragePathModel?,
 )
 
 interface MessageRepository {
@@ -43,11 +41,21 @@ interface MessageRepository {
       signInUserId: UserId,
   ): StoragePathModel.Shared?
 
-  suspend fun getAttachmentPlaybackInfo(
+  // === getAttachmentXXXMetaSnapshot serials ===
+  /**
+   * main-thread safe
+   *
+   * @throws kotlinx.coroutines.CancellationException
+   */
+  suspend fun getAttachmentPlaybackMetaSnapshot(
       messageId: MessageId,
-      topicId: TopicId,
       signInUserId: UserId,
-  ): AttachmentPlaybackInfo?
+  ): AttachmentFile<AttachmentPlaybackMeta>?
+
+  suspend fun getAttachmentPathSnapshot(
+      messageId: MessageId,
+      signInUserId: UserId,
+  ): AttachmentFile<Unit>?
 
   fun syncInsertTextMessage(
       topicId: TopicId,

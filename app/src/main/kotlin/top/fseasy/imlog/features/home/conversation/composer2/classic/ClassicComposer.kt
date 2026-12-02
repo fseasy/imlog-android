@@ -22,7 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
-import top.fseasy.imlog.domain.audio.AudioRecordError
+import top.fseasy.imlog.domain.media.audio.AudioRecordError
 import top.fseasy.imlog.domain.model.ScreenOrientation
 import top.fseasy.imlog.features.home.conversation.composer.MessageInputModeUi
 import top.fseasy.imlog.features.home.conversation.composer.VoiceRecordingUiState

@@ -4,7 +4,8 @@ import android.content.Context
 import android.net.Uri
 import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import top.fseasy.imlog.data.mapper.toUriStr
-import top.fseasy.imlog.data.util.FindOrCreateFileUriResult
+import top.fseasy.imlog.data.util.EnsureUriResult
+import top.fseasy.imlog.data.util.FindUriResult
 import top.fseasy.imlog.data.util.UriPathUtil
 import top.fseasy.imlog.domain.PathResolveException
 import top.fseasy.imlog.domain.model.StoragePathModel
@@ -14,10 +15,12 @@ import top.fseasy.imlog.domain.model.UserId
  * Ensure file uri: find or create file (+ mimeType) uri for the given path and root uri. Run in IO
  * for io parts.
  *
+ * NOTE: it's for File, not Directory!
+ *
  * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository]
  * @throws Exception
  */
-suspend fun StoragePathModel.Shared.ensureFileUri(
+suspend fun StoragePathModel.Shared.ensureFileUriOrThrow(
     userRootUriProvider: suspend (UserId) -> Uri?,
     context: Context,
     mimeType: String,
@@ -32,20 +35,18 @@ suspend fun StoragePathModel.Shared.ensureFileUri(
               fileMimeType = mimeType,
           )
   ) {
-    is FindOrCreateFileUriResult.Success -> result.uri
-    is FindOrCreateFileUriResult.NotFound ->
-        throw IllegalStateException("Get NotFound while calling ensureUri")
-    is FindOrCreateFileUriResult.Error -> throw result.cause
+    is EnsureUriResult.Success -> result.uri
+    is EnsureUriResult.Error -> throw result.cause
   }
 }
 
 /**
- * Ensure file uri: find or create dir uri for the given path and root uri. Run in IO for io parts.
+ * Ensure directory uri: find or create dir uri for the path. Run in IO for io parts.
  *
- * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository]
+ * @param userRootUriProvider see [createUserRootUriProviderWithStorageRepository] for a helper
  * @throws Exception
  */
-suspend fun StoragePathModel.Shared.ensureDirectorUri(
+suspend fun StoragePathModel.Shared.ensureDirectoryUriOrThrow(
     userRootUriProvider: suspend (UserId) -> Uri?,
     context: Context,
 ): Uri {
@@ -57,10 +58,8 @@ suspend fun StoragePathModel.Shared.ensureDirectorUri(
           relativePathSegments = this.fullRelativePath,
       )
   return when (result) {
-    is FindOrCreateFileUriResult.Success -> result.uri
-    is FindOrCreateFileUriResult.NotFound ->
-        throw IllegalStateException("Get NotFound while calling ensureUri")
-    is FindOrCreateFileUriResult.Error -> throw result.cause
+    is EnsureUriResult.Success -> result.uri
+    is EnsureUriResult.Error -> throw result.cause
   }
 }
 
@@ -84,9 +83,9 @@ suspend fun StoragePathModel.Shared.findUriOrThrow(
               relativePathSegments = this.fullRelativePath,
           )
   ) {
-    is FindOrCreateFileUriResult.Success -> result.uri
-    is FindOrCreateFileUriResult.NotFound -> throw PathResolveException("Can not locate uri file")
-    is FindOrCreateFileUriResult.Error -> throw PathResolveException("find error", result.cause)
+    is FindUriResult.Success -> result.uri
+    is FindUriResult.NotFound -> throw PathResolveException("Can not locate uri file")
+    is FindUriResult.Error -> throw PathResolveException("find error", result.cause)
   }
 }
 

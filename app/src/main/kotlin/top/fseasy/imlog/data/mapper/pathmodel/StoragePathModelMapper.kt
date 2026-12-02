@@ -13,6 +13,9 @@ import top.fseasy.imlog.domain.model.UserId
  *
  * io parts run in IO.
  *
+ * Also see [top.fseasy.imlog.domain.media.MediaUriResolver] to resolve the path to
+ * MediaUri.
+ *
  * @param userRootUriProvider a helper see [createUserRootUriProviderWithStorageRepository]
  * @throws top.fseasy.imlog.domain.PathResolveException
  * @throws kotlinx.coroutines.CancellationException
@@ -27,8 +30,8 @@ suspend fun StoragePathModel.toAbsolutePaths(
     is StoragePathModel.Internal -> listOf(toAbsolutePathOrThrow(context))
     is StoragePathModel.Dual ->
         listOf(
-          this.toShared().toAbsolutePathOrThrow(userRootUriProvider, context),
-          this.toInternal().toAbsolutePathOrThrow(context),
+            this.toShared().toAbsolutePathOrThrow(userRootUriProvider, context),
+            this.toInternal().toAbsolutePathOrThrow(context),
         )
   }
 }

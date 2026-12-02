@@ -1,14 +1,14 @@
 package top.fseasy.imlog.domain.repository
 
 import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
-import top.fseasy.imlog.domain.model.message.AudioMetadata
 import top.fseasy.imlog.domain.model.FileCopyResult
 import top.fseasy.imlog.domain.model.FileDeleteResult
-import top.fseasy.imlog.domain.model.message.GenericFileMetadata
-import top.fseasy.imlog.domain.model.message.ImageMetadata
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.AudioMetadata
+import top.fseasy.imlog.domain.model.message.GenericFileMetadata
+import top.fseasy.imlog.domain.model.message.ImageMetadata
 import top.fseasy.imlog.domain.model.message.VideoMetadata
 
 data class SavedMedia(
@@ -102,6 +102,7 @@ interface StorageRepository {
   /**
    * Run in IO thread in io parts. It's effective both for file & directory
    *
+   * @throws kotlinx.coroutines.CancellationException
    */
   suspend fun fileExists(path: StoragePathModel): Boolean
 
@@ -197,7 +198,7 @@ interface StorageRepository {
    * @throws kotlinx.coroutines.CancellationException
    */
   suspend fun deleteFiles(
-    filePaths: List<StoragePathModel>,
+      filePaths: List<StoragePathModel>,
   ): Boolean
 
   /**
