@@ -14,32 +14,36 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import top.fseasy.imlog.domain.media.AcquiredAttachmentMeta
+import top.fseasy.imlog.domain.media.LeasedAttachmentFileResolver
 import top.fseasy.imlog.domain.media.MediaUri
 import top.fseasy.imlog.domain.media.MediaUriResolver
+import top.fseasy.imlog.domain.media.MessageAttachmentResolver
 import top.fseasy.imlog.domain.media.player.MediaPlaybackController
 import top.fseasy.imlog.domain.media.player.MediaPlaybackState
 import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.media.player.VideoSurfaceSource
+import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
 
 /**
  * 通过对底层依赖的抽象, 我们将 controller 实现到了 common main 层。
  *
- * 注意：当前对内部状态的操作是没有加锁的——全部依赖结构化并发；同时 ExoPlayer 也要求必须在 MainThread
- * 操作，所以这里必须限定它在 MainThread.
+ * 注意：当前对内部状态的操作是没有加锁的——全部依赖结构化并发；同时 ExoPlayer 也要求必须在 MainThread 操作，所以这里必须限定它在 MainThread.
  *
  * `@MainThread` 已经是 KMP 的 annotation 了。
  *
- * 它依赖的 [PlayableAttachmentSourceResolver] 需要依赖额外的上下文信息（userId, topicId）, 所以 它本身无法直接构建，而是用
+ * 它依赖的 [messageAttachmentResolver] 需要依赖额外的上下文信息（signInUserId）, 所以 它本身无法直接构建，而是用
  * [DefaultMediaPlaybackControllerFactory] 来创建。
  */
 @MainThread
 class DefaultMediaPlaybackController
 internal constructor(
-  private val sourceResolver: PlayableAttachmentSourceResolver,
-  private val mediaUriResolver: MediaUriResolver,
-  playerStateHolderFactory: PlayerStateHolderFactory,
-  private val onResolveFileFailed: () -> Unit,
-  mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val leasedAttachmentFileResolver: LeasedAttachmentFileResolver,
+    private val messageAttachmentResolver: MessageAttachmentResolver<AttachmentPlaybackMeta>,
+    private val mediaUriResolver: MediaUriResolver,
+    playerStateHolderFactory: PlayerStateHolderFactory,
+    private val onResolveFileFailed: () -> Unit,
+    mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) : MediaPlaybackController {
 
   // 与 PlayerStateHolder 共用同一个生命周期作用域
@@ -67,7 +71,7 @@ internal constructor(
 
   private var loadTrackJob: Job? = null
   private var pendingTargetId: String? = null
-  private var currentSource: AcquiredMediaSource? = null
+  private var currentSource: AcquiredAttachmentMeta<AttachmentPlaybackMeta>? = null
 
   override fun getCachedPlayPosition(target: MediaPlaybackTarget): Duration =
       inactivePlayPositionCache[target.playbackId] ?: 0.milliseconds
@@ -94,35 +98,44 @@ internal constructor(
     if (playbackState.value.playingId == targetId) {
       val source = currentSource
       // 如果当前还在播 internal ADTS，尝试看看后台是不是已经转完 M4A 了
-      if (target is MediaPlaybackTarget.MessageAttachment && source?.isFinalShared == false) {
+      if (target is MediaPlaybackTarget.MessageAttachment && source?.isPersisted == false) {
         loadTrackJob?.cancel()
         pendingTargetId = targetId
         loadTrackJob = scope.launch {
-          val upgraded = sourceResolver.tryUpgradeToShared(target.messageId)
-          if (!isActive) {
-            upgraded?.release()
-            return@launch
-          }
-          if (upgraded != null) {
-            val uri = mediaUriResolver.resolve(upgraded.path)
-            if (uri != null) {
-              val durationMs =
-                  playbackState.value.totalDuration.inWholeMilliseconds.takeIf { it > 0L }
-                      ?: upgraded.duration.inWholeMilliseconds
-              val targetMs = (durationMs * clampedRatio).toLong()
-              switchSourceAndPlay(
-                  targetId = targetId,
-                  newSource = upgraded,
-                  uri = uri,
-                  initialPositionMs = targetMs,
-              )
-              return@launch
-            } else {
-              upgraded.release()
+          var pendingUpgrade: AcquiredAttachmentMeta<AttachmentPlaybackMeta>? = null
+          try {
+            val upgraded =
+                leasedAttachmentFileResolver.tryUpgradeMessageAttachmentToPersisted(
+                    target.messageId,
+                    messageAttachmentResolver,
+                )
+            pendingUpgrade = upgraded
+            if (!isActive) return@launch
+            if (upgraded != null) {
+              val uri = mediaUriResolver.resolve(upgraded.path)
+              if (!isActive) return@launch
+              if (uri != null) {
+                val durationMs =
+                    playbackState.value.totalDuration.inWholeMilliseconds.takeIf { it > 0L }
+                        ?: upgraded.metadata.duration.inWholeMilliseconds
+                val targetMs = (durationMs * clampedRatio).toLong()
+                // 移交给后面的同步函数管理，置空让 finally 不做释放
+                pendingUpgrade = null
+                switchSourceAndPlay(
+                    targetId = targetId,
+                    newSource = upgraded,
+                    uri = uri,
+                    initialPositionMs = targetMs,
+                )
+                return@launch
+              }
             }
+            // upgraded failed or uri invalid: continue play current file
+            pendingTargetId = null
+            holder.seekCurrentToRatio(clampedRatio)
+          } finally {
+            pendingUpgrade?.release()
           }
-          pendingTargetId = null
-          holder.seekCurrentToRatio(clampedRatio)
         }
       } else {
         holder.seekCurrentToRatio(clampedRatio)
@@ -187,49 +200,52 @@ internal constructor(
     pendingTargetId = targetId
 
     loadTrackJob = scope.launch {
-      val newSource = sourceResolver.acquire(target)
-      if (!isActive) {
-        newSource?.release()
-        return@launch
-      }
-      if (newSource == null) {
-        pendingTargetId = null
-        onResolveFileFailed.invoke()
-        return@launch
-      }
+      var pendingSource: AcquiredAttachmentMeta<AttachmentPlaybackMeta>? = null
+      try {
+        val newSource = acquireAttachmentMeta(target)
+        pendingSource = newSource
+        if (!isActive) return@launch
+        if (newSource == null) {
+          pendingTargetId = null
+          onResolveFileFailed.invoke()
+          return@launch
+        }
 
-      val uri = mediaUriResolver.resolve(newSource.path)
-      if (!isActive || uri == null) {
-        newSource.release()
+        val uri = mediaUriResolver.resolve(newSource.path)
+        if (!isActive) return@launch
         if (uri == null) {
           pendingTargetId = null
           onResolveFileFailed.invoke()
+          return@launch
         }
-        return@launch
+
+        val startPosMs =
+            when {
+              seekRatioOnStart != null ->
+                  (newSource.metadata.duration.inWholeMilliseconds * seekRatioOnStart).toLong()
+              initialPositionMs != null -> initialPositionMs
+              else -> 0L
+            }
+
+        // 所有权即将同步移交给 switchSourceAndPlay -> currentSource，置空防止 finally 误释放
+        pendingSource = null
+        switchSourceAndPlay(
+            targetId = targetId,
+            newSource = newSource,
+            uri = uri,
+            initialPositionMs = startPosMs,
+        )
+      } finally {
+        pendingSource?.release() // 防止上述任何时刻发生 CancellationException 时 acquire 泄露
       }
-
-      val startPosMs =
-          when {
-            seekRatioOnStart != null ->
-                (newSource.duration.inWholeMilliseconds * seekRatioOnStart).toLong()
-            initialPositionMs != null -> initialPositionMs
-            else -> 0L
-          }
-
-      switchSourceAndPlay(
-          targetId = targetId,
-          newSource = newSource,
-          uri = uri,
-          initialPositionMs = startPosMs,
-      )
     }
   }
 
   private fun switchSourceAndPlay(
-    targetId: String,
-    newSource: AcquiredMediaSource,
-    uri: MediaUri,
-    initialPositionMs: Long,
+      targetId: String,
+      newSource: AcquiredAttachmentMeta<AttachmentPlaybackMeta>,
+      uri: MediaUri,
+      initialPositionMs: Long,
   ) {
     pendingTargetId = null
     val oldSource = currentSource
@@ -241,8 +257,8 @@ internal constructor(
             PlayerMediaInput(
                 id = targetId,
                 uri = uri,
-                fileDuration = newSource.duration,
-                mimeType = newSource.mimeType,
+                fileDuration = newSource.metadata.duration,
+                mimeType = newSource.metadata.mimeType,
             ),
         initialPositionMs = initialPositionMs,
     )
@@ -250,4 +266,24 @@ internal constructor(
     // 再释放旧租约（若后台已标待删，此处会安全删除旧 internal 文件）
     oldSource?.release()
   }
+
+  private suspend fun acquireAttachmentMeta(
+      target: MediaPlaybackTarget,
+  ): AcquiredAttachmentMeta<AttachmentPlaybackMeta>? =
+      when (target) {
+        is MediaPlaybackTarget.MessageAttachment ->
+            leasedAttachmentFileResolver.acquireMessageAttachment(
+                target.messageId,
+                fileResolver = messageAttachmentResolver,
+            )
+        is MediaPlaybackTarget.LocalFile ->
+            leasedAttachmentFileResolver.acquireLocalCache(
+                target.path,
+                metadata =
+                    AttachmentPlaybackMeta(
+                        duration = target.duration,
+                        mimeType = target.mimeType,
+                    ),
+            )
+      }
 }

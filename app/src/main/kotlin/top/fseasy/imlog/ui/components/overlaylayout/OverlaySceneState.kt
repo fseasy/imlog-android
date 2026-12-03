@@ -41,10 +41,6 @@ class OverlaySceneState(
   var dismissTransformHandoverProvider by mutableStateOf<(() -> TransformHandoverChain)?>(null)
   var currentItemKeyProvider by mutableStateOf<(() -> Any)?>(null)
 
-  // 背景手势绑定
-  var onBgTap by mutableStateOf<(() -> Unit)?>(null)
-  var onBgDoubleTap by mutableStateOf<((Offset) -> Unit)?>(null)
-
   // Geometry define and setting
   private val initialTarget: ThumbnailTarget? =
       registry.queryVisibleThumbnail(initialItemKey, initialWindowBounds)

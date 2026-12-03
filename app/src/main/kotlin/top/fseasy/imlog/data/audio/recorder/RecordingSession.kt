@@ -18,11 +18,13 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import top.fseasy.imlog.domain.media.audio.AudioRecordCancelResult
 import top.fseasy.imlog.domain.media.audio.AudioRecordError
@@ -68,12 +70,9 @@ private constructor(
       }
     }
 
-    suspend fun CoroutineScope.tick() {
-      // 1. 读取振幅：若硬件未就绪或发生偶发瞬态抖动，getOrNull 返回 null 或者超时返回 null, 补上 0 来对齐时间
-      val rawAmp =
-          withTimeoutOrNull(20.milliseconds) {
-            runCatching { mediaRecorder.maxAmplitude }.getOrNull()
-          } ?: 0
+    fun CoroutineScope.tick() {
+      // 1. 读取振幅：若硬件未就绪或发生偶发瞬态抖动，getOrNull 返回 null, 补上 0 来对齐时间
+      val rawAmp = runCatching { mediaRecorder.maxAmplitude }.getOrNull() ?: 0
       if (!isActive) return
       val currentDuration = startMark.elapsedNow()
 
@@ -85,7 +84,7 @@ private constructor(
     startRecording()
     startMark = TimeSource.Monotonic.markNow()
     tickerJob =
-        coroutineScope.launch(Dispatchers.Default) {
+        coroutineScope.launch(Dispatchers.IO) {
           var nextDeadline = startMark.elapsedNow() // 网格原点
           while (isActive) {
             tick()
@@ -109,22 +108,22 @@ private constructor(
    */
   @OptIn(ExperimentalAtomicApi::class)
   suspend fun stop(): AudioRecordResult {
-    tickerJob?.cancel()
-
     val duration = startMark.elapsedNow()
+
     val (stopError, fileValid) =
-        withContext(Dispatchers.IO) {
+        withContext(NonCancellable + Dispatchers.IO) {
+          // join to wait job done. => won't read recorder status and won't write data to
+          // [collectedAmplitudes]
+          // following stop & collect can avoid race condition
+          abortTicker()
+
           val stopError = stopAndReleaseResource()
           val fileValid = outputPath.file.exists() && outputPath.file.length() > 0L
           Pair(stopError, fileValid)
         }
 
-    // join to wait job done, then we can read the amplitudes safely.
-    tickerJob?.join()
-    tickerJob = null
     val amplitudes = collectedAmplitudes.toFloatArray()
 
-    /** We use ADTS, so just need to check if file is OK */
     val isTooShort =
         stopError?.error is AudioRecordError.TooShort && duration < MIN_RECORDING_IN_MS.milliseconds
     val isOutputOK = fileValid && !isTooShort
@@ -147,18 +146,17 @@ private constructor(
 
   /** Run in IO thread for necessary parts. No exception will be thrown */
   suspend fun cancel(): AudioRecordCancelResult {
-    withContext(Dispatchers.IO) {
-      syncRelease()
+    withContext(Dispatchers.IO + NonCancellable) {
+      abortTicker()
+      stopAndReleaseResource()
     }
     return AudioRecordCancelResult(outputPath.path)
   }
 
-  /** No exception */
-  fun syncRelease() {
-    tickerJob?.cancel()
+  /** Call this to stop ticker (cancel & join & reset to null) */
+  private suspend fun abortTicker() {
+    tickerJob?.cancelAndJoin()
     tickerJob = null
-
-    stopAndReleaseResource()
   }
 
   /**
@@ -180,13 +178,14 @@ private constructor(
 
   /** 吐掉所有异常 */
   private fun releaseResource() {
-    runCatching { audioFocusHelper.abandonFocus() }
+    // 吞掉所有异常
+    audioFocusHelper.abandonFocus()
     runCatching { mediaRecorder.release() }
   }
 
   companion object {
     /** 判定为 TooShort 的失败时长阈值 */
-    private const val MIN_RECORDING_IN_MS = 1000
+    private const val MIN_RECORDING_IN_MS = 500
 
     /** @throws AudioRecordException */
     suspend fun start(
@@ -207,61 +206,65 @@ private constructor(
        * 为了任何一个异常都能将资源释放，定义 [preparedMediaRecorder] 捕获创建的 recorder, 并 try 住整个块并在异常时释放
        */
       var preparedMediaRecorder: MediaRecorder? = null
+      var startedSession: RecordingSession? = null
       val audioFocusHelper = RecordingAudioFocusHelper(context)
       @OptIn(ExperimentalAtomicApi::class) val osErrorState = OsErrorState()
 
       try {
-        val (resolvedPath, recorder) =
-            withContext(Dispatchers.IO) {
-              val path =
-                  try {
-                    ResolvedStoragePath.syncCreate(destinationPath, context)
-                  } catch (e: SecurityException) {
-                    throw AudioRecordException(AudioRecordError.FileIo, "Cannot create dir", e)
-                  }
-              @OptIn(ExperimentalAtomicApi::class)
-              val recorder =
-                  syncPrepareMediaRecorder(
-                      context.applicationContext,
-                      path.file,
-                      onStorageFull = {
-                        osErrorState.maxFileSizeReached.store(true)
-                        onOsEvent(RecordingOsEvent.StorageFull)
-                      },
-                      onOsNativeError = {
-                        osErrorState.nativeErrorOccurred.store(true)
-                        onOsEvent(RecordingOsEvent.OsNativeError)
-                      },
-                  )
-              preparedMediaRecorder = recorder
-              path to recorder
-            }
-        val focusGranted =
-            audioFocusHelper.requestFocus(recorder) {
-              onOsEvent(RecordingOsEvent.FocusLost)
-            }
-        if (!focusGranted) {
-          runCatching { recorder.release() }
-          throw AudioRecordException(
-              error = AudioRecordError.MicrophoneBusy,
-              message = "Failed to get recording focus",
-          )
-        }
-        val session =
-            RecordingSession(
-                mediaRecorder = recorder,
-                audioFocusHelper = audioFocusHelper,
-                outputPath = resolvedPath,
-                autoStopState = osErrorState,
-                sampleInterval = sampleInterval,
-                onSnapshot = onSnapshot,
-                coroutineScope = scope,
+        return withContext(Dispatchers.IO) {
+          val resolvedPath =
+              try {
+                ResolvedStoragePath.syncCreate(destinationPath, context)
+              } catch (e: SecurityException) {
+                throw AudioRecordException(AudioRecordError.FileIo, "Cannot create dir", e)
+              }
+          @OptIn(ExperimentalAtomicApi::class)
+          val recorder =
+              syncPrepareMediaRecorder(
+                  context.applicationContext,
+                  resolvedPath.file,
+                  onStorageFull = {
+                    osErrorState.maxFileSizeReached.store(true)
+                    onOsEvent(RecordingOsEvent.StorageFull)
+                  },
+                  onOsNativeError = {
+                    osErrorState.nativeErrorOccurred.store(true)
+                    onOsEvent(RecordingOsEvent.OsNativeError)
+                  },
+              )
+          preparedMediaRecorder = recorder
+
+          val focusGranted =
+              audioFocusHelper.requestFocus(recorder) {
+                onOsEvent(RecordingOsEvent.FocusLost)
+              }
+          if (!focusGranted) {
+            // leaving the `recorder.release` to catch part
+            throw AudioRecordException(
+                error = AudioRecordError.MicrophoneBusy,
+                message = "Failed to get recording focus",
             )
-        return session
+          }
+          ensureActive()
+          RecordingSession(
+                  mediaRecorder = recorder,
+                  audioFocusHelper = audioFocusHelper,
+                  outputPath = resolvedPath,
+                  autoStopState = osErrorState,
+                  sampleInterval = sampleInterval,
+                  onSnapshot = onSnapshot,
+                  coroutineScope = scope,
+              )
+              .also { startedSession = it }
+        }
       } catch (e: Throwable) {
-        // release recorder & focus
-        runCatching { preparedMediaRecorder?.release() }
-        audioFocusHelper.abandonFocus()
+        // 必须包裹在 NonCancellable, 否则前面如果因为 CancellationException 异常到这里，下面的操作会直接失败！
+        withContext(Dispatchers.IO + NonCancellable) {
+          // 需要先停掉 ticker, 再去 release recorder! 因为 ticker 里面会读 recorder 的状态！反过来容易卡死！
+          startedSession?.abortTicker()
+          runCatching { preparedMediaRecorder?.release() }
+          audioFocusHelper.abandonFocus() // 不会抛异常
+        }
         throw e
       }
     }
@@ -309,7 +312,7 @@ fun syncPrepareMediaRecorder(
         setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS)
         setAudioEncoder(MediaRecorder.AudioEncoder.AAC) // 务必保持 AAC-LC，见下方说明
         setAudioChannels(1)
-        setAudioSamplingRate(24_000)    // 44_100 -> 24_000（或 32_000）
+        setAudioSamplingRate(24_000) // 44_100 -> 24_000（或 32_000）
         setAudioEncodingBitRate(40_000) // 64_000 -> 32_000 ~ 48_000 之间按需取舍
         setOutputFile(file.absolutePath)
 

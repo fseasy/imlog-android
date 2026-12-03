@@ -25,7 +25,8 @@ import top.fseasy.imlog.domain.media.player.MediaPlaybackController
 import top.fseasy.imlog.domain.model.FileDeleteResult
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.ui.commonmain.CoilMediaOnPathFetcher
+import top.fseasy.imlog.ui.commonmain.CoilImageMessageIdSourceFetcher
+import top.fseasy.imlog.ui.commonmain.CoilImagePathSourceFetcher
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -73,37 +74,6 @@ abstract class MediaModule {
       impl: AndroidMediaUriResolver, // It's already singleton
   ): MediaUriResolver
 
-  @Provides
-  @Singleton
-  fun provideMediaPlaybackControllerFactory(
-      leaseManager: MediaFileLeaseManager,
-      messageRepository: MessageRepository,
-      mediaUriResolver: MediaUriResolver,
-      holderFactory: PlayerStateHolderFactory,
-      @ApplicationDefaultScope appScope: CoroutineScope,
-  ): MediaPlaybackController.Factory =
-      DefaultMediaPlaybackControllerFactory(
-          leaseManager = leaseManager,
-          messageRepository = messageRepository,
-          mediaUriResolver = mediaUriResolver,
-          holderFactory = holderFactory,
-          appScope = appScope,
-      )
-
-  /** 在 Android application 里也会将其赋值给 SingletonImageLoader */
-  @Provides
-  @Singleton
-  fun provideImageLoader(
-      @ApplicationContext context: Context,
-      mediaUriResolver: MediaUriResolver,
-  ): ImageLoader =
-      ImageLoader.Builder(context)
-          .crossfade(true)
-          .components {
-            add(CoilMediaOnPathFetcher.Factory(mediaUriResolver))
-          }
-          .build()
-
   /** 全局共享一个 lease attachment file resolver */
   @Provides
   @Singleton
@@ -116,4 +86,42 @@ abstract class MediaModule {
         appScope = appScope,
     )
   }
+
+  @Provides
+  @Singleton
+  fun provideMediaPlaybackControllerFactory(
+      leasedAttachmentFileResolver: LeasedAttachmentFileResolver,
+      messageRepository: MessageRepository,
+      mediaUriResolver: MediaUriResolver,
+      holderFactory: PlayerStateHolderFactory,
+  ): MediaPlaybackController.Factory =
+      DefaultMediaPlaybackControllerFactory(
+          leasedAttachmentResolver = leasedAttachmentFileResolver,
+          mediaUriResolver = mediaUriResolver,
+          messageRepository = messageRepository,
+          holderFactory = holderFactory,
+      )
+
+  /** 在 Android application 里也会将其赋值给 SingletonImageLoader */
+  @Provides
+  @Singleton
+  fun provideImageLoader(
+      @ApplicationContext context: Context,
+      mediaUriResolver: MediaUriResolver,
+      leasedAttachmentFileResolver: LeasedAttachmentFileResolver,
+      messageRepository: MessageRepository,
+  ): ImageLoader =
+      ImageLoader.Builder(context)
+          .crossfade(true)
+          .components {
+            add(CoilImagePathSourceFetcher.Factory(mediaUriResolver))
+            add(
+                CoilImageMessageIdSourceFetcher.Factory(
+                    uriResolver = mediaUriResolver,
+                    leasedFileResolver = leasedAttachmentFileResolver,
+                    messageRepository = messageRepository,
+                ),
+            )
+          }
+          .build()
 }

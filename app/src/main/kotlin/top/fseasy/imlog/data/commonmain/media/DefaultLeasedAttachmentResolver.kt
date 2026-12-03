@@ -8,6 +8,7 @@ import top.fseasy.imlog.domain.media.MessageAttachmentResolver
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.message.MessageId
 
+/** 在 commonMain data 上对 LeasedAttachmentFileResolver 的实现 */
 class DefaultLeasedAttachmentFileResolver(
     private val leaseManager: MediaFileLeaseManager,
     private val appScope: CoroutineScope,
@@ -15,9 +16,9 @@ class DefaultLeasedAttachmentFileResolver(
 
   override suspend fun <Meta> acquireMessageAttachment(
       messageId: MessageId,
-      dataSource: MessageAttachmentResolver<Meta>,
+      fileResolver: MessageAttachmentResolver<Meta>,
   ): AcquiredAttachmentMeta<Meta>? {
-    val snapshot = dataSource.resolve(messageId) ?: return null
+    val snapshot = fileResolver.resolve(messageId) ?: return null
     val loc = snapshot.paths
 
     // 1. 优先用最终持久化路径（无需租约）
@@ -33,6 +34,8 @@ class DefaultLeasedAttachmentFileResolver(
     // 2. 尝试抢占受控 cachePath 的租约
     val cache = loc.cachePath
     if (cache != null) {
+      // 注意，若 lease 已经申请，则必须保证返回前不再有 suspend 调用（否则就包住 NonCancellable），否则抛出 CancellationException 时
+      // lease 就无法释放了。目前是 OK 的
       val lease = leaseManager.acquireIfExists(cache)
       if (lease != null) {
         return AcquiredAttachmentMeta(
@@ -42,9 +45,9 @@ class DefaultLeasedAttachmentFileResolver(
             onRelease = { appScope.launch { lease.release() } },
         )
       }
-
+      // 走到这里， lease 是 null, 说明 path 对应的文件已经不存在
       // 查库到抢租约之间，后台刚好写完 persistedPath 并删了 cache -> 重查拿最新 persistedPath
-      val latest = dataSource.resolve(messageId)
+      val latest = fileResolver.resolve(messageId)
       val latestPersisted = latest?.paths?.persistedPath
       if (latestPersisted != null) {
         return AcquiredAttachmentMeta(
@@ -70,9 +73,9 @@ class DefaultLeasedAttachmentFileResolver(
   /** 仅给需要升级切换的业务调用（如播放器 Seek 时尝试切到持久化 M4A）；图片直接不调即可 */
   override suspend fun <Meta> tryUpgradeMessageAttachmentToPersisted(
       messageId: MessageId,
-      dataSource: MessageAttachmentResolver<Meta>,
+      fileResolver: MessageAttachmentResolver<Meta>,
   ): AcquiredAttachmentMeta<Meta>? {
-    val snapshot = dataSource.resolve(messageId) ?: return null
+    val snapshot = fileResolver.resolve(messageId) ?: return null
     val persisted = snapshot.paths.persistedPath ?: return null
     return AcquiredAttachmentMeta(
         path = persisted,

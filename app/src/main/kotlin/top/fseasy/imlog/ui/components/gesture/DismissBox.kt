@@ -17,14 +17,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.util.fastAny
-import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 @Composable
 fun DismissibleBox(
-    modifier: Modifier = Modifier,
     state: DismissState,
+    modifier: Modifier = Modifier,
     enabled: () -> Boolean = { true },
     drawBackground: Boolean = true, // 独立使用时为 true，配合 OverlayLayout 时为 false
     backgroundColor: Color = Color.Black,
@@ -56,19 +56,7 @@ fun DismissibleBox(
       modifier =
           modifier
               .onSizeChanged { state.containerSize = it }
-              .graphicsLayer {
-                translationX = state.contentOffset.x
-                translationY = state.contentOffset.y
-                scaleX = state.contentScale
-                scaleY = state.contentScale
-              }
-              .then(
-                  if (drawBackground) {
-                    Modifier.background(backgroundColor.copy(alpha = state.backgroundAlpha))
-                  } else {
-                    Modifier
-                  }
-              )
+              // 放在 graphicsLayer 前面，读取未受位移缩放干扰的稳定坐标 [待确认】
               .pointerInput(Unit) {
                 awaitEachGesture {
                   awaitFirstDown(requireUnconsumed = false)
@@ -110,6 +98,19 @@ fun DismissibleBox(
                   }
                 }
               }
+              .graphicsLayer {
+                translationX = state.contentOffset.x
+                translationY = state.contentOffset.y
+                scaleX = state.contentScale
+                scaleY = state.contentScale
+              }
+              .then(
+                  if (drawBackground) {
+                    Modifier.background(backgroundColor.copy(alpha = state.backgroundAlpha))
+                  } else {
+                    Modifier
+                  },
+              ),
   ) {
     content()
   }

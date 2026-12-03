@@ -1,8 +1,6 @@
 package top.fseasy.imlog.data.commonmain.media.player
 
 import androidx.annotation.MainThread
-import kotlinx.coroutines.CoroutineScope
-import top.fseasy.imlog.data.commonmain.media.MediaFileLeaseManager
 import top.fseasy.imlog.domain.media.LeasedAttachmentFileResolver
 import top.fseasy.imlog.domain.media.MediaUriResolver
 import top.fseasy.imlog.domain.media.MessageAttachmentResolver
@@ -16,12 +14,10 @@ import top.fseasy.imlog.domain.repository.MessageRepository
  * Android 侧由 di 注入具体的 singleton.
  */
 class DefaultMediaPlaybackControllerFactory(
-    private val leaseManager: MediaFileLeaseManager,
     private val leasedAttachmentResolver: LeasedAttachmentFileResolver,
     private val messageRepository: MessageRepository,
     private val mediaUriResolver: MediaUriResolver,
     private val holderFactory: PlayerStateHolderFactory,
-    private val appScope: CoroutineScope,
 ) : MediaPlaybackController.Factory {
 
   @MainThread
@@ -29,19 +25,19 @@ class DefaultMediaPlaybackControllerFactory(
       signInUserId: UserId,
       onResolveFileFailed: () -> Unit,
   ): MediaPlaybackController {
-    val dataSource = MessageAttachmentResolver { messageId ->
+    val messageAttachmentResolver = MessageAttachmentResolver { messageId ->
       messageRepository.getAttachmentPlaybackMetaSnapshot(
           messageId = messageId,
           signInUserId = signInUserId,
       )
     }
 
-    // TODO: fix
     return DefaultMediaPlaybackController(
-        sourceResolver = sourceResolver,
+        leasedAttachmentFileResolver = leasedAttachmentResolver,
         playerStateHolderFactory = holderFactory,
         mediaUriResolver = mediaUriResolver,
         onResolveFileFailed = onResolveFileFailed,
+        messageAttachmentResolver = messageAttachmentResolver,
     )
   }
 }

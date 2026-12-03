@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -22,7 +21,6 @@ import coil3.request.ImageRequest
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.aspectRatio
-import top.fseasy.imlog.ui.commonmain.CoilMediaInputModel
 import top.fseasy.imlog.ui.components.overlaylayout.recordThumbnailBounds
 
 object IMMediaDefaults {
@@ -82,8 +80,8 @@ fun calculateIMMediaSize(
 /** NOTE: there is no click function, please put click function to the upper level */
 @Composable
 fun MediaThumbnailBubble(
-    model: CoilMediaInputModel?,
     content: MessageContent.WithThumbnail,
+    coilCacheKey: String,
     overlayItemKey: String,
     modifier: Modifier = Modifier,
     overlayContent: (@Composable BoxScope.() -> Unit)? = null,
@@ -91,7 +89,7 @@ fun MediaThumbnailBubble(
   val context = LocalContext.current
   val density = LocalDensity.current
   val mediaSize =
-      remember(content, density) {
+      remember(content.width, content.height, density) {
         calculateIMMediaSize(
             srcWidthPx = content.width,
             srcHeightPx = content.height,
@@ -104,11 +102,12 @@ fun MediaThumbnailBubble(
       contentAlignment = Alignment.Center,
   ) {
     val imageRequest =
-        remember(model, context) {
-          // placeholderMemoryCacheKey 需要单独定义，因为它在解析 data 之前
+        remember(content.thumbnailPath, context, coilCacheKey) {
+          // placeholderMemoryCacheKey 用于切换数据时临时顶替，防闪烁
           ImageRequest.Builder(context)
-              .data(model)
-              .placeholderMemoryCacheKey(model?.cacheKey)
+              .data(content.thumbnailPath)
+              .memoryCacheKey(coilCacheKey)
+              .placeholderMemoryCacheKey(coilCacheKey)
               .build()
         }
     AsyncImage(

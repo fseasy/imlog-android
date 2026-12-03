@@ -6,7 +6,6 @@ import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.features.home.conversation.toCoilThumbnailCacheKey
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
-import top.fseasy.imlog.ui.commonmain.CoilMediaInputModel
 
 @Composable
 fun ImageMessageBubble(
@@ -14,16 +13,9 @@ fun ImageMessageBubble(
     content: MessageContent.Image,
     modifier: Modifier = Modifier,
 ) {
-  val model =
-      content.thumbnailPath?.let {
-        CoilMediaInputModel(
-            cacheKey = toCoilThumbnailCacheKey(messageId),
-            path = it,
-        )
-      }
   MediaThumbnailBubble(
-      model = model,
       content = content,
+      coilCacheKey = toCoilThumbnailCacheKey(messageId),
       overlayItemKey = toOverlayItemKey(messageId),
       modifier = modifier,
   )

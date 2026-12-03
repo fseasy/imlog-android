@@ -211,4 +211,5 @@
     <string name="app_entry_error_user_not_found_after_auth">Internal Error: user not found</string>
     <string name="app_entry_error_load_state_falied">Internal Error: load user state error</string>
     <string name="prefix_share_file_by_chooser_with_name">Share %1$s</string>
+    <string name="term_load_image_error">Load image error</string>
 </resources>

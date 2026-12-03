@@ -2,7 +2,6 @@ package top.fseasy.imlog.ui.components.overlaylayout
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,10 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import top.fseasy.imlog.ui.components.gesture.blockTouchEvents
 
 /**
+ * 实现浮层最关键的部分。
+ *
  * A box holds 2 layers: overlay + content Render rules:
  * 1. geometry mode: overlayer BLACK, content do geometry transforming
  * 2. fade mode: overlay transparent (no background), content do alpha animation
@@ -73,11 +73,11 @@ internal fun <T : Any> OverlayScene(
             Modifier.fillMaxSize()
                 .then(
                     if (sceneState.transitionPhase.isTransitioning) Modifier.blockTouchEvents()
-                    else Modifier
-                )
+                    else Modifier,
+                ),
     ) {
       // 🌟 2. 背景层：
-      // 作用 1： 支持外部绑定的单击/双击, 此外吞掉所有点击事件防止点击穿透
+      // 作用 1： 吞掉所有未被消费的点击事件防止点击穿透
       // 作用 2： provides the background color. [geometry mode only].
       Box(
           modifier =
@@ -97,29 +97,10 @@ internal fun <T : Any> OverlayScene(
                             .background(Color.Black)
                       } else {
                         Modifier
-                      }
+                      },
                   )
-                  .pointerInput(
-                      sceneState.transitionPhase,
-                      sceneState.onBgTap,
-                      sceneState.onBgDoubleTap,
-                  ) {
-                    detectTapGestures(
-                        onDoubleTap = { offset ->
-                          if (sceneState.transitionPhase == OverlayTransitionPhase.Settled) {
-                            sceneState.onBgDoubleTap?.invoke(offset)
-                          }
-                        },
-                        onTap = {
-                          if (sceneState.transitionPhase == OverlayTransitionPhase.Settled) {
-                            // 如果业务方绑定了 Tap 则执行；否则 do noting
-                            sceneState.onBgTap?.invoke()
-                          }
-                        },
-                    )
-                  }
                   // 吞掉黑边所有未被 tap 消费的滑动/拖拽，彻底防止底层列表被滑动
-                  .blockTouchEvents()
+                  .blockTouchEvents(),
       )
 
       Box(

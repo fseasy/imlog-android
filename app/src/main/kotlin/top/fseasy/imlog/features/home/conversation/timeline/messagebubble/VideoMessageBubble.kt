@@ -17,25 +17,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.data.mapper.toActualFileOrUri
+import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
-import top.fseasy.imlog.features.home.conversation.timeline.MessageContentUiModel
-import top.fseasy.imlog.features.home.conversation.toMemoryCacheKey
+import top.fseasy.imlog.features.home.conversation.toCoilThumbnailCacheKey
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
+import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
 
 @Composable
 fun VideoMessageBubble(
     messageId: MessageId,
-    content: MessageContentUiModel.Video,
+    content: MessageContent.Video,
     modifier: Modifier = Modifier,
 ) {
 
   MediaThumbnailBubble(
-      url = content.thumbnailPath?.toActualFileOrUri(),
-      widthPx = content.width,
-      heightPx = content.height,
-      imageMemoryCacheKey = toMemoryCacheKey(messageId),
+      content = content,
+      coilCacheKey = toCoilThumbnailCacheKey(messageId),
       overlayItemKey = toOverlayItemKey(messageId),
       modifier = modifier,
   ) {
@@ -63,7 +60,7 @@ fun VideoMessageBubble(
                     MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
                     RoundedCornerShape(4.dp),
                 )
-                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
       Text(
           text = content.duration.toAppMessageTimeFormat(),

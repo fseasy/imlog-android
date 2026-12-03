@@ -29,6 +29,7 @@ import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
+import top.fseasy.imlog.domain.repository.AttachmentMimeTypeMeta
 import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
@@ -112,9 +113,32 @@ constructor(
             database.messageQueries.getAttachmentPlaybackMeta(messageId).executeAsOneOrNull()
                 ?: return@withContext null
         entity.toDomain(
-            messageId = messageId,
             pathPolicy = pathPolicy,
             signInUserId = signInUserId,
+        )
+      }
+
+  override suspend fun getAttachmentMimeTypeMetaSnapshot(
+      messageId: MessageId,
+      signInUserId: UserId,
+  ): AttachmentFile<AttachmentMimeTypeMeta>? =
+      withContext(dispatcher) {
+        val entity =
+            database.messageQueries.getAttachmentMimeTypeSnapshot(messageId).executeAsOneOrNull()
+                ?: return@withContext null
+
+        val paths =
+            pathPolicy.resolveMessageAttachmentPathSnapshot(
+                signInUserId = signInUserId,
+                topicId = entity.topic_id,
+                messageTimestamp = entity.created_at,
+                sharedPersistFilename = entity.raw_filename,
+                cacheFilename = entity.internal_cache_filename,
+                fallbackSourcePath = entity.src_temporary_path,
+            ) ?: return@withContext null
+        AttachmentFile(
+            paths = paths,
+            metadata = AttachmentMimeTypeMeta(mimeType = entity.mime_type),
         )
       }
 
@@ -128,11 +152,11 @@ constructor(
                 ?: return@withContext null
 
         val paths =
-            pathPolicy.resolvePlaybackPathSnapshot(
+            pathPolicy.resolveMessageAttachmentPathSnapshot(
                 signInUserId = signInUserId,
                 topicId = entity.topic_id,
                 messageTimestamp = entity.created_at,
-                sharedFilename = entity.raw_filename,
+                sharedPersistFilename = entity.raw_filename,
                 cacheFilename = entity.internal_cache_filename,
                 fallbackSourcePath = entity.src_temporary_path,
             ) ?: return@withContext null

@@ -54,11 +54,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.media.audio.Waveform
-import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.media.player.MediaPlaybackState
 import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.media.player.PlayerStatus
 import top.fseasy.imlog.domain.media.player.VideoSurfaceSource
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.util.safeDivision
 import top.fseasy.imlog.features.home.conversation.timeline.messagebubble.WaveformSlider
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
@@ -67,6 +67,7 @@ import top.fseasy.imlog.ui.components.MediaVideoSurface
 import top.fseasy.imlog.ui.components.gesture.DismissSource
 import top.fseasy.imlog.ui.components.gesture.DismissibleBox
 import top.fseasy.imlog.ui.components.gesture.ZoomableBox
+import top.fseasy.imlog.ui.components.gesture.onUnconsumedTap
 import top.fseasy.imlog.ui.components.gesture.rememberDismissState
 import top.fseasy.imlog.ui.components.gesture.rememberTransformHandoverChain
 import top.fseasy.imlog.ui.components.gesture.rememberZoomableState
@@ -102,17 +103,6 @@ fun OverlayLayoutScope.VideoFullScreenPlayer(
   val coroutineScope = rememberCoroutineScope()
   var zoomJob by remember { mutableStateOf<Job?>(null) }
 
-  this.configureBackgroundTap(
-      onTap = toggleControlsVisible,
-      onDoubleTap = { offset ->
-        // only reset room. this offset maybe weird as it's out of the image, so don't zoom in
-        if (zoomState.isZoomed) {
-          zoomJob?.cancel()
-          zoomJob = coroutineScope.launch { zoomState.toggleZoom(offset) }
-        }
-      },
-  )
-
   val handoverChain = rememberTransformHandoverChain(zoomState, dismissState)
 
   DismissibleBox(
@@ -124,6 +114,18 @@ fun OverlayLayoutScope.VideoFullScreenPlayer(
       modifier =
           modifier
               .fillMaxSize()
+              .onUnconsumedTap(
+                  key = overlayItemKey,
+                  onTap = toggleControlsVisible,
+                  onDoubleTap = { offset ->
+                    // only reset room. this offset maybe weird as it's out of the image, so don't
+                    // zoom in
+                    if (zoomState.isZoomed) {
+                      zoomJob?.cancel()
+                      zoomJob = coroutineScope.launch { zoomState.toggleZoom(offset) }
+                    }
+                  },
+              )
               .overlayInteractiveTarget(
                   itemKey = overlayItemKey,
                   backgroundAlphaProvider = { dismissState.backgroundAlpha },

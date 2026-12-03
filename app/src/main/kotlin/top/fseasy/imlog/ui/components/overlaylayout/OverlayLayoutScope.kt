@@ -1,7 +1,6 @@
 package top.fseasy.imlog.ui.components.overlaylayout
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
 import top.fseasy.imlog.ui.components.gesture.TransformHandoverChain
@@ -23,18 +22,14 @@ interface OverlayLayoutScope {
    * @param itemKey 多图翻页时当前图片的 key（可选，单图无需传）
    * @param backgroundAlphaProvider 联动背景透明度（0f ~ 1f）
    * @param dismissTransformHandoverProvider 如果内层有手势 transform，在执行退出动画前运行该函数做 transform handover
+   * @param onBackgroundTap event binding
+   * @param onBackgroundDoubleTap event binding
    */
   fun Modifier.overlayInteractiveTarget(
       itemKey: Any? = null,
       backgroundAlphaProvider: (() -> Float)?,
       dismissTransformHandoverProvider: (() -> TransformHandoverChain)?,
   ): Modifier
-
-  /** 全屏背景手势统一配置（不配置则 do nothing） */
-  fun configureBackgroundTap(
-      onTap: (() -> Unit)? = null,
-      onDoubleTap: ((Offset) -> Unit)? = null,
-  )
 }
 
 /** [OverlayLayoutScope] 的具体实现，负责桥接 UI 配置与底层 [OverlaySceneState] */
@@ -51,11 +46,6 @@ internal class OverlayLayoutScopeImpl(
     )
   }
 
-  override fun configureBackgroundTap(onTap: (() -> Unit)?, onDoubleTap: ((Offset) -> Unit)?) {
-    state.onBgTap = onTap
-    state.onBgDoubleTap = onDoubleTap
-  }
-
   override fun Modifier.overlayInteractiveTarget(
       itemKey: Any?,
       backgroundAlphaProvider: (() -> Float)?,
@@ -67,7 +57,7 @@ internal class OverlayLayoutScopeImpl(
               backgroundAlphaProvider = backgroundAlphaProvider,
               dismissTransformHandoverProvider = dismissTransformHandoverProvider,
               state = state,
-          )
+          ),
       )
 }
 

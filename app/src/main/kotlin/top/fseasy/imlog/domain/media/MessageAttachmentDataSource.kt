@@ -1,6 +1,7 @@
 package top.fseasy.imlog.domain.media
 
 import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageId
 
 /**
@@ -50,7 +51,7 @@ class AcquiredAttachmentMeta<out Meta>(
 }
 
 /**
- * Leased Attachment File resolver. 不仅局限到 Message Attachment, 也支持 Local file.
+ * Leased Attachment File resolver. 不仅仅局限在 Message Attachment, 也支持 Local file.
  *
  * 在 file 之上，增加 Lease management.
  */
@@ -58,8 +59,8 @@ interface LeasedAttachmentFileResolver {
   /**
    * 对 Message 的 Attachment 获取 leased source
    *
-   * NOTE: 之所以把 [dataSource] 作为函数参数传入，而非作为构造函数参数，是为了让这个类实现可以本身成为单例。 同时，因为也不是所有方法都需要 dataSource,
-   * 所以不作为实例的属性，也是可以理解的。代价就是，持有这个类的对象，自己得直接持有 [dataSource]
+   * NOTE: 之所以把 [fileResolver] 作为函数参数传入，而非作为构造函数参数，是为了让这个类实现可以本身成为单例。 同时，因为也不是所有方法都需要 dataSource,
+   * 所以不作为实例的属性，也是可以理解的。代价就是，持有这个类的对象，自己得直接持有 [fileResolver]
    *
    * rule: main-thread safe.
    *
@@ -67,7 +68,7 @@ interface LeasedAttachmentFileResolver {
    */
   suspend fun <Meta> acquireMessageAttachment(
       messageId: MessageId,
-      dataSource: MessageAttachmentResolver<Meta>,
+      fileResolver: MessageAttachmentResolver<Meta>,
   ): AcquiredAttachmentMeta<Meta>?
 
   /**
@@ -79,7 +80,7 @@ interface LeasedAttachmentFileResolver {
    */
   suspend fun <Meta> tryUpgradeMessageAttachmentToPersisted(
       messageId: MessageId,
-      dataSource: MessageAttachmentResolver<Meta>,
+      fileResolver: MessageAttachmentResolver<Meta>,
   ): AcquiredAttachmentMeta<Meta>?
 
   /**

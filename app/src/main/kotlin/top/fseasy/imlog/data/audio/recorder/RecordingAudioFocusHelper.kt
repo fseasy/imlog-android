@@ -13,7 +13,6 @@ import android.os.Looper
 import java.util.concurrent.atomic.AtomicBoolean
 import timber.log.Timber
 
-
 /**
  * 关闭录音时的 Focus.
  *
@@ -111,7 +110,7 @@ class RecordingAudioFocusHelper(context: Context) {
   /**
    * 放弃音频焦点并注销所有监听（允许后台音乐恢复播放）
    *
-   * 吐掉所有异常
+   * 同步函数，吐掉所有异常；外部不必再包 try
    */
   fun abandonFocus() = runCatching {
     if (!isAbandoned.compareAndSet(false, true)) return@runCatching
@@ -222,7 +221,7 @@ class RecordingAudioFocusHelper(context: Context) {
   }
 
   private fun findBlockingPlaybackReason(
-      configs: List<AudioPlaybackConfiguration>
+      configs: List<AudioPlaybackConfiguration>,
   ): InterruptReason? {
     for (config in configs) {
       when (config.audioAttributes.usage) {

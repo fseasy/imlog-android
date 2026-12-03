@@ -16,8 +16,11 @@ import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
 
 data class AttachmentPlaybackMeta(
-    val messageId: MessageId,
     val duration: Duration,
+    val mimeType: String?,
+)
+
+data class AttachmentMimeTypeMeta(
     val mimeType: String?,
 )
 
@@ -51,6 +54,11 @@ interface MessageRepository {
       messageId: MessageId,
       signInUserId: UserId,
   ): AttachmentFile<AttachmentPlaybackMeta>?
+
+  suspend fun getAttachmentMimeTypeMetaSnapshot(
+      messageId: MessageId,
+      signInUserId: UserId,
+  ): AttachmentFile<AttachmentMimeTypeMeta>?
 
   suspend fun getAttachmentPathSnapshot(
       messageId: MessageId,
