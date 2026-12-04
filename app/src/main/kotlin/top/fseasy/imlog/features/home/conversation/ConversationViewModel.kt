@@ -18,14 +18,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
+import top.fseasy.imlog.domain.media.player.MediaPlaybackController
+import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.media.player.MediaPlaybackController
-import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
+import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
+import top.fseasy.imlog.features.home.conversation.composer2.classic.ClassicComposerUiStateHolder
 
 /**
  * Conversation view model.
@@ -40,6 +42,28 @@ import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
  *
  * Special Logic:
  * - mark topic read when init
+ *
+ * Organization:
+ * ```
+ * |          ViewModel                       |
+ * | • mediaPlaybackController                |
+ * └             |                           ─┘
+ * ┌──────────────────────────────────────────┐
+ * │ ComposerCoordinator (共享内核)            │
+ * │ • textFieldState / isTextNotEmpty        │
+ * │ • quotedMessage / quote / clearQuote     │
+ * │ • voiceComposerStateHolder               │
+ * │ • sendText / sendAttachments             │
+ * └────────────────────┬─────────────────────┘
+ *                      │ (只暴露 UI 无关能力)
+ *     ┌────────────────┴──-──────────────┐
+ *     ▼                                  ▼
+ *   ┌─────────────────────────────┐ ┌───────────────────────────┐
+ *   │ composer2/classic/          │ │ composer2/modern/ (未来)   │
+ *   │ ClassicComposerUiStateHolder│ │ ModernComposerUiStateHolder│
+ *   │ ClassicComposer             │ │ ModernComposer            │
+ *   └─────────────────────────────┘ └───────────────────────────┘
+ * ```
  */
 @UnstableApi
 @HiltViewModel(assistedFactory = ConversationViewModel.Factory::class)
@@ -51,6 +75,7 @@ constructor(
     topicRepository: TopicRepository,
     private val attachmentPathUseCase: AttachmentPathUseCase,
     mediaPlaybackControllerFactory: MediaPlaybackController.Factory,
+    composerCoordinatorFactory: ComposerCoordinator.Factory,
 ) : ViewModel() {
 
   /** For Hilt injection on assisted param */
@@ -65,6 +90,7 @@ constructor(
   private val mediaPlaybackController: MediaPlaybackController =
       mediaPlaybackControllerFactory
           .create(
+              signInUserId = userId,
               onResolveFileFailed = {
                 _uiEvents.trySend(
                     ConversationUiEvent.ShowGeneralNotice(GeneralNotice.FailedToResolveFile),
@@ -77,6 +103,41 @@ constructor(
   val activeMediaPlaybackState = mediaPlaybackController.playbackState
   val activeMediaPlayPosition = mediaPlaybackController.playPositionState
   val videoSurfaceSource = mediaPlaybackController.videoSurfaceSource
+
+  // 共享内核
+  val composerCoordinator: ComposerCoordinator =
+      composerCoordinatorFactory
+          .create(
+              userId = userId,
+              topicId = topicId,
+              scope = viewModelScope,
+              mediaPlaybackController = mediaPlaybackController,
+              onSendUiEvent = _uiEvents::trySend,
+          )
+          .also(::addCloseable)
+
+  private val classicUiStateHolder by lazy {
+    ClassicComposerUiStateHolder(
+        topicId = topicId,
+        mediaPlaybackController = mediaPlaybackController,
+        composerCoordinator = composerCoordinator,
+        viewModelScope = viewModelScope,
+    )
+  }
+
+  // 未来有多个配置时，是用下面的方式来实现基于配置的切换
+  //  val composerPresentation: StateFlow<ComposerPresentation> =
+  //    composerStyleFlow // 从配置仓库读取
+  //      .map { style ->
+  //        when (style) {
+  //          ComposerStyle.Classic ->
+  //            ComposerPresentation.Classic(composerCoordinator, classicUiStateHolder)
+  //          // ComposerStyle.Modern -> ...
+  //        }
+  //      }
+  //      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ...)
+  // 现在直接赋值
+  val composerPresentation = ComposerPresentation.Classic(composerCoordinator, classicUiStateHolder)
 
   val basicUiStateFlow =
       topicRepository
@@ -132,21 +193,19 @@ constructor(
     viewModelScope.launch {
       val storagePath =
           attachmentPathUseCase.queryStoredRawFilePath(
-            messageId,
+              messageId,
               userId = userId,
               topicId = topicId,
           )
       if (storagePath == null) {
-        _uiEvents.send(
+        _uiEvents.trySend(
             ConversationUiEvent.ShowGeneralNotice(
                 GeneralNotice.FailedToResolveFileWithName(content.displayFilename),
             ),
         )
       } else {
-        _uiEvents.send(ConversationUiEvent.OpenFileWithChooser(storagePath))
+        _uiEvents.trySend(ConversationUiEvent.OpenFileWithChooser(storagePath))
       }
     }
   }
-
-  fun onSendUiEvent(event: ConversationUiEvent) = viewModelScope.launch { _uiEvents.send(event) }
 }

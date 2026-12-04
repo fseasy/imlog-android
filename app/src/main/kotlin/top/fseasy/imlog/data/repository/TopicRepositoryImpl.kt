@@ -295,7 +295,7 @@ constructor(
   override suspend fun setMessageDraftQuotedMessageId(
       userId: UserId,
       topicId: TopicId,
-      quotedMessageId: MessageId,
+      quotedMessageId: MessageId?,
   ): Boolean =
       withContext(dispatcher) {
         database.topicUpdateQueries

@@ -15,42 +15,10 @@ import top.fseasy.imlog.domain.media.AcquiredAttachmentMeta
 import top.fseasy.imlog.domain.media.LeasedAttachmentFileResolver
 import top.fseasy.imlog.domain.media.MediaUriResolver
 import top.fseasy.imlog.domain.media.MessageAttachmentResolver
-import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.repository.AttachmentMimeTypeMeta
 import top.fseasy.imlog.domain.repository.MessageRepository
-
-/** show image based on [StoragePathModel] */
-class CoilImagePathSourceFetcher(
-    private val data: StoragePathModel,
-    private val options: Options,
-    private val imageLoader: ImageLoader,
-    private val resolver: MediaUriResolver,
-) : Fetcher {
-
-  override suspend fun fetch(): FetchResult? {
-    val resolvedData =
-        resolver.resolve(data)
-            ?: throw PathResolveException("Cannot resolve StoragePathModel: $data")
-
-    // 委托给 Coil 各平台已注册的内置管线
-    val mappedData = imageLoader.components.map(resolvedData, options)
-    val (fetcher, _) =
-        imageLoader.components.newFetcher(mappedData, options, imageLoader) ?: return null
-    return fetcher.fetch()
-  }
-
-  class Factory(
-      private val resolver: MediaUriResolver,
-  ) : Fetcher.Factory<StoragePathModel> {
-    override fun create(
-        data: StoragePathModel,
-        options: Options,
-        imageLoader: ImageLoader,
-    ): Fetcher = CoilImagePathSourceFetcher(data, options, imageLoader, resolver)
-  }
-}
 
 /**
  * NOTE: it additionally requires the [signInUserId] and `topicId` to generate the path, while

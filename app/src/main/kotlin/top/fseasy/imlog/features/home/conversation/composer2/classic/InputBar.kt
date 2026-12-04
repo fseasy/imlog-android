@@ -73,7 +73,8 @@ private val ComposerTextBaseStyle
   @Composable get() = MaterialTheme.typography.bodyLarge
 
 @Composable
-internal fun ComposerBar(
+internal fun InputBar(
+    hasText: Boolean,
     isHoldToRecordMode: Boolean,
     isAttachmentPanelActive: Boolean,
     textFieldState: TextFieldState,
@@ -84,8 +85,9 @@ internal fun ComposerBar(
 ) {
   var lineCount by remember { mutableIntStateOf(1) }
   // 1. 核心性能优化：打字时仅当「有内容 / 无内容」状态翻转时才触发重组，避免每个按键重组整个 Bar
-  val hasSendableContent by remember {
-    derivedStateOf { textFieldState.text.isNotEmpty() }
+  // 仅用于控制 Placeholder 显隐和空状态点击手势，与“是否可发送(hasText)”区分开
+  val isTextEmpty by remember {
+    derivedStateOf { textFieldState.text.isEmpty() }
   }
 
   Row(
@@ -107,7 +109,7 @@ internal fun ComposerBar(
       } else {
         TextInputMixHoldToRecordArea(
             textFieldState = textFieldState,
-            isTextEmpty = !hasSendableContent,
+            isTextEmpty = isTextEmpty,
             onTextFieldFocusChanged = onTextFieldFocusChanged,
             onHoldToRecordAction = onHoldToRecordAction,
             onLineCountChanged = { count -> lineCount = count },
@@ -117,7 +119,7 @@ internal fun ComposerBar(
 
     // 右侧操作区 (发送 / 切换模式 / 附件切换)
     ComposerActionArea(
-        hasSendableContent = hasSendableContent,
+        hasSendableContent = hasText,
         textFieldLineCount = lineCount,
         isHoldToRecordMode = isHoldToRecordMode,
         isAttachmentActive = isAttachmentPanelActive,
@@ -235,7 +237,7 @@ private fun TextInputMixHoldToRecordArea(
                       onRelease = {
                         onHoldToRecordAction(ComposerHoldToRecordAction.ReleaseHoldToTalk(it))
                       },
-                  )
+                  ),
       )
     }
   }
@@ -412,7 +414,7 @@ fun CircularIconButton(
                 .then(
                     if (borderColor != null)
                         Modifier.border(ActionBorderWidth, borderColor, CircleShape)
-                    else Modifier
+                    else Modifier,
                 )
                 .background(backgroundColor),
         contentAlignment = Alignment.Center,

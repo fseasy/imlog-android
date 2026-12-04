@@ -1,102 +1,61 @@
 package top.fseasy.imlog.features.home.conversation.composer2.voice
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import timber.log.Timber
+import top.fseasy.imlog.common.PersistTarget
+import top.fseasy.imlog.common.PersistedStateStore
 import top.fseasy.imlog.common.TransitionDecision
 import top.fseasy.imlog.common.TransitionResult
-import top.fseasy.imlog.common.launchCatching
-import top.fseasy.imlog.common.runSuspendCatching
-import top.fseasy.imlog.common.tryTransition
 import top.fseasy.imlog.domain.model.VoiceDraft
 
 /**
- * 管理 VoiceDraftUiState:
+ * 状态转移 && 落盘。
  *
- * 1. 状态转移
- * 2. 状态落库
+ * 落盘时加锁保串行+读最新状态，保证状态不会时序错乱。
+ *
+ * 目前抽象成了通用的 [PersistedStateStore], 为了不改之前的代码，再包了一层
  */
 internal class VoiceDraftUiStateStore(
-    private val appScope: CoroutineScope,
-    private val persistDraft: suspend (draft: VoiceDraft?) -> Unit,
+    appScope: CoroutineScope,
+    persistDraft: suspend (draft: VoiceDraft?) -> Unit,
 ) {
-  private val _state = MutableStateFlow<VoiceDraftUiState>(VoiceDraftUiState.Initializing)
-  val state: StateFlow<VoiceDraftUiState> = _state.asStateFlow()
+  private val store =
+      PersistedStateStore<VoiceDraftUiState, VoiceDraft>(
+          initialState = VoiceDraftUiState.Initializing,
+          appScope = appScope,
+          extractPersistTarget = { it.toPersistTarget() },
+          persist = persistDraft,
+          onPersistError = { e -> Timber.e(e, "Failed to persist voice draft") },
+      )
 
-  private val dbPersistMutex = Mutex()
-  private var lastPersistedDraft: VoiceDraft? = null
+  val state: StateFlow<VoiceDraftUiState>
+    get() = store.state
 
-  /** init 加载与自愈完成后调用一次，建立基准并离开 Initializing - 更新内部状态，不会写库，用于从 db 里已加载、修正出正确状态时调用 */
-  suspend fun markInitialized(
-      initialDraft: VoiceDraft.Committed?,
-  ) {
+  suspend fun markInitialized(initialDraft: VoiceDraft.Committed?) {
     val initUiState =
         if (initialDraft == null) VoiceDraftUiState.Idle
         else VoiceDraftUiState.CommittedDraft(initialDraft)
-    dbPersistMutex.withLock {
-      lastPersistedDraft = initialDraft
-      _state.update { initUiState }
-    }
+    store.markInitialized(
+        initialState = initUiState,
+        initialPersistedValue = initialDraft,
+    )
   }
 
-  /** 原子 CAS 状态迁移；若待持久化草稿发生变化，自动异步触发写库 - 使用 appScope 异步更新 */
   fun tryTransition(
       decide: (current: VoiceDraftUiState) -> TransitionDecision<VoiceDraftUiState>,
-  ): TransitionResult<VoiceDraftUiState> {
-    val result = _state.tryTransition(decide)
-    if (
-        result is TransitionResult.Done &&
-            result.previous.toPersistableDraftOrNull() != result.current.toPersistableDraftOrNull()
-    ) {
-      schedulePersistLatest()
-    }
-    return result
-  }
+  ): TransitionResult<VoiceDraftUiState> = store.tryTransition(decide)
 
-  /** 适用于已经在 appScope + NonCancellable 内的挂起迁移（如 stop / cancel 收尾）- 更新时阻塞 */
-  suspend fun updateAndPersist(nextState: VoiceDraftUiState) {
-    _state.update { nextState }
-    persistLatestNow()
-  }
+  suspend fun updateAndPersist(nextState: VoiceDraftUiState) = store.updateAndPersist(nextState)
 
-  /**
-   * 显式等待当前最新状态完成落库（用于“先写 WAL 再开录”或“先清 DB 再删文件”） - 更新时阻塞，所以是 suspend
-   *
-   * 在锁内部，总是读取当前 state 的最终状态，且写之前比对、写之后更新 —— 重复状态可以无 IO 跳过。
-   *
-   * Main-thread safe.
-   */
-  suspend fun persistLatestNow() {
-    withContext(NonCancellable + Dispatchers.IO) {
-      dbPersistMutex.withLock {
-        val current = _state.value
-        if (current is VoiceDraftUiState.Initializing) return@withLock
-        val targetDraft = current.toPersistableDraftOrNull()
-        if (targetDraft != lastPersistedDraft) {
-          runSuspendCatching { persistDraft(targetDraft) }
-              .onSuccess { lastPersistedDraft = targetDraft }
-              .onFailure { e -> Timber.e(e, "Failed to persist voice draft") }
-        }
-      }
-    }
-  }
+  suspend fun persistLatestNow() = store.persistLatestNow()
 
-  private fun schedulePersistLatest() = appScope.launchCatching { persistLatestNow() }
-
-  private fun VoiceDraftUiState.toPersistableDraftOrNull(): VoiceDraft? =
+  private fun VoiceDraftUiState.toPersistTarget(): PersistTarget<VoiceDraft> =
       when (this) {
-        VoiceDraftUiState.Initializing,
+        VoiceDraftUiState.Initializing -> PersistTarget.Skip
         VoiceDraftUiState.Idle,
-        is VoiceDraftUiState.ActiveRecording.Holding -> null
-        is VoiceDraftUiState.ActiveRecording.Locked -> draft
-        is VoiceDraftUiState.CommittedDraft -> draft
+        is VoiceDraftUiState.ActiveRecording.Holding -> PersistTarget.Value(null)
+        is VoiceDraftUiState.ActiveRecording.Locked -> PersistTarget.Value(draft)
+        is VoiceDraftUiState.CommittedDraft -> PersistTarget.Value(draft)
       }
 }

@@ -1,6 +1,7 @@
 package top.fseasy.imlog.data.audio.recorder
 
-import android.app.Application
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +21,7 @@ import top.fseasy.imlog.domain.media.audio.RecordingSnapshot
 import top.fseasy.imlog.domain.model.StoragePathModel
 
 class AndroidAudioRecorder(
-    private val application: Application,
+    @param:ApplicationContext private val context: Context,
     private val scope: CoroutineScope,
     private val sampleInterval: Duration = 100.milliseconds,
 ) : AudioRecorder {
@@ -49,7 +50,7 @@ class AndroidAudioRecorder(
     }
     val newSession =
         RecordingSession.start(
-            context = application,
+            context = context,
             scope = scope,
             destinationPath = destinationPath,
             sampleInterval = sampleInterval,

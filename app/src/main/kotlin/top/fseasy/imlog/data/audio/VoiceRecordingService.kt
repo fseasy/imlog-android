@@ -12,6 +12,8 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,13 +25,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import top.fseasy.imlog.ImLogApplication
 import top.fseasy.imlog.R
 import top.fseasy.imlog.data.constants.APP_STATIC_NAME
 import top.fseasy.imlog.domain.media.audio.RecordingSnapshot
 import top.fseasy.imlog.domain.media.audio.VoiceRecordingCoordinator
 import top.fseasy.imlog.ui.commonmain.util.secondsToAppMessageTimeFormat
 
+@AndroidEntryPoint
 class VoiceRecordingService : Service() {
 
   companion object {
@@ -48,7 +50,8 @@ class VoiceRecordingService : Service() {
 
   private var wakeLock: PowerManager.WakeLock? = null
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-  private lateinit var coordinator: VoiceRecordingCoordinator
+  // 注入 Coordinator
+  @Inject internal lateinit var coordinator: VoiceRecordingCoordinator
 
   private val notificationManager by lazy {
     getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -69,7 +72,6 @@ class VoiceRecordingService : Service() {
   override fun onCreate() {
     super.onCreate()
     createNotificationChannel()
-    coordinator = (application as ImLogApplication).recordingCoordinator
 
     contentPendingIntent =
         packageManager.getLaunchIntentForPackage(packageName)?.let {
@@ -89,7 +91,8 @@ class VoiceRecordingService : Service() {
 
     when (intent?.action) {
       ACTION_GUARD -> {
-        hasStartedRecording = coordinator.recordingSnapshot.value.status == RecordingSnapshot.Status.Recording
+        hasStartedRecording =
+            coordinator.recordingSnapshot.value.status == RecordingSnapshot.Status.Recording
         currentTitleResId = intent.getIntExtra(EXTRA_TITLE_RES_ID, 0)
         currentCustomTitle = intent.getStringExtra(EXTRA_CUSTOM_TITLE)
 

@@ -2,33 +2,65 @@ package top.fseasy.imlog.features.home.conversation.composer2.classic
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
+import kotlin.time.Duration
+import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.ScreenOrientation
+import top.fseasy.imlog.features.home.conversation.timeline.QuotedMessageUiModel
+
+/** 真正决定 Dock 顶部浮层展示什么内容的唯一状态 */
+@Immutable
+sealed interface ComposerDockContent {
+  data class InputBar(
+      val isHoldToRecordMode: Boolean = false,
+      val hasText: Boolean = false,
+  ) : ComposerDockContent
+
+  data class VoiceNote(
+      val voiceNoteState: VoiceNoteUiState,
+  ) : ComposerDockContent
+}
+
+@Immutable
+sealed interface VoiceNoteUiState {
+  data class Recording(
+      val baseWaveform: Waveform? = null,
+  ) : VoiceNoteUiState
+
+  data class Paused(
+      val waveform: Waveform,
+      val totalDuration: Duration,
+      val isPlayingPreview: Boolean,
+      val isPlayerActive: Boolean,
+      val cachedPosition: Duration,
+  ) : VoiceNoteUiState
+}
 
 enum class ActivePanel {
-  NONE, // 啥面板也不要（可能在看聊天记录，或者纯软键盘输入）
-  ATTACHMENT, // 附件面板
-  // 未来可平滑扩展：EMOJI, AUDIO_STUDIO
+  NONE,
+  ATTACHMENT,
 }
 
 fun ActivePanel.isAttachmentActive() = this == ActivePanel.ATTACHMENT
 
-enum class ImeTargetState {
-  CLOSED, // target == 0（已关闭或正在收起）
-  OPEN, // target > 0（已打开或正在弹起）
-}
-
-enum class ClassicComposerMode {
-  Default,
-  HoldToRecord,
-  VoiceNote,
-}
-
 @Immutable
-data class ComposerDockState(
-    val mode: ClassicComposerMode = ClassicComposerMode.Default,
-    val activePanel: ActivePanel = ActivePanel.NONE,
-    val cachedImeHeightInDp: ImeHeightInDp = ImeHeightInDpDefaults,
-)
+sealed interface ComposerDockState {
+  val activePanel: ActivePanel
+  val cachedImeHeightInDp: ImeHeightInDp
+
+  @Immutable
+  data class Initializing(
+      override val activePanel: ActivePanel = ActivePanel.NONE,
+      override val cachedImeHeightInDp: ImeHeightInDp = ImeHeightInDpDefaults,
+  ) : ComposerDockState
+
+  @Immutable
+  data class Ready(
+      val content: ComposerDockContent,
+      val quotedMessage: QuotedMessageUiModel? = null,
+      override val activePanel: ActivePanel = ActivePanel.NONE,
+      override val cachedImeHeightInDp: ImeHeightInDp = ImeHeightInDpDefaults,
+  ) : ComposerDockState
+}
 
 @Immutable
 data class ImeHeightInDp(

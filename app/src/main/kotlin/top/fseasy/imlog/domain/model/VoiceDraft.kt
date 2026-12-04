@@ -2,9 +2,6 @@
 package top.fseasy.imlog.domain.model
 
 import kotlin.time.Duration
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import top.fseasy.imlog.domain.media.audio.AudioRecordResult
 import top.fseasy.imlog.domain.media.audio.Waveform
 
 data class VoiceDraftDetail(
@@ -30,55 +27,6 @@ sealed interface VoiceDraft {
 
   /** 已产出定稿基线，可作为追加的 base */
   data class Committed(val detail: VoiceDraftDetail) : VoiceDraft
-}
-
-/**
- * Commit ActiveRecording.Appending & Base -> Committed. If you know it's Base, use the base
- * overloading instead (which didn't need the file operations)
- *
- * Safe for main-thread.
- */
-suspend fun VoiceDraft.ActiveRecording.commit(
-    recordingResult: AudioRecordResult.Success,
-    fileContentAppendOperation:
-        suspend (base: StoragePathModel.Internal, newSegment: StoragePathModel.Internal) -> Unit,
-    fileDeleteOperation: suspend (StoragePathModel.Internal) -> Unit,
-) =
-    when (this) {
-      is VoiceDraft.ActiveRecording.Appending ->
-          withContext(Dispatchers.IO) {
-            fileContentAppendOperation(this@commit.base.filePath, recordingFilePath)
-            val appendedDetail =
-                this@commit.base.copy(
-                    duration = this@commit.base.duration + recordingResult.duration,
-                    waveform =
-                        this@commit.base.waveform.appendSegment(
-                            oldDurationSeconds = recordingResult.duration.inWholeSeconds,
-                            newRawAmplitudes = recordingResult.amplitudes,
-                            newDurationSeconds = recordingResult.duration.inWholeSeconds,
-                        ),
-                )
-            fileDeleteOperation(recordingFilePath)
-            VoiceDraft.Committed(appendedDetail)
-          }
-      is VoiceDraft.ActiveRecording.Base -> this.commit(recordingResult)
-    }
-
-fun VoiceDraft.ActiveRecording.Base.commit(
-    recordingResult: AudioRecordResult.Success,
-): VoiceDraft.Committed {
-  return VoiceDraft.Committed(
-      detail =
-          VoiceDraftDetail(
-              filePath = recordingResult.filePath,
-              duration = recordingResult.duration,
-              waveform =
-                  Waveform.fromRawAmplitudes(
-                      recordingResult.amplitudes,
-                      recordingResult.duration.inWholeSeconds,
-                  ),
-          ),
-  )
 }
 
 /** Data -> Domain 边界：忠实反映数据库与反序列化的真实状态 */

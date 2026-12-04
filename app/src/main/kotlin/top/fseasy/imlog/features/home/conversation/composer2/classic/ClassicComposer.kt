@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,17 +16,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import kotlin.time.Duration
 import top.fseasy.imlog.domain.media.audio.AudioRecordError
 import top.fseasy.imlog.domain.model.ScreenOrientation
-import top.fseasy.imlog.features.home.conversation.composer.MessageInputModeUi
-import top.fseasy.imlog.features.home.conversation.composer.VoiceRecordingUiState
-import top.fseasy.imlog.features.home.conversation.composer2.Composer2ViewModel
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerStage
+import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.GestureEvaluation
 import top.fseasy.imlog.features.home.conversation.composer2.HoldToSpeakOverlay
 import top.fseasy.imlog.features.home.conversation.composer2.HoldToTalkGestureTarget
@@ -36,63 +32,89 @@ import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceRecordin
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
 import top.fseasy.imlog.ui.util.LocalSnackbarController
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun ClassicComposer(
-    onNavigateBack: () -> Unit,
+    coordinator: ComposerCoordinator,
+    uiStateHolder: ClassicComposerUiStateHolder,
     modifier: Modifier = Modifier,
-    viewModel: Composer2ViewModel = hiltViewModel(),
     onBaseHeightPxChanged: (Int) -> Unit = {},
 ) {
+  val dockState by uiStateHolder.dockUiState.collectAsStateWithLifecycle()
 
-  val dockState by viewModel.classicComposerUiState.dockUiState.collectAsStateWithLifecycle()
-  val textFieldState = viewModel.textFieldState
-  val composerStage by viewModel.composerStage.collectAsStateWithLifecycle()
+  // 高频流：保持 State<T> 对象不读 .value，避免 ClassicComposer 自身高频重组
+  val pulseState = uiStateHolder.currentPulse.collectAsStateWithLifecycle(initialValue = 0f)
+  val recordingDurationState =
+      uiStateHolder.currentRecordingDuration.collectAsStateWithLifecycle(
+          initialValue = Duration.ZERO,
+      )
+  val playPositionState = uiStateHolder.playPositionState.collectAsStateWithLifecycle()
 
-  val voiceRecordingUiStateHolder =
-      viewModel.voiceRecorderStateHolder.voiceRecordingUiState.collectAsStateWithLifecycle()
-  val onVoiceButtonSingleClick = {
-    viewModel.updateInputMode(MessageInputModeUi.HoldToRecord)
-    // start recording NOW
-    viewModel.startVoiceRecording()
-  }
+  val pulseProvider = remember(pulseState) { { pulseState.value } }
+  val recordingDurationProvider =
+      remember(recordingDurationState) { { recordingDurationState.value } }
+  val playPositionProvider =
+      remember(dockState, playPositionState) {
+        {
+          val paused =
+              ((dockState as? ComposerDockState.Ready)?.content as? ComposerDockContent.VoiceNote)
+                  ?.voiceNoteState as? VoiceNoteUiState.Paused
+          when {
+            paused == null -> Duration.ZERO
+            paused.isPlayerActive -> playPositionState.value
+            else -> paused.cachedPosition
+          }
+        }
+      }
 
-  val cameraPermission = rememberPermissionState(Manifest.permission.CAMERA)
+  val voiceComposer = coordinator.voiceComposerStateHolder
 
-  val onComposerBarAction: (ComposerBarAction) -> Unit = { action ->
-    when (action) {
-      ComposerBarAction.LogEntry -> viewModel.sendTextMessage()
-      ComposerBarAction.ToggleAttachment -> viewModel.classicComposerUiState.toggleAttachmentPanel()
-      ComposerBarAction.ToggleHoldToRecordMode ->
-          viewModel.classicComposerUiState.toggleHoldToRecordMode()
-    }
-  }
+  val onComposerBarAction: (ComposerBarAction) -> Unit =
+      remember(coordinator, uiStateHolder) {
+        { action ->
+          when (action) {
+            ComposerBarAction.LogEntry -> coordinator.sendTextMessage()
+            ComposerBarAction.ToggleAttachment -> uiStateHolder.toggleAttachmentPanel()
+            ComposerBarAction.ToggleHoldToRecordMode -> uiStateHolder.toggleHoldToRecordMode()
+          }
+        }
+      }
 
-  ComposerContent(
+  ClassicComposerContent(
       dockState = dockState,
-      textFieldState = textFieldState,
-      voiceRecodingUiStateHolder = voiceRecordingUiStateHolder,
-      onSelectComposerStage = viewModel::updateComposerStage,
-      onStartVoiceRecording = viewModel::startVoiceRecording,
-      onSendVoiceRecording = viewModel::stopVoiceRecordingAndSendVoiceMessage,
-      onCancelVoiceRecoding = viewModel::cancelVoiceRecording,
-      onBaseHeightPxChanged = onBaseHeightPxChanged,
-      onUpdateCachedImeHeightInDp = viewModel.classicComposerUiState::updateCachedImeHeight,
+      textFieldState = coordinator.textFieldState,
+      pulseProvider = pulseProvider,
+      recordingDurationProvider = recordingDurationProvider,
+      playPositionProvider = playPositionProvider,
+      onStartHoldingVoice = voiceComposer::onStartHolding,
+      onSendHoldingVoice = voiceComposer::onStopHolding,
+      onCancelHoldingVoice = voiceComposer::onDiscardHolding,
+      onLockHoldingVoice = voiceComposer::onLockHolding,
+      onStartDirectVoiceNote = uiStateHolder::startDirectVoiceNote,
+      onVoiceNoteAction = uiStateHolder::onVoiceNoteAction,
+      onClearQuote = coordinator.quotedMessageDraftStateHolder::clearQuotedMessage,
+      onUpdateCachedImeHeightInDp = uiStateHolder::updateCachedImeHeight,
+      onTextFieldFocusChanged = uiStateHolder::onTextFieldFocusChanged,
       onComposerBarAction = onComposerBarAction,
-      onTextFieldFocusChanged = viewModel.classicComposerUiState::onTextFieldFocusChanged,
+      onBaseHeightPxChanged = onBaseHeightPxChanged,
+      modifier = modifier,
   )
 }
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-private fun ComposerContent(
+private fun ClassicComposerContent(
     dockState: ComposerDockState,
     textFieldState: TextFieldState,
-    voiceRecodingUiStateHolder: State<VoiceRecordingUiState>,
-    onSelectComposerStage: (ComposerStage) -> Unit,
-    onStartVoiceRecording: () -> Unit,
-    onSendVoiceRecording: () -> Unit,
-    onCancelVoiceRecoding: () -> Unit,
+    pulseProvider: () -> Float,
+    recordingDurationProvider: () -> Duration,
+    playPositionProvider: () -> Duration,
+    onStartHoldingVoice: () -> Unit,
+    onSendHoldingVoice: () -> Unit,
+    onCancelHoldingVoice: () -> Unit,
+    onLockHoldingVoice: () -> Unit,
+    onStartDirectVoiceNote: () -> Unit,
+    onVoiceNoteAction: (VoiceNoteAction) -> Unit,
+    onClearQuote: () -> Unit,
     onUpdateCachedImeHeightInDp: (ScreenOrientation, heightValueInDp: Float) -> Unit,
     onTextFieldFocusChanged: (focused: Boolean) -> Unit,
     onComposerBarAction: (ComposerBarAction) -> Unit,
@@ -101,16 +123,23 @@ private fun ComposerContent(
 ) {
   val haptic = LocalHapticFeedback.current
   val density = LocalDensity.current
-
-  var activeGeometry by remember { mutableStateOf<RadialGeometry?>(null) }
-  var holdGestureEvaluation by remember { mutableStateOf(GestureEvaluation.Idle) }
   val snackbarController = LocalSnackbarController.current
   val resources = LocalResources.current
 
+  var activeGeometry by remember { mutableStateOf<RadialGeometry?>(null) }
+  var holdGestureEvaluation by remember { mutableStateOf(GestureEvaluation.Idle) }
+  // 记录授权成功后需要继续执行的录音动作（用于附件面板点击 Recorder）
+  var pendingDirectRecordAfterPermission by remember { mutableStateOf(false) }
+
   val micPermissionState =
       rememberPermissionState(Manifest.permission.RECORD_AUDIO) { isGranted ->
+        val shouldStartDirect = pendingDirectRecordAfterPermission
+        pendingDirectRecordAfterPermission = false
         if (isGranted) {
-          onStartVoiceRecording()
+          if (shouldStartDirect) {
+            onStartDirectVoiceNote()
+          }
+          // Hold-to-Talk 场景下权限弹窗会打断长按手势，授权后由用户再次按住即可（与微信一致）
         } else {
           val tips =
               VoiceRecordingNotice.StartFailure(
@@ -122,20 +151,30 @@ private fun ComposerContent(
         }
       }
 
+  val onRequestDirectVoiceNote: () -> Unit = {
+    if (micPermissionState.status.isGranted) {
+      onStartDirectVoiceNote()
+    } else {
+      pendingDirectRecordAfterPermission = true
+      micPermissionState.launchPermissionRequest()
+    }
+  }
+
   val onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit = { action ->
     when (action) {
       is ComposerHoldToRecordAction.StartHoldToTalk -> {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        val geometry =
-            RadialGeometry.create(
-                originPosition = action.rootOffset,
-                density = density,
-            )
-        activeGeometry = geometry
-        holdGestureEvaluation = geometry.evaluate(action.rootOffset)
         if (micPermissionState.status.isGranted) {
-          onStartVoiceRecording()
+          haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+          val geometry =
+              RadialGeometry.create(
+                  originPosition = action.rootOffset,
+                  density = density,
+              )
+          activeGeometry = geometry
+          holdGestureEvaluation = geometry.evaluate(action.rootOffset)
+          onStartHoldingVoice()
         } else {
+          pendingDirectRecordAfterPermission = false
           micPermissionState.launchPermissionRequest()
         }
       }
@@ -152,36 +191,36 @@ private fun ComposerContent(
         }
         holdGestureEvaluation = currentEvaluation
       }
-      is ComposerHoldToRecordAction.ReleaseHoldToTalk -> {
-        when (holdGestureEvaluation.confirmedTarget) {
-          HoldToTalkGestureTarget.Normal -> {
-            onSendVoiceRecording()
-          }
-          HoldToTalkGestureTarget.Cancel -> {
-            onCancelVoiceRecoding()
-          }
-          HoldToTalkGestureTarget.Lock -> {
-            onSelectComposerStage(ComposerStage.Recording)
-          }
-        }
-        haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
 
+      is ComposerHoldToRecordAction.ReleaseHoldToTalk -> {
+        if (activeGeometry != null) {
+          when (holdGestureEvaluation.confirmedTarget) {
+            HoldToTalkGestureTarget.Normal -> onSendHoldingVoice()
+            HoldToTalkGestureTarget.Cancel -> onCancelHoldingVoice()
+            HoldToTalkGestureTarget.Lock -> onLockHoldingVoice()
+          }
+          haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+        }
         activeGeometry = null
         holdGestureEvaluation = GestureEvaluation.Idle
       }
     }
   }
 
-  // This is a Full Screen box to support Edge2Edge overlay
   Box(modifier = modifier.fillMaxSize()) {
-    // 主卡片组件
     ClassicComposerDock(
         state = dockState,
         textFieldState = textFieldState,
+        pulseProvider = pulseProvider,
+        recordingDurationProvider = recordingDurationProvider,
+        playPositionProvider = playPositionProvider,
+        onVoiceNoteAction = onVoiceNoteAction,
+        onClearQuote = onClearQuote,
         onTextFieldFocusChanged = onTextFieldFocusChanged,
         onUpdateCachedImeHeightInDp = onUpdateCachedImeHeightInDp,
         onComposerBarAction = onComposerBarAction,
         onHoldToRecordAction = onHoldToRecordAction,
+        onRecorderCardClick = onRequestDirectVoiceNote,
         modifier =
             Modifier.align(Alignment.BottomCenter).onSizeChanged {
               onBaseHeightPxChanged(it.height)
@@ -192,17 +231,10 @@ private fun ComposerContent(
       HoldToSpeakOverlay(
           geometry = this,
           evaluationProvider = { holdGestureEvaluation },
-          voiceRecodingUiStateHolder = voiceRecodingUiStateHolder,
+          pulseProvider = pulseProvider,
+          recordingDurationProvider = recordingDurationProvider,
           modifier = Modifier.matchParentSize(),
       )
     }
-
-    // P6: 相机全屏取景图层
-    //    if (inputMode == MessageInputMode.Camera) {
-    //      CameraOverlay(
-    //          onClose = { inputMode = MessageInputMode.Default },
-    //          modifier = Modifier.fillMaxSize(),
-    //      )
-    //    }
   }
 }

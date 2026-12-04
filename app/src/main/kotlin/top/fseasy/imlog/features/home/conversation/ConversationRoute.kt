@@ -39,7 +39,6 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.features.home.conversation.composer.COMPOSER_MIN_ACTION_HEIGHT_IN_DP
-import top.fseasy.imlog.features.home.conversation.composer2.Composer2ViewModel
 import top.fseasy.imlog.features.home.conversation.composer2.classic.ClassicComposer
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toActionLabel
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
@@ -66,17 +65,6 @@ fun ConversationRoute(
         ) { factory ->
           factory.create(userId = userId, topicId = topicId)
         },
-    // Manage composer viewmodel here as we need to call its clearInputMode
-    composerViewModel: Composer2ViewModel =
-        hiltViewModel<Composer2ViewModel, Composer2ViewModel.Factory>(
-            key = "composer-vm-${topicId.value}-${userId.value}",
-        ) { factory ->
-          factory.create(
-              userId = userId,
-              topicId = topicId,
-              onSendUiEvent = viewModel::onSendUiEvent,
-          )
-        },
 ) {
   val basicUiStateHolder = viewModel.basicUiStateFlow.collectAsStateWithLifecycle()
   val topicName by remember {
@@ -87,13 +75,15 @@ fun ConversationRoute(
 
   val focusManager = LocalFocusManager.current
 
-  // Used to close composer and reset composer input mode. It has to be set in the parent level of
-  // the composer
+  val composerPresentation = viewModel.composerPresentation
+  // 2. handleComposerDismiss 改为清焦点 + 收起当前浮层面板
   val handleComposerDismiss: () -> Unit =
-      remember(focusManager, composerViewModel) {
+      remember(focusManager, composerPresentation) {
         {
           focusManager.clearFocus()
-          composerViewModel.clearInputMode()
+          when (composerPresentation) {
+            is ComposerPresentation.Classic -> composerPresentation.uiStateHolder.dismissPanel()
+          }
         }
       }
 
@@ -199,9 +189,7 @@ fun ConversationRoute(
           ConversationContent(
               topicId = topicId,
               topicName = topicName,
-              // proxy to composer viewModel to handle the inputMode correctly and then navigate
-              // back
-              onNavigateBack = composerViewModel::handleNavigationBack,
+              onNavigateBack = onNavigateBack, // 直接使用路由返回的 onNavigateBack
               onSettingsClick = onSettingsClick,
               timelineSection = { modifier, composerBaseHeightPx ->
                 MessageTimeline(
@@ -215,11 +203,15 @@ fun ConversationRoute(
                 )
               },
               composerSection = { onBaseHeightPxChanged ->
-                ClassicComposer(
-                    onNavigateBack = onNavigateBack,
-                    viewModel = composerViewModel,
-                    onBaseHeightPxChanged = onBaseHeightPxChanged,
-                )
+                when (composerPresentation) {
+                  is ComposerPresentation.Classic -> {
+                    ClassicComposer(
+                        coordinator = composerPresentation.coordinator,
+                        uiStateHolder = composerPresentation.uiStateHolder,
+                        onBaseHeightPxChanged = onBaseHeightPxChanged,
+                    )
+                  }
+                }
               },
               snackbarHostState = snackbarHostState,
           )

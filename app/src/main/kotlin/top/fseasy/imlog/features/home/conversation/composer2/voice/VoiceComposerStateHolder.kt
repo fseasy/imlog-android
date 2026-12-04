@@ -1,5 +1,6 @@
 package top.fseasy.imlog.features.home.conversation.composer2.voice
 
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,7 @@ import timber.log.Timber
 import top.fseasy.imlog.common.TransitionDecision
 import top.fseasy.imlog.common.TransitionResult
 import top.fseasy.imlog.common.launchCatching
+import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.media.audio.AudioRecordError
 import top.fseasy.imlog.domain.media.audio.AudioRecordException
 import top.fseasy.imlog.domain.media.audio.AudioRecordResult
@@ -92,9 +94,7 @@ class VoiceComposerStateHolder(
                 VoiceComposerMode.LockedRecording(baseWaveform)
               }
               is VoiceDraftUiState.CommittedDraft ->
-                  VoiceComposerMode.Draft(
-                      playerUiState = TODO(),
-                  )
+                  VoiceComposerMode.Draft(currentDraftState.draft)
               VoiceDraftUiState.Idle -> VoiceComposerMode.Idle
               VoiceDraftUiState.Initializing -> VoiceComposerMode.Initializing
             }
@@ -701,6 +701,15 @@ class VoiceComposerStateHolder(
    * Main-thread safe
    */
   private suspend fun sendCommittedDraft(draft: VoiceDraft.Committed) {
-    sendVoiceMessageUseCase()
+    // TODO: change the api to pass the draft direct, or add waveform...
+    runSuspendCatching {
+      sendVoiceMessageUseCase(
+          srcPath = draft.detail.filePath,
+          userId = userId,
+          topicId = topicId,
+          messageTimestamp = Clock.System.now(),
+      )
+    }
+        .onFailure { e -> Timber.w(e, "Send Committed draft failed.") }
   }
 }

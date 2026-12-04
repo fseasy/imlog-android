@@ -6,6 +6,11 @@ import kotlinx.coroutines.flow.StateFlow
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.StoragePathModel
 
+/**
+ * Will be provided as a singleton.
+ *
+ * in Android, it's managed by di
+ */
 @OptIn(ExperimentalAtomicApi::class)
 class VoiceRecordingCoordinator(
     private val recorder: AudioRecorder,

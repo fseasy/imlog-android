@@ -6,13 +6,13 @@ import kotlinx.coroutines.flow.Flow
 import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
 import top.fseasy.imlog.domain.model.MessageBasicDraft
-import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.Topic
 import top.fseasy.imlog.domain.model.TopicAvatarModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.TopicPreference
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
+import top.fseasy.imlog.domain.model.message.MessageId
 
 interface TopicRepository {
   /**
@@ -83,16 +83,18 @@ interface TopicRepository {
 
   suspend fun getMessageVoiceDraft(userId: UserId, topicId: TopicId): LoadedVoiceDraft
 
-  /** Run in IO thread. */
+  /**
+   * Run in IO thread.
+   *
+   * @param quotedMessageId set null to clean quoted message id
+   */
   suspend fun setMessageDraftQuotedMessageId(
       userId: UserId,
       topicId: TopicId,
-      quotedMessageId: MessageId,
+      quotedMessageId: MessageId?,
   ): Boolean
 
-  /**
-   * Main-thread save: run in io
-   */
+  /** Main-thread save: run in io */
   suspend fun setMessageDraftVoiceContent(
       userId: UserId,
       topicId: TopicId,

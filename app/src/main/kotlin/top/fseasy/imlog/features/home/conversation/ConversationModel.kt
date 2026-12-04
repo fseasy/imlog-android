@@ -2,14 +2,16 @@ package top.fseasy.imlog.features.home.conversation
 
 import androidx.compose.runtime.Immutable
 import kotlin.time.Duration
+import top.fseasy.imlog.domain.media.player.MediaPlaybackState
+import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.media.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.Topic
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.media.player.MediaPlaybackState
-import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
-import top.fseasy.imlog.domain.media.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.usecase.composer.DraftRecoveryNotice
+import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
+import top.fseasy.imlog.features.home.conversation.composer2.classic.ClassicComposerUiStateHolder
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceRecordingNotice
 
 sealed interface ConversationBasicUiState {
@@ -20,6 +22,19 @@ sealed interface ConversationBasicUiState {
   data class Success(
       val topic: Topic,
   ) : ConversationBasicUiState
+}
+
+sealed interface ComposerPresentation {
+  data class Classic(
+      val coordinator: ComposerCoordinator,
+      val uiStateHolder: ClassicComposerUiStateHolder,
+  ) : ComposerPresentation
+
+  // 未来加第二套 UI 时只在这里扩一个分支：
+  // data class Modern(
+  //     val coordinator: ComposerCoordinator,
+  //     val uiStateHolder: ModernComposerUiStateHolder,
+  // ) : ComposerPresentation
 }
 
 sealed interface GeneralNotice {
@@ -36,6 +51,10 @@ sealed interface ConversationUiEvent {
   data class ShowGeneralNotice(val notice: GeneralNotice) : ConversationUiEvent
 
   data class OpenFileWithChooser(val path: StoragePathModel) : ConversationUiEvent
+
+  data object PopBackStack : ConversationUiEvent
+
+  data object Vibrate : ConversationUiEvent
 }
 
 data object EmptyVideoSurfaceSource : VideoSurfaceSource

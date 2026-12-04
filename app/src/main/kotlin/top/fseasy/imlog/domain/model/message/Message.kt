@@ -3,7 +3,6 @@ package top.fseasy.imlog.domain.model.message
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.serialization.Serializable
-import top.fseasy.imlog.domain.model.UriStr
 
 @JvmInline
 @Serializable
@@ -24,23 +23,3 @@ value class MessageId(val value: String) {
     }
   }
 }
-
-sealed interface CacheAttachmentSource {
-
-  data class Cache(val filename: String) : CacheAttachmentSource
-
-  data class StorageUri(val filename: String) : CacheAttachmentSource
-
-  /** shouldn't exist but in case */
-  data object IllegalState : CacheAttachmentSource
-}
-
-sealed interface UriAttachmentSource {
-  data class SourceTemporary(val uriStr: UriStr) : UriAttachmentSource
-
-  data class Storage(val filename: String) : UriAttachmentSource
-
-  /** We don't want to raise error, just set it to illegal */
-  data object IllegalState : UriAttachmentSource
-}
-

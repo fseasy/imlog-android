@@ -11,6 +11,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import top.fseasy.imlog.data.audio.AndroidRecordingGuardian
+import top.fseasy.imlog.data.audio.recorder.AndroidAudioRecorder
 import top.fseasy.imlog.data.commonmain.media.DefaultLeasedAttachmentFileResolver
 import top.fseasy.imlog.data.commonmain.media.MediaFileLeaseManager
 import top.fseasy.imlog.data.commonmain.media.StagingFileOperator
@@ -21,6 +23,7 @@ import top.fseasy.imlog.data.media.player.ExoPlayerStateHolder
 import top.fseasy.imlog.data.repository.StorageRepositoryImpl
 import top.fseasy.imlog.domain.media.LeasedAttachmentFileResolver
 import top.fseasy.imlog.domain.media.MediaUriResolver
+import top.fseasy.imlog.domain.media.audio.VoiceRecordingCoordinator
 import top.fseasy.imlog.domain.media.player.MediaPlaybackController
 import top.fseasy.imlog.domain.model.FileDeleteResult
 import top.fseasy.imlog.domain.model.StoragePathModel
@@ -31,6 +34,21 @@ import top.fseasy.imlog.ui.commonmain.CoilImagePathSourceFetcher
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class MediaModule {
+
+  @Provides
+  @Singleton
+  fun provideVoiceRecordingCoordinator(
+      @ApplicationContext context: Context,
+      @ApplicationDefaultScope scope: CoroutineScope,
+  ): VoiceRecordingCoordinator {
+    return VoiceRecordingCoordinator(
+        recorder = AndroidAudioRecorder(context, scope),
+        guardian =
+            AndroidRecordingGuardian(
+                context = context,
+            ),
+    )
+  }
 
   @Provides
   @Singleton

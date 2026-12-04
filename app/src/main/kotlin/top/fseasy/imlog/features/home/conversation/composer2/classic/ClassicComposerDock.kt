@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -44,17 +45,22 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.ScreenOrientation
 import top.fseasy.imlog.features.home.conversation.composer2.tabbedcard.SolidActionCard
 import top.fseasy.imlog.ui.util.toScreenConfiguration
-import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClassicComposerDock(
     state: ComposerDockState,
     textFieldState: TextFieldState,
+    pulseProvider: () -> Float,
+    recordingDurationProvider: () -> Duration,
+    playPositionProvider: () -> Duration,
+    onVoiceNoteAction: (VoiceNoteAction) -> Unit,
+    onClearQuote: () -> Unit,
     onTextFieldFocusChanged: (focused: Boolean) -> Unit,
     onUpdateCachedImeHeightInDp: (ScreenOrientation, heightValueInDp: Float) -> Unit,
     onComposerBarAction: (ComposerBarAction) -> Unit,
     onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
+    onRecorderCardClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val density = LocalDensity.current
@@ -155,17 +161,20 @@ internal fun ClassicComposerDock(
   }
   Surface(
       modifier = modifier.fillMaxWidth(),
-      color = MaterialTheme.colorScheme.surface, // 与页面主底色保持一致，形成天然遮罩
+      color = MaterialTheme.colorScheme.surface,
   ) {
     Column(modifier = Modifier.fillMaxWidth()) {
 
       // 顶部输入条
       DockFloatingContent(
-          mode = state.mode,
-          activePanel = state.activePanel,
+          dockState = state,
           textFieldState = textFieldState,
+          pulseProvider = pulseProvider,
+          recordingDurationProvider = recordingDurationProvider,
+          playPositionProvider = playPositionProvider,
+          onVoiceNoteAction = onVoiceNoteAction,
+          onClearQuote = onClearQuote,
           onTextFieldFocusChanged = { focused ->
-            // Update internal state first
             isTextFieldFocused = focused
             imeJitterGuard.onFocusChanged(focused)
             onTextFieldFocusChanged(focused)
@@ -192,12 +201,12 @@ internal fun ClassicComposerDock(
                         constraints.copy(
                             minHeight = finalContainerHeight,
                             maxHeight = finalContainerHeight,
-                        )
+                        ),
                     )
                 layout(placeable.width, finalContainerHeight) {
                   placeable.place(0, 0)
                 }
-              }
+              },
       ) {
         // 防止“关闭时瞬间消失”：
         // 判断条件不再是单一的 isAttachmentOpen，而是动画还在进行（value > 0）时就必须保留！
@@ -206,14 +215,16 @@ internal fun ClassicComposerDock(
 
         if (isPanelVisible) {
           AttachmentPanel(
+              onRecorderClick = onRecorderCardClick,
+              onCameraClick = {}, // 后续接入相机
               modifier =
                   Modifier.fillMaxWidth()
                       // 始终固定为其自身标准高度，靠外部 Box 的 clip/layout 裁剪，
                       // 防止面板内部组件在高度变化时被不断重新压缩重测
                       .height(with(density) { currentCachedHeightPx.toDp() })
                       // 因为外部的高度本身已经包含了 navigation bar height, 而面板内容直通屏幕物理底端，
-                      // 锁内部内部必须垫出导航栏安全区.
-                      .navigationBarsPadding()
+                      // 所以内部内部必须垫出导航栏安全区.
+                      .navigationBarsPadding(),
           )
         }
       }
@@ -222,7 +233,11 @@ internal fun ClassicComposerDock(
 }
 
 @Composable
-fun AttachmentPanel(modifier: Modifier) {
+fun AttachmentPanel(
+    onRecorderClick: () -> Unit,
+    onCameraClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
   Row(
       modifier = modifier,
       horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
@@ -231,12 +246,12 @@ fun AttachmentPanel(modifier: Modifier) {
     SolidActionCard(
         icon = ImageVector.vectorResource(R.drawable.icon_mic_rounded_24),
         label = "Recorder",
-        onClick = {},
+        onClick = onRecorderClick,
     )
     SolidActionCard(
         icon = ImageVector.vectorResource(R.drawable.icon_camera_48px),
         label = "Camera",
-        onClick = {},
+        onClick = onCameraClick,
     )
   }
 }

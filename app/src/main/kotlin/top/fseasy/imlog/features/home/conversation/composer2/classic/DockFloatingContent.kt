@@ -3,17 +3,13 @@ package top.fseasy.imlog.features.home.conversation.composer2.classic
 import android.graphics.BlurMaskFilter
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -25,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.time.Duration
 
 fun Modifier.dropShadow(
     shape: Shape,
@@ -67,23 +64,25 @@ fun Modifier.dropShadow(
 
 @Composable
 internal fun DockFloatingContent(
-    mode: ClassicComposerMode,
-    activePanel: ActivePanel,
-    textFieldState: TextFieldState,
-    onTextFieldFocusChanged: (focused: Boolean) -> Unit,
-    onComposerBarAction: (ComposerBarAction) -> Unit,
-    onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
-    modifier: Modifier = Modifier,
+  dockState: ComposerDockState,
+  textFieldState: TextFieldState,
+  pulseProvider: () -> Float,
+  recordingDurationProvider: () -> Duration,
+  playPositionProvider: () -> Duration,
+  onVoiceNoteAction: (VoiceNoteAction) -> Unit,
+  onClearQuote: () -> Unit,
+  onTextFieldFocusChanged: (focused: Boolean) -> Unit,
+  onComposerBarAction: (ComposerBarAction) -> Unit,
+  onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
-  val shape = RoundedCornerShape(20.dp) // 建议 16~20dp，胶囊圆角更美观
+  val shape = RoundedCornerShape(20.dp)
 
   Surface(
       modifier =
           modifier
               .fillMaxWidth()
-              // 1. padding 给阴影扩散留出空间，防止贴近屏幕边缘被裁剪
               .padding(horizontal = 12.dp, vertical = 8.dp)
-              // 2. 挂载全版本兼容的阴影
               .dropShadow(
                   shape = shape,
                   blur = 10.dp,
@@ -99,30 +98,68 @@ internal fun DockFloatingContent(
           ),
   ) {
     AnimatedContent(
-        targetState = mode,
-        label = "ComposerDockFloatingContentTransition",
-        contentKey = { m ->
-          when (m) {
-            ClassicComposerMode.VoiceNote -> "VoiceNote"
-            else -> "ComposerBar"
+        targetState = dockState,
+        transitionSpec = {
+          // Initializing -> Ready 瞬间就位，不做多余渐变动画
+          if (initialState is ComposerDockState.Initializing) {
+            EnterTransition.None togetherWith ExitTransition.None
+          } else {
+            fadeIn() togetherWith fadeOut()
           }
         },
-    ) { currentMode ->
-      when (currentMode) {
-        ClassicComposerMode.VoiceNote -> {
-          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Placeholder for VoiceNote")
+        contentKey = { state ->
+          when (state) {
+            is ComposerDockState.Initializing -> "Initializing"
+            is ComposerDockState.Ready ->
+                when (state.content) {
+                  is ComposerDockContent.VoiceNote -> "VoiceNote"
+                  is ComposerDockContent.InputBar -> "ComposerBar"
+                }
           }
+        },
+        label = "ComposerDockFloatingContentTransition",
+    ) { targetState ->
+      when (targetState) {
+        is ComposerDockState.Initializing -> {
+          // 保持与 ComposerBar 一致的最小高度，防止冷启动高度跳变
+          Spacer(modifier = Modifier.fillMaxWidth().height(62.dp))
         }
-        else -> {
-          ComposerBar(
-              textFieldState = textFieldState,
-              isHoldToRecordMode = mode == ClassicComposerMode.HoldToRecord,
-              isAttachmentPanelActive = activePanel.isAttachmentActive(),
-              onTextFieldFocusChanged = onTextFieldFocusChanged,
-              onHoldToRecordAction = onHoldToRecordAction,
-              onComposerBarAction = onComposerBarAction
-          )
+        is ComposerDockState.Ready -> {
+          Column(modifier = Modifier.fillMaxWidth()) {
+            // 1. 顶部引用消息条：InputBar 与 VoiceNote 模式下共用
+            AnimatedVisibility(visible = targetState.quotedMessage != null) {
+              targetState.quotedMessage?.let { quoted ->
+                QuotedMessageBanner(
+                    quotedMessage = quoted,
+                    onDismiss = onClearQuote,
+                )
+              }
+            }
+
+            // 2. 下方主体切换区
+            when (val content = targetState.content) {
+              is ComposerDockContent.VoiceNote -> {
+                VoiceNoteBar(
+                    uiState = content.voiceNoteState,
+                    recordingDurationProvider = recordingDurationProvider,
+                    pulseProvider = pulseProvider,
+                    playPositionProvider = playPositionProvider,
+                    onAction = onVoiceNoteAction,
+                )
+              }
+              is ComposerDockContent.InputBar -> {
+                InputBar(
+                    hasText = content.hasText,
+                    isHoldToRecordMode = content.isHoldToRecordMode,
+                    isAttachmentPanelActive = targetState.activePanel.isAttachmentActive(),
+                    textFieldState = textFieldState,
+                    onTextFieldFocusChanged = onTextFieldFocusChanged,
+                    onHoldToRecordAction = onHoldToRecordAction,
+                    onComposerBarAction = onComposerBarAction,
+                )
+              }
+            }
+          }
         }
       }
     }
