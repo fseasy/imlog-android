@@ -39,7 +39,7 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.features.home.conversation.composer.COMPOSER_MIN_ACTION_HEIGHT_IN_DP
-import top.fseasy.imlog.features.home.conversation.composer2.classic.ClassicComposer
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposer
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toActionLabel
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
 import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainer

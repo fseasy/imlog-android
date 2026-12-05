@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classic.voicenote
+package top.fseasy.imlog.features.home.conversation.composer2.classicstyle.voicenote
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -27,7 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.features.home.conversation.composer2.classic.inputbar.ActionButtonSize
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar.ActionButtonSize
 
 @Composable
 fun VoiceNoteCenterActionButton(

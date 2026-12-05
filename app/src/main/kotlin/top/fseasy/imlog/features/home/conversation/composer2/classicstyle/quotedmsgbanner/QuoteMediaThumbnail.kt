@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classic.quotedmsgbanner
+package top.fseasy.imlog.features.home.conversation.composer2.classicstyle.quotedmsgbanner
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -23,8 +23,6 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.StoragePathModel
-import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.features.home.conversation.toCoilThumbnailCacheKey
 
 @Composable
 internal fun QuoteMediaThumbnail(

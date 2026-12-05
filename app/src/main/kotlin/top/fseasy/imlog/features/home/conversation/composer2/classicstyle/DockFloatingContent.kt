@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classic
+package top.fseasy.imlog.features.home.conversation.composer2.classicstyle
 
 import android.graphics.BlurMaskFilter
 import androidx.compose.animation.AnimatedContent
@@ -31,9 +31,9 @@ import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration
-import top.fseasy.imlog.features.home.conversation.composer2.classic.inputbar.InputBar
-import top.fseasy.imlog.features.home.conversation.composer2.classic.quotedmsgbanner.QuotedMessageBanner
-import top.fseasy.imlog.features.home.conversation.composer2.classic.voicenote.VoiceNoteBar
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar.InputBar
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.quotedmsgbanner.QuotedMessageBanner
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.voicenote.VoiceNoteBar
 
 fun Modifier.dropShadow(
     shape: Shape,

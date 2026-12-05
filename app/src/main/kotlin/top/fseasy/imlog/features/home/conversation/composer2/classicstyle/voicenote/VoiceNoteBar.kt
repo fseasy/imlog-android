@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classic.voicenote
+package top.fseasy.imlog.features.home.conversation.composer2.classicstyle.voicenote
 
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
@@ -32,10 +32,10 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.media.audio.Waveform
-import top.fseasy.imlog.features.home.conversation.composer2.classic.VoiceNoteAction
-import top.fseasy.imlog.features.home.conversation.composer2.classic.VoiceNoteUiState
-import top.fseasy.imlog.features.home.conversation.composer2.classic.inputbar.ActionIconSize
-import top.fseasy.imlog.features.home.conversation.composer2.classic.inputbar.CircularIconButton
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.VoiceNoteAction
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.VoiceNoteUiState
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar.ActionIconSize
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar.CircularIconButton
 import top.fseasy.imlog.ui.components.LiveDurationText
 import top.fseasy.imlog.ui.components.waveform.LiveRecordingWaveform
 import top.fseasy.imlog.ui.components.waveform.WaveformSlider

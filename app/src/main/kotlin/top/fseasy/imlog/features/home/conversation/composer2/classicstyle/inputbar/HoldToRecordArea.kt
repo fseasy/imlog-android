@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classic.inputbar
+package top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.features.home.conversation.composer.LocalComposerFocusRequester
-import top.fseasy.imlog.features.home.conversation.composer2.classic.ComposerHoldToRecordAction
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ComposerHoldToRecordAction
 import top.fseasy.imlog.features.home.conversation.composer2.holdToRecordGesture
 import top.fseasy.imlog.features.home.conversation.composer2.tapOrHoldToRecordGesture
 

@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classic
+package top.fseasy.imlog.features.home.conversation.composer2.classicstyle
 
 import android.Manifest
 import androidx.compose.foundation.layout.Box

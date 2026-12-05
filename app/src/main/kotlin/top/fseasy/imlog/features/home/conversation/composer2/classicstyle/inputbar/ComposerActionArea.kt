@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classic.inputbar
+package top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -33,7 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.features.home.conversation.composer2.classic.ComposerBarAction
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ComposerBarAction
 
 /** 右侧按钮行为组合 */
 @Composable

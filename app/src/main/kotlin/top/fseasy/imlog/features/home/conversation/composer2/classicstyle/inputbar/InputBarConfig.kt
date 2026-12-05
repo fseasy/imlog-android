@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classic.inputbar
+package top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable

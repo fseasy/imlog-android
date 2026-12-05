@@ -11,7 +11,7 @@ import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.usecase.composer.DraftRecoveryNotice
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
-import top.fseasy.imlog.features.home.conversation.composer2.classic.ClassicComposerUiStateHolder
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposerUiStateHolder
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceRecordingNotice
 
 sealed interface ConversationBasicUiState {
