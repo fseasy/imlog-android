@@ -43,9 +43,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerVoiceRecordingAction
 import top.fseasy.imlog.features.home.conversation.composer2.HoldToTalkGestureTarget
-import top.fseasy.imlog.features.home.conversation.composer2.TapRecordingState
 import top.fseasy.imlog.ui.theme.ImlogTheme
 
 @Composable

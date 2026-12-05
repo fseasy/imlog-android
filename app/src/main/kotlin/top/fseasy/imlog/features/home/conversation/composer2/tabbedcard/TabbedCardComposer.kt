@@ -30,13 +30,6 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.features.home.conversation.composer.MessageInputModeUi
 import top.fseasy.imlog.features.home.conversation.composer.VoiceRecordingUiState
 import top.fseasy.imlog.features.home.conversation.composer2.Composer2ViewModel
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerAction
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerAttachmentStageAction
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerBottomContextAction
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerDefaultStageAction
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerInputModeContextActionUiState
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerStage
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerVoiceRecordingAction
 import top.fseasy.imlog.features.home.conversation.composer2.GestureEvaluation
 import top.fseasy.imlog.features.home.conversation.composer2.HoldToSpeakOverlay
 import top.fseasy.imlog.features.home.conversation.composer2.HoldToTalkGestureTarget

@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerAttachmentStageAction
 
 @Composable
 fun ComposerAttachmentStage(

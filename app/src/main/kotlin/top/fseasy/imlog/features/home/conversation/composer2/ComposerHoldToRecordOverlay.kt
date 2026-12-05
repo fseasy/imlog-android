@@ -19,16 +19,13 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -41,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,7 +57,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
@@ -69,14 +64,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import top.fseasy.imlog.R
-import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
-import top.fseasy.imlog.features.home.conversation.composer.VoiceRecordingUiState
-import top.fseasy.imlog.ui.theme.ImlogTheme
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import top.fseasy.imlog.R
+import top.fseasy.imlog.ui.components.LiveDurationText
+import top.fseasy.imlog.ui.components.waveform.RecordingPulseWaveform
+import top.fseasy.imlog.ui.theme.ImlogTheme
 
 private object HoldToSpeakDefaults {
   val ScrimColor = Color(0x99000000)
@@ -210,7 +206,8 @@ data class RadialGeometry(
 fun HoldToSpeakOverlay(
     geometry: RadialGeometry?,
     evaluationProvider: () -> GestureEvaluation,
-    voiceRecodingUiStateHolder: State<VoiceRecordingUiState>,
+    pulseProvider: () -> Float,
+    recordingDurationProvider: () -> Duration,
     modifier: Modifier = Modifier,
 ) {
   if (geometry == null) return
@@ -310,12 +307,13 @@ fun HoldToSpeakOverlay(
                   radius = 24.dp.toPx() * dynamicScale,
                   center = geometry.originPosition + elasticOffset,
               )
-            }
+            },
     )
 
     // 2. 顶部状态信息看板
     TopDashboard(
-        voiceUiState = voiceRecodingUiStateHolder.value,
+        recordingDurationProvider = recordingDurationProvider,
+        pulseProvider = pulseProvider,
         statusColor = statusColor,
         currentTarget = confirmedTarget,
         modifier = Modifier.align(Alignment.TopCenter).offset(y = 100.dp),
@@ -417,7 +415,8 @@ fun HoldToSpeakOverlay(
 /** 顶部信息看板组件 */
 @Composable
 private fun TopDashboard(
-    voiceUiState: VoiceRecordingUiState,
+    recordingDurationProvider: () -> Duration,
+    pulseProvider: () -> Float,
     statusColor: Color,
     currentTarget: HoldToTalkGestureTarget,
     modifier: Modifier = Modifier,
@@ -426,25 +425,21 @@ private fun TopDashboard(
       modifier = modifier,
       horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    Text(
-        text = voiceUiState.elapsed.toAppMessageTimeFormat(),
+    LiveDurationText(
+        durationProvider = recordingDurationProvider,
+        style =
+            TextStyle(
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Bold,
+            ),
         color = statusColor,
-        fontSize = 36.sp,
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Bold,
     )
-    Spacer(modifier = Modifier.height(10.dp))
+    Spacer(modifier = Modifier.height(12.dp))
 
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      repeat(5) {
-        Box(
-            modifier =
-                Modifier.width(4.dp)
-                    .height(18.dp)
-                    .background(statusColor.copy(alpha = 0.85f), CircleShape)
-        )
-      }
-    }
+    RecordingPulseWaveform(
+        pulseProvider = pulseProvider,
+        color = statusColor,
+    )
 
     Spacer(modifier = Modifier.height(12.dp))
 
@@ -524,7 +519,7 @@ private fun LockTargetComponent(
         modifier =
             Modifier.fillMaxSize()
                 .graphicsLayer { alpha = if (isConfirmed) 1f else lockProg }
-                .background(bgColor, CircleShape)
+                .background(bgColor, CircleShape),
     )
 
     Icon(
@@ -697,13 +692,11 @@ private fun LocalRadialHoldToRecordPreview() {
               originPosition = Offset(500f, 1300f),
               density = density,
           )
-      val voiceRecordingUiState = remember {
-        mutableStateOf(VoiceRecordingUiState(elapsed = 2400.milliseconds))
-      }
       HoldToSpeakOverlay(
           geometry = geometry,
           evaluationProvider = { GestureEvaluation.Idle },
-          voiceRecodingUiStateHolder = voiceRecordingUiState,
+          pulseProvider = { 0.2f },
+          recordingDurationProvider = { 30.seconds },
       )
     }
   }

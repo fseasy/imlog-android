@@ -107,24 +107,24 @@ internal sealed interface ComposerBarAction : ClassicComposerAction {
   data object ToggleAttachment : ComposerBarAction
 }
 
-sealed interface ComposerVoiceRecordingAction : ClassicComposerAction {
-  data object StartVoiceRecording : ComposerVoiceRecordingAction
-
-  data object PauseVoiceRecording : ComposerVoiceRecordingAction
-
-  data object ResumeVoiceRecording : ComposerVoiceRecordingAction
-
-  data object DiscardVoiceRecording : ComposerVoiceRecordingAction
-
-  data object ToggleVoiceRecordingPreviewPlay : ComposerVoiceRecordingAction
-
-  data object SendVoiceRecording : ComposerVoiceRecordingAction
-}
-
 sealed interface ComposerAttachmentStageAction : ClassicComposerAction {
   data class SelectAlbums(val uris: List<android.net.Uri>) : ComposerAttachmentStageAction
 
   data class SelectAudios(val uris: List<android.net.Uri>) : ComposerAttachmentStageAction
 
   data class SelectFiles(val uris: List<android.net.Uri>) : ComposerAttachmentStageAction
+}
+
+sealed interface VoiceNoteAction {
+  data object Delete : VoiceNoteAction
+
+  data object PauseRecording : VoiceNoteAction
+
+  data object ResumeRecording : VoiceNoteAction
+
+  data object TogglePlayPreview : VoiceNoteAction
+
+  data class SeekPreview(val progress: Float) : VoiceNoteAction
+
+  data object Send : VoiceNoteAction
 }

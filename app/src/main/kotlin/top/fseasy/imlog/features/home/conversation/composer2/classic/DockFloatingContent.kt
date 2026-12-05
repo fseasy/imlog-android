@@ -2,8 +2,17 @@ package top.fseasy.imlog.features.home.conversation.composer2.classic
 
 import android.graphics.BlurMaskFilter
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
@@ -22,6 +31,9 @@ import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration
+import top.fseasy.imlog.features.home.conversation.composer2.classic.inputbar.InputBar
+import top.fseasy.imlog.features.home.conversation.composer2.classic.quotedmsgbanner.QuotedMessageBanner
+import top.fseasy.imlog.features.home.conversation.composer2.classic.voicenote.VoiceNoteBar
 
 fun Modifier.dropShadow(
     shape: Shape,
@@ -64,17 +76,17 @@ fun Modifier.dropShadow(
 
 @Composable
 internal fun DockFloatingContent(
-  dockState: ComposerDockState,
-  textFieldState: TextFieldState,
-  pulseProvider: () -> Float,
-  recordingDurationProvider: () -> Duration,
-  playPositionProvider: () -> Duration,
-  onVoiceNoteAction: (VoiceNoteAction) -> Unit,
-  onClearQuote: () -> Unit,
-  onTextFieldFocusChanged: (focused: Boolean) -> Unit,
-  onComposerBarAction: (ComposerBarAction) -> Unit,
-  onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
-  modifier: Modifier = Modifier,
+    dockState: ComposerDockState,
+    textFieldState: TextFieldState,
+    pulseProvider: () -> Float,
+    recordingDurationProvider: () -> Duration,
+    playPositionProvider: () -> Duration,
+    onVoiceNoteAction: (VoiceNoteAction) -> Unit,
+    onClearQuote: () -> Unit,
+    onTextFieldFocusChanged: (focused: Boolean) -> Unit,
+    onComposerBarAction: (ComposerBarAction) -> Unit,
+    onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
   val shape = RoundedCornerShape(20.dp)
 
@@ -132,10 +144,10 @@ internal fun DockFloatingContent(
                 QuotedMessageBanner(
                     quotedMessage = quoted,
                     onDismiss = onClearQuote,
+                    onQuotedMessageClick = {},
                 )
               }
             }
-
             // 2. 下方主体切换区
             when (val content = targetState.content) {
               is ComposerDockContent.VoiceNote -> {

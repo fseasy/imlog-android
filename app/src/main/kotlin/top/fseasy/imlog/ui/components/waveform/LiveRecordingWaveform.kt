@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classic.voicenote
+package top.fseasy.imlog.ui.components.waveform
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -11,25 +11,31 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.domain.media.audio.Waveform
 
+/**
+ * 显示历史波形，最新的波形显示在最右边。按恒定频率刷新——读取 pulseProvider
+ *
+ * @param stepIntervalMs best align with [pulseProvider] frequent.
+ */
 @Composable
 fun LiveRecordingWaveform(
-  pulseProvider: () -> Float,
-  baseWaveform: Waveform?,
-  barColor: Color,
-  modifier: Modifier = Modifier,
-  barWidth: Dp = 3.dp,
-  barGap: Dp = 2.dp,
-  barMinHeightRatio: Float = Waveform.SILENCE_AMPLITUDE,
-  stepIntervalMs: Long = 65L,
+    pulseProvider: () -> Float,
+    baseWaveform: Waveform?,
+    barColor: Color,
+    modifier: Modifier = Modifier,
+    barWidth: Dp = 3.dp,
+    barGap: Dp = 2.dp,
+    barMinHeightRatio: Float = Waveform.SILENCE_AMPLITUDE,
+    stepIntervalMs: Long = 100L,
 ) {
   val density = LocalDensity.current
   val barWidthPx = with(density) { barWidth.toPx() }
@@ -41,17 +47,17 @@ fun LiveRecordingWaveform(
   // 历史波形缓冲区：最多保留 200 根柱子，队尾永远是最新的声音
   val maxCapacity = 200
   val historyBars =
-    remember(baseWaveform) {
-      ArrayDeque<Float>(maxCapacity).apply {
-        if (baseWaveform != null && !baseWaveform.isEmpty) {
-          val tailCount = minOf(baseWaveform.size, maxCapacity)
-          val startIdx = baseWaveform.size - tailCount
-          for (i in startIdx until baseWaveform.size) {
-            addLast(baseWaveform.bars[i].coerceIn(barMinHeightRatio, 1f))
+      remember(baseWaveform) {
+        ArrayDeque<Float>(maxCapacity).apply {
+          if (baseWaveform != null && !baseWaveform.isEmpty) {
+            val tailCount = minOf(baseWaveform.size, maxCapacity)
+            val startIdx = baseWaveform.size - tailCount
+            for (i in startIdx until baseWaveform.size) {
+              addLast(baseWaveform.bars[i].coerceIn(barMinHeightRatio, 1f))
+            }
           }
         }
       }
-    }
 
   // 这两个状态只在下面的 Canvas（绘制阶段）读取，不会引起任何组件重组
   var scrollFraction by remember { mutableFloatStateOf(0f) }
@@ -108,16 +114,14 @@ fun LiveRecordingWaveform(
         if (x > canvasWidth + barWidthPx) continue
 
         val amp = historyBars[barIndex].coerceIn(barMinHeightRatio, 1f)
-        val barHeight = usableHeight * amp
-        val startY = (canvasHeight - barHeight) / 2f
-        val endY = startY + barHeight
-
-        drawLine(
-          color = barColor,
-          start = Offset(x, startY),
-          end = Offset(x, endY),
-          strokeWidth = barWidthPx,
-          cap = StrokeCap.Round,
+        // 改用 drawRoundRect 而非 drawLine 兼容 [barMinHeightRatio] == 0 时高度为 0 的潜在问题
+        val visualHeight = (usableHeight * amp + barWidthPx).coerceAtLeast(barWidthPx)
+        val topY = (canvasHeight - visualHeight) / 2f
+        drawRoundRect(
+            color = barColor,
+            topLeft = Offset(x - barWidthPx / 2f, topY),
+            size = Size(barWidthPx, visualHeight),
+            cornerRadius = CornerRadius(barWidthPx / 2f, barWidthPx / 2f),
         )
       }
     }

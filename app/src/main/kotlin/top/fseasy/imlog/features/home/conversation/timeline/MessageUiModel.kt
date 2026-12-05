@@ -48,6 +48,7 @@ sealed interface QuotedMessageUiModel {
   data object Deleted : QuotedMessageUiModel
 
   data class Matched(
+      val messageId: MessageId,
       val sender: QuotedMessageSenderUiModel,
       val content: QuotedMessageContent, // 直接复用 Domain 模型
   ) : QuotedMessageUiModel

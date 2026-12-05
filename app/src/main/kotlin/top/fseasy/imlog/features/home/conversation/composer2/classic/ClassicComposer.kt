@@ -81,7 +81,7 @@ fun ClassicComposer(
 
   ClassicComposerContent(
       dockState = dockState,
-      textFieldState = coordinator.textFieldState,
+      textFieldState = coordinator.textDraftStateHolder.textFieldState,
       pulseProvider = pulseProvider,
       recordingDurationProvider = recordingDurationProvider,
       playPositionProvider = playPositionProvider,

@@ -45,23 +45,24 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.ScreenOrientation
 import top.fseasy.imlog.features.home.conversation.composer2.tabbedcard.SolidActionCard
 import top.fseasy.imlog.ui.util.toScreenConfiguration
+import kotlin.time.Duration
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClassicComposerDock(
-    state: ComposerDockState,
-    textFieldState: TextFieldState,
-    pulseProvider: () -> Float,
-    recordingDurationProvider: () -> Duration,
-    playPositionProvider: () -> Duration,
-    onVoiceNoteAction: (VoiceNoteAction) -> Unit,
-    onClearQuote: () -> Unit,
-    onTextFieldFocusChanged: (focused: Boolean) -> Unit,
-    onUpdateCachedImeHeightInDp: (ScreenOrientation, heightValueInDp: Float) -> Unit,
-    onComposerBarAction: (ComposerBarAction) -> Unit,
-    onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
-    onRecorderCardClick: () -> Unit,
-    modifier: Modifier = Modifier,
+  state: ComposerDockState,
+  textFieldState: TextFieldState,
+  pulseProvider: () -> Float,
+  recordingDurationProvider: () -> Duration,
+  playPositionProvider: () -> Duration,
+  onVoiceNoteAction: (VoiceNoteAction) -> Unit,
+  onClearQuote: () -> Unit,
+  onTextFieldFocusChanged: (focused: Boolean) -> Unit,
+  onUpdateCachedImeHeightInDp: (ScreenOrientation, heightValueInDp: Float) -> Unit,
+  onComposerBarAction: (ComposerBarAction) -> Unit,
+  onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
+  onRecorderCardClick: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   val density = LocalDensity.current
   val keyboardController = LocalSoftwareKeyboardController.current

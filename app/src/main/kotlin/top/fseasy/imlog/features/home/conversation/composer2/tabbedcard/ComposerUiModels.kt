@@ -1,5 +1,6 @@
-package top.fseasy.imlog.features.home.conversation.composer2
+package top.fseasy.imlog.features.home.conversation.composer2.tabbedcard
 
+import android.net.Uri
 import android.os.Parcelable
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
@@ -16,15 +17,6 @@ enum class ComposerStage : Parcelable {
   Attachment,
 }
 
-fun MessageInputModeUi?.decideComposerStage() =
-    when (this) {
-      null -> ComposerStage.Default
-      MessageInputModeUi.Text -> ComposerStage.Default
-      MessageInputModeUi.HoldToRecord -> ComposerStage.Default
-      MessageInputModeUi.VoiceNote -> ComposerStage.Recording
-      MessageInputModeUi.Camera -> ComposerStage.Recording
-      MessageInputModeUi.Attachment -> ComposerStage.Attachment
-    }
 
 /** 免提录音状态 (P7 / P8) */
 sealed interface TapRecordingState {
@@ -94,11 +86,11 @@ sealed interface ComposerVoiceRecordingAction : ComposerAction {
 }
 
 sealed interface ComposerAttachmentStageAction : ComposerAction {
-  data class SelectAlbums(val uris: List<android.net.Uri>) : ComposerAttachmentStageAction
+  data class SelectAlbums(val uris: List<Uri>) : ComposerAttachmentStageAction
 
-  data class SelectAudios(val uris: List<android.net.Uri>) : ComposerAttachmentStageAction
+  data class SelectAudios(val uris: List<Uri>) : ComposerAttachmentStageAction
 
-  data class SelectFiles(val uris: List<android.net.Uri>) : ComposerAttachmentStageAction
+  data class SelectFiles(val uris: List<Uri>) : ComposerAttachmentStageAction
 }
 
 sealed interface ComposerBottomContextAction : ComposerAction {

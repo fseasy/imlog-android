@@ -23,11 +23,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.features.home.conversation.timeline.MessageContentUiModel
+import top.fseasy.imlog.domain.model.message.MessageContent
+import top.fseasy.imlog.ui.util.byteSizeToHumanReadable
+import top.fseasy.imlog.ui.util.mimeTypeToIconResId
 
 @Composable
 fun GenericFileMessageBubble(
-    content: MessageContentUiModel.GenericFile,
+    content: MessageContent.GenericFile,
     modifier: Modifier = Modifier,
 ) {
   Row(
@@ -43,7 +45,7 @@ fun GenericFileMessageBubble(
         contentAlignment = Alignment.Center,
     ) {
       Icon(
-          painter = painterResource(content.iconRes),
+          painter = painterResource(mimeTypeToIconResId(content.mimeType)),
           contentDescription = stringResource(R.string.term_file),
           modifier = Modifier.size(24.dp),
       )
@@ -61,7 +63,7 @@ fun GenericFileMessageBubble(
       )
 
       Text(
-          text = content.formatedFileSize,
+          text = content.fileByteSize.byteSizeToHumanReadable(),
           style = MaterialTheme.typography.labelSmall,
           color = LocalContentColor.current.copy(alpha = 0.7f),
       )

@@ -37,6 +37,7 @@ import top.fseasy.imlog.domain.media.player.MediaPlaybackState
 import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
 import top.fseasy.imlog.features.home.conversation.timeline.MessageSenderUiModel
 import top.fseasy.imlog.ui.components.UserAvatar
+import top.fseasy.imlog.ui.components.waveform.WaveformWithProgressColumn
 import top.fseasy.imlog.ui.util.mimeTypeToIconResId
 
 @Composable
@@ -206,12 +207,12 @@ private fun PlayableAudioBubble(
 
     // 3. Waveform + Time info
     WaveformWithProgressColumn(
-        waveform = waveform,
-        totalDuration = totalDuration,
-        playPositionProvider = playPositionProvider,
-        onSeek = onSeek,
-        tintColor = tintColor,
-        modifier = Modifier.weight(1f),
+      waveform = waveform,
+      totalDuration = totalDuration,
+      playPositionProvider = playPositionProvider,
+      onSeek = onSeek,
+      tintColor = tintColor,
+      modifier = Modifier.weight(1f),
     )
   }
 }

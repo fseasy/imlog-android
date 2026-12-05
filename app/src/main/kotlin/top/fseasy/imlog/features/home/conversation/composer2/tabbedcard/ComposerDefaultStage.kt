@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import timber.log.Timber
 import top.fseasy.imlog.R
 import top.fseasy.imlog.features.home.conversation.composer.LocalComposerFocusRequester
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerDefaultStageAction
 import top.fseasy.imlog.features.home.conversation.composer2.tapOrHoldToRecordGesture
 
 @Composable

@@ -60,9 +60,10 @@ import top.fseasy.imlog.domain.media.player.PlayerStatus
 import top.fseasy.imlog.domain.media.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.util.safeDivision
-import top.fseasy.imlog.features.home.conversation.timeline.messagebubble.WaveformSlider
+import top.fseasy.imlog.ui.components.waveform.WaveformSlider
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
 import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
+import top.fseasy.imlog.ui.components.LiveDurationText
 import top.fseasy.imlog.ui.components.MediaVideoSurface
 import top.fseasy.imlog.ui.components.gesture.DismissSource
 import top.fseasy.imlog.ui.components.gesture.DismissibleBox
@@ -289,8 +290,8 @@ private fun PlayControllerDock(
           horizontalArrangement = Arrangement.Start,
           verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(
-            text = positionProvider().toAppMessageTimeFormat(),
+        LiveDurationText(
+            positionProvider,
             style = MaterialTheme.typography.labelSmall,
             color = tintColor.copy(alpha = 0.7f),
         )

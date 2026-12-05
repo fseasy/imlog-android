@@ -27,8 +27,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import top.fseasy.imlog.features.home.conversation.composer2.ComposerStage
-import top.fseasy.imlog.features.home.conversation.composer2.stageSelectorBarItems
 import top.fseasy.imlog.ui.model.toImageVector
 import top.fseasy.imlog.ui.theme.ImlogTheme
 

@@ -12,7 +12,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flatMapMerge
 import kotlinx.coroutines.flow.flow
@@ -45,7 +44,13 @@ import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceComposer
 private const val ATTACHMENT_RESOLVE_METADATA_CONCURRENCY = 6
 private const val ATTACHMENT_COPY_CONCURRENCY = 3
 
-@OptIn(FlowPreview::class)
+/**
+ * As a dependency aggregator. Collect all the composer holding states, will be injected to the ui
+ * side.
+ *
+ * see [top.fseasy.imlog.features.home.conversation.ConversationViewModel] to know the whole
+ * picture.
+ */
 class ComposerCoordinator
 @AssistedInject
 constructor(

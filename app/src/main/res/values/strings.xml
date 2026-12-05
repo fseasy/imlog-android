@@ -212,4 +212,5 @@
     <string name="app_entry_error_load_state_falied">Internal Error: load user state error</string>
     <string name="prefix_share_file_by_chooser_with_name">Share %1$s</string>
     <string name="term_load_image_error">Load image error</string>
+    <string name="composer_notice_quoted_message_deleted">Messaged deleted</string>
 </resources>

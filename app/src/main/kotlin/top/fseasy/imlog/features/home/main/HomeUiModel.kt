@@ -4,11 +4,11 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.HomeTopic
-import top.fseasy.imlog.domain.model.MessageDraft
+import top.fseasy.imlog.domain.model.MessageDraftPreview
 import top.fseasy.imlog.domain.model.MessagePreview
-import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
 import top.fseasy.imlog.ui.model.TopicAvatarUiModel
 import top.fseasy.imlog.ui.model.buildTopicAvatarNioPath
@@ -73,7 +73,7 @@ fun HomeTopic.toUiModel(
 private fun buildMessageSnippet(
     currentUserId: UserId,
     lastMessagePreview: MessagePreview?,
-    draft: MessageDraft?,
+    draft: MessageDraftPreview?,
     description: String?,
     context: Context,
 ): MessageSnippet {
@@ -92,9 +92,9 @@ private fun buildMessageSnippet(
 }
 
 /** Mimic WeChat logic */
-fun MessageDraft.toMessageSnippet(context: Context): MessageSnippet? {
+fun MessageDraftPreview.toMessageSnippet(context: Context): MessageSnippet? {
   val header = "[${context.getString(R.string.home_topic_message_snippet_draft_header)}]"
-  return if (text.isBlank()) {
+  return if (text.isNullOrBlank()) {
     if (quotedMessageId != null) {
       MessageSnippet(header = header, content = "")
     } else {
