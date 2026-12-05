@@ -10,6 +10,7 @@ import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AttachmentMetadata
+import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.message.MessageType
@@ -43,6 +44,8 @@ interface MessageRepository {
       topicId: TopicId,
       signInUserId: UserId,
   ): StoragePathModel.Shared?
+
+
 
   // === getAttachmentXXXMetaSnapshot serials ===
   /**
@@ -94,10 +97,12 @@ interface MessageRepository {
       metadata: AttachmentMetadata,
   ): MessageId
 
+  // 原有 Initialize 方法增加支持批量或保留单条，并把 srcPath 改为可空、支持传入 initialCachePath：
   fun syncInsertInitialAttachmentProcessingTaskState(
-      messageId: MessageId,
-      srcPath: StoragePathModel,
-      taskStartTime: Instant,
+    messageId: MessageId,
+    srcPath: StoragePathModel?,
+    initialCachePath: StoragePathModel.Internal?,
+    taskStartTime: Instant,
   )
 
   /**
@@ -124,6 +129,19 @@ interface MessageRepository {
       filename: String?,
   ): Boolean
 
+  suspend fun setAttachmentProcessingInternalCachePath(
+    messageId: MessageId,
+    cachePath: StoragePathModel.Internal,
+  ): Boolean
+
+  /** Voice ADTS -> M4A 后原子更新缓存路径与文件元数据（mimeType / displayName） */
+  suspend fun updateVoiceRemuxedMetadataAndCachePath(
+    messageId: MessageId,
+    newCachePath: StoragePathModel.Internal,
+    newMimeType: String,
+    newDisplayName: String,
+  ): Boolean
+
   /**
    * run IN IO.
    *
@@ -136,6 +154,7 @@ interface MessageRepository {
       filename: String?,
   ): Boolean
 
+
   /**
    * run IN IO. update message_file_processing_task_states db.
    *
@@ -147,6 +166,9 @@ interface MessageRepository {
       stage: MessageProcessingErrorStage,
       errorUserRetryable: Boolean,
   ): Boolean
+
+  suspend fun getAttachmentProcessingTaskOrNull(messageId: MessageId): AttachmentProcessingTask?
+
 
   suspend fun deleteAttachmentProcessingTaskState(
       messageId: MessageId,

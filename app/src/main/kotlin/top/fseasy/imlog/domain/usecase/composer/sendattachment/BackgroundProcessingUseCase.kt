@@ -1,16 +1,15 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment
 
-import javax.inject.Inject
 import timber.log.Timber
 import top.fseasy.imlog.domain.model.FinishSendingFileWorkerPayload
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyFileAndUpdateDbUseCase
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyStageResult
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CleanupStageResult
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CleanupUseCase
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyFileAndUpdateDbUseCase
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyStageResult
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.GenerateThumbnailStageResult
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.GenerateThumbnailUseCase
 import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
 
 /**
  * A common flow for Attachment Processing Steps that will be run in background (i.e., not in
@@ -21,14 +20,12 @@ import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
  * 2. copy raw file to shared storage
  * 3. clean up
  */
-class BackgroundProcessingUseCase
-@Inject
-constructor(
-  private val storagePathUseCase: StoragePathUseCase,
-  private val attachmentPathUseCase: AttachmentPathUseCase,
-  private val copyFileAndUpdateDbUseCase: CopyFileAndUpdateDbUseCase,
-  private val cleanupUseCase: CleanupUseCase,
-  private val generateThumbnailUseCase: GenerateThumbnailUseCase,
+class BackgroundProcessingUseCase(
+    private val storagePathUseCase: StoragePathUseCase,
+    private val attachmentPathUseCase: AttachmentPathUseCase,
+    private val copyFileAndUpdateDbUseCase: CopyFileAndUpdateDbUseCase,
+    private val cleanupUseCase: CleanupUseCase,
+    private val generateThumbnailUseCase: GenerateThumbnailUseCase,
 ) {
   /**
    * Should be called in background process (like Worker in Android) to make the following logic
@@ -40,8 +37,8 @@ constructor(
   ) {
     val internalCacheFilePath =
         attachmentPathUseCase.generateInternalCachePath(
-          signInUserId = payload.userId,
-          cacheFilename = payload.internalCacheFilename,
+            signInUserId = payload.userId,
+            cacheFilename = payload.internalCacheFilename,
         )
     val messageId = payload.messageId
     // 1. generate thumbnail
@@ -55,7 +52,7 @@ constructor(
                 messageType = payload.messageType,
                 srcUriStr = payload.srcUriStr,
                 cacheFilePath = internalCacheFilePath,
-                fileMetadata = payload.fileMetadata,
+                metadata = payload.fileMetadata,
             )
     ) {
       is GenerateThumbnailStageResult.Failure ->

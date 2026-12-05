@@ -701,10 +701,9 @@ class VoiceComposerStateHolder(
    * Main-thread safe
    */
   private suspend fun sendCommittedDraft(draft: VoiceDraft.Committed) {
-    // TODO: change the api to pass the draft direct, or add waveform...
     runSuspendCatching {
       sendVoiceMessageUseCase(
-          srcPath = draft.detail.filePath,
+          draft = draft,
           userId = userId,
           topicId = topicId,
           messageTimestamp = Clock.System.now(),

@@ -1,86 +1,91 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment.stage
 
-import javax.inject.Inject
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import top.fseasy.imlog.domain.model.FileCopyResult
-import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
 import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
 
-class CopyFileAndUpdateDbUseCase
-@Inject
-constructor(
+class CopyFileAndUpdateDbUseCase(
     private val storagePathUseCase: StoragePathUseCase,
+    private val attachmentPathUseCase: AttachmentPathUseCase,
     private val storageRepository: StorageRepository,
     private val messageRepository: MessageRepository,
-    private val attachmentPathUseCase: AttachmentPathUseCase,
 ) {
 
-  /**
-   * 1. copy src to internal cache if necessary (skip for already in internal cache src)
-   * 2. update AttachmentProcessingInternalCacheFilename
-   */
-  suspend fun onSrcToInternalCache(
-      srcPath: StoragePathModel,
+  /** 阶段 A（仅 Picked 外部文件调用）：把 srcPath 拷贝进 internal cache 并落库 */
+  suspend fun copySrcToInternalCache(
       messageId: MessageId,
       userId: UserId,
+      srcPath: StoragePathModel,
       messageTimestamp: Instant,
       originalDisplayName: String,
       srcMimeType: String?,
-  ): CopyStageResult {
+  ): StageResult {
+    val cacheFilename =
+        attachmentPathUseCase.generateInternalFilename(messageTimestamp, originalDisplayName)
+    val cachePath = attachmentPathUseCase.generateInternalCachePath(userId, cacheFilename)
 
     val copyResult =
-        copySrcToInternalIfNecessary(
+        storageRepository.copyFile(
             srcPath = srcPath,
-            userId = userId,
-            messageTimestamp = messageTimestamp,
-            originalDisplayName = originalDisplayName,
+            targetPath = cachePath,
             srcMimeType = srcMimeType,
         )
-    val resultFilename =
-        (copyResult as? CopyStageResult.Success)?.resultFilename ?: return copyResult
+    if (copyResult is FileCopyResult.Error) {
+      return StageResult.Failure(
+          stage = AttachmentProcessingStage.CopySrcToCache,
+          retryable = isSrcToInternalCopyErrorRetriable(copyResult),
+      )
+    }
 
     val isSetSuccess =
         try {
-          messageRepository.setAttachmentProcessingInternalCacheFilename(
-              filename = resultFilename,
+          messageRepository.setAttachmentProcessingInternalCachePath(
               messageId = messageId,
+              cachePath = cachePath,
           )
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
-          Timber.i(e, "Set internal cache filename failed")
-          return CopyStageResult.Failure(
-              type = CopyStageFailureType.SaveFilenameToDb,
+          Timber.w(e, "Save internal cache path failed for $messageId")
+          return StageResult.Failure(
+              stage = AttachmentProcessingStage.PersistState,
               retryable = true,
+              cause = e,
           )
         }
-    if (!isSetSuccess) {
-      return CopyStageResult.Failure(
-          type = CopyStageFailureType.UpdateDbIllegalState,
-          retryable = false, // illegal state, should be impossible in general
+
+    return if (isSetSuccess) {
+      StageResult.Success
+    } else {
+      StageResult.Failure(
+          stage = AttachmentProcessingStage.PersistState,
+          retryable = false,
       )
     }
-    return copyResult
   }
 
-  suspend fun onInternalToSharedStorage(
+  /** 阶段 B（后台 Worker 调用）：把 internal cache 拷贝进共享存储，回读真实文件名并落库 */
+  suspend fun copyInternalToSharedStorage(
       messageId: MessageId,
       userId: UserId,
       topicId: TopicId,
       messageTimestamp: Instant,
       originalDisplayName: String,
-      internalCacheFilePath: StoragePathModel,
+      internalCachePath: StoragePathModel.Internal,
       mimeType: String,
-  ): CopyStageResult {
-    val rawFilename =
+  ): StageResult {
+    val requestedFilename =
         storagePathUseCase.buildUserFriendlyTimestampedFilename(
             messageTimestamp,
             originalFilename = originalDisplayName,
@@ -90,104 +95,53 @@ constructor(
             userId = userId,
             topicId = topicId,
             timestamp = messageTimestamp,
-            filename = rawFilename,
+            filename = requestedFilename,
         )
 
     val result =
         storageRepository.copyFile(
-            srcPath = internalCacheFilePath,
+            srcPath = internalCachePath,
             targetPath = targetStoragePath,
             srcMimeType = mimeType,
         )
-    if (result is FileCopyResult.Error)
-        return CopyStageResult.Failure(
-            type = CopyStageFailureType.CopyFile,
-            retryable = isInternalToSharedStorageCopyErrorRetriable(result),
-        )
+    if (result is FileCopyResult.Error) {
+      return StageResult.Failure(
+          stage = AttachmentProcessingStage.CopyToSharedStorage,
+          retryable = isInternalToSharedStorageCopyErrorRetriable(result),
+      )
+    }
+
+    // 关键：优先以 StorageRepository 回读到的真实文件名落库，防止 SAF 改名导致重启后找不到
+    val actualFilename = (result as? FileCopyResult.Success)?.actualFilename ?: requestedFilename
+
     val isSetSuccess =
         try {
           messageRepository.setAttachmentMessageRawFilename(
-              filename = rawFilename,
+              filename = actualFilename,
               messageId = messageId,
           )
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
-          Timber.i(e, "Set raw filename failed")
-          return CopyStageResult.Failure(
-              type = CopyStageFailureType.SaveFilenameToDb,
+          Timber.w(e, "Save raw filename failed for $messageId")
+          return StageResult.Failure(
+              stage = AttachmentProcessingStage.PersistState,
               retryable = true,
+              cause = e,
           )
         }
-    if (!isSetSuccess) {
-      return CopyStageResult.Failure(
-          type = CopyStageFailureType.UpdateDbIllegalState,
-          retryable = false, // illegal state, should be impossible in general
+
+    return if (isSetSuccess) {
+      StageResult.Success
+    } else {
+      StageResult.Failure(
+          stage = AttachmentProcessingStage.PersistState,
+          retryable = false,
       )
-    }
-    return CopyStageResult.Success(
-        resultFilename = rawFilename,
-        skipCopy = false,
-    )
-  }
-
-  private suspend fun copySrcToInternalIfNecessary(
-      srcPath: StoragePathModel,
-      userId: UserId,
-      messageTimestamp: Instant,
-      originalDisplayName: String,
-      srcMimeType: String?,
-  ): CopyStageResult {
-    // Special Condition: if srcPath is already in internal cache location, like the Voice Source
-    // File.
-    // We'll just skip the copying.
-    if (attachmentPathUseCase.isPathAlreadyInInternalCache(srcPath, userId)) {
-      return CopyStageResult.Success(
-          resultFilename = srcPath.fullRelativePath.last(),
-          skipCopy = true,
-      )
-    }
-    // Do normal copy
-    val cacheFilename =
-        attachmentPathUseCase.generateInternalFilename(messageTimestamp, originalDisplayName)
-    val cachePath = attachmentPathUseCase.generateInternalCachePath(userId, cacheFilename)
-
-    val result =
-        storageRepository.copyFile(srcPath, targetPath = cachePath, srcMimeType = srcMimeType)
-
-    return when (result) {
-      is FileCopyResult.Error ->
-          CopyStageResult.Failure(
-              type = CopyStageFailureType.CopyFile,
-              retryable = isSrcToInternalCopyErrorRetriable(result),
-          )
-
-      is FileCopyResult.Success -> CopyStageResult.Success(cacheFilename, skipCopy = false)
     }
   }
 }
 
-/** Used in copying stages (copy raw to internal cache, to shared storage) */
-enum class CopyStageFailureType {
-  CopyFile,
-  SaveFilenameToDb,
-  UpdateDbIllegalState,
-}
-
-sealed interface CopyStageResult {
-  data class Success(
-      val resultFilename: String,
-      val skipCopy: Boolean,
-  ) : CopyStageResult
-
-  data class Failure(val type: CopyStageFailureType, val retryable: Boolean) : CopyStageResult
-}
-
-/**
- * This should be case conditioned. So don't put it to the model definition.
- *
- * we think src issue can't be retried.
- */
 fun isSrcToInternalCopyErrorRetriable(error: FileCopyResult.Error): Boolean =
     when (error) {
       is FileCopyResult.Error.CopyIOError,
@@ -196,7 +150,6 @@ fun isSrcToInternalCopyErrorRetriable(error: FileCopyResult.Error): Boolean =
       is FileCopyResult.Error.TgtOpenUnexpected,
       is FileCopyResult.Error.TgtPermissionDenied,
       -> true
-
       is FileCopyResult.Error.SrcNotFound,
       is FileCopyResult.Error.SrcOpenUnexpected,
       is FileCopyResult.Error.SrcPermissionDenied,
@@ -208,7 +161,6 @@ fun isInternalToSharedStorageCopyErrorRetriable(error: FileCopyResult.Error): Bo
       is FileCopyResult.Error.CopyIOError,
       is FileCopyResult.Error.CopyUnexpected,
       -> true
-
       is FileCopyResult.Error.TgtOpenUnexpected,
       is FileCopyResult.Error.TgtNotFound,
       is FileCopyResult.Error.TgtPermissionDenied,

@@ -8,19 +8,10 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.asFlow
-import kotlinx.coroutines.flow.flatMapMerge
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.toList
-import timber.log.Timber
 import top.fseasy.imlog.common.CloseableScope
 import top.fseasy.imlog.common.launchCatching
-import top.fseasy.imlog.data.mapper.toUriStr
-import top.fseasy.imlog.data.util.MimeTypeUtils
 import top.fseasy.imlog.di.ApplicationDefaultScope
 import top.fseasy.imlog.domain.media.audio.VoiceDraftAudioProcessor
 import top.fseasy.imlog.domain.media.audio.VoiceRecordingCoordinator
@@ -31,11 +22,9 @@ import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.SendTextMessageUseCase
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.ResolveMetadataResult
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendAttachmentUseCaseBase
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.PickedAttachmentInput
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendPickedAttachmentsUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendVoiceMessageUseCase
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.fileMimeTypeToMessageType
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
 import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathUseCase
 import top.fseasy.imlog.features.home.conversation.ConversationUiEvent
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceComposerStateHolder
@@ -57,13 +46,11 @@ constructor(
     @Assisted private val topicId: TopicId,
     @Assisted private val userId: UserId,
     @Assisted private val viewModelScope: CoroutineScope,
-    @Assisted private val mediaPlaybackController: MediaPlaybackController,
     @Assisted private val onSendUiEvent: (ConversationUiEvent) -> Unit,
-    storagePathUseCase: StoragePathUseCase,
     private val sendTextMessageUseCase: SendTextMessageUseCase,
     sendVoiceMessageUseCase: SendVoiceMessageUseCase,
     private val topicRepository: TopicRepository,
-    private val sendUriUseCaseFactory: SendAttachmentUseCaseBase,
+    private val sendPickedAttachmentsUseCase: SendPickedAttachmentsUseCase,
     storageRepository: StorageRepository,
     voiceDraftPathUseCase: VoiceDraftPathUseCase,
     voiceDraftAudioProcessor: VoiceDraftAudioProcessor,
@@ -144,96 +131,19 @@ constructor(
    */
   @OptIn(ExperimentalCoroutinesApi::class)
   fun sendMultipleAttachments(uris: List<Uri>, unifiedMessageType: MessageType? = null) {
-    /**
-     * @return the usecase instance is used for further processing. because the usecase is decided
-     *   by the inputMessageType, while it's not available in the ResolveMetadataResult, so it's
-     *   necessary to return it
-     */
-    suspend fun resolveMetadata(
-        uri: Uri,
-        userId: UserId,
-        topicId: TopicId,
-        instant: Instant,
-    ): Pair<SendUriUseCaseBase, ResolveMetadataResult?> {
-      val inputMessageType =
-          unifiedMessageType
-              ?: fileMimeTypeToMessageType(
-                  MimeTypeUtils.getMimeType(
-                      context,
-                      uri = uri,
-                  ),
-              )
-      val usecase = sendUriUseCaseFactory.get(inputMessageType)
-      val result =
-          usecase.resolveMetadata(
-              srcUriStr = uri.toUriStr(),
-              userId = userId,
-              topicId = topicId,
-              messageTimestamp = instant,
-          )
-      return usecase to result
-    }
-
     applicationDefaultScope.launchCatching {
-      val now = Clock.System.now()
-      // make a dummy ASC timestamps for each uri, step = 10ms
-      val ascTimestamps = List(uris.size) { now + (it * 10).milliseconds }
-      // 1. resolve metadata parallel
-      // - because it's pair, so it's very hard to eliminate the null from ResolveMetadataResult?
-      // - So will filter it in the later step
-      val usecaseToMetadataResults =
-          uris
-              .zip(ascTimestamps)
-              .asFlow()
-              .flatMapMerge(ATTACHMENT_RESOLVE_METADATA_CONCURRENCY) { (uri, instant) ->
-                flow {
-                  val pairResult =
-                      resolveMetadata(
-                          uri = uri,
-                          userId = userId,
-                          topicId = topicId,
-                          instant = instant,
-                      )
-                  emit(pairResult)
-                }
-              }
-              .toList()
-              .sortedBy {
-                // null replacement can be any value as it will be filtered
-                it.second?.messageTimestamp ?: now
-              }
-      // 2. insert to db in sequence
-      val insertDbResult = usecaseToMetadataResults.mapNotNull { (usecase, metadataResult) ->
-        metadataResult?.let { nonnullMetadata ->
-          usecase.insertInitialMessage(nonnullMetadata)?.let { messageId ->
-            Triple(usecase, nonnullMetadata, messageId)
-          }
-        }
-      }
-      // 3. copy & start background
-      val successCount =
-          insertDbResult
-              .asFlow()
-              .flatMapMerge(ATTACHMENT_COPY_CONCURRENCY) { (usecase, metadataResult, messageId) ->
-                flow {
-                  val isSuccess =
-                      usecase.copyToInternalAndStartBackgroundTask(metadataResult, messageId)
-                  emit(isSuccess)
-                }
-              }
-              .toList()
-              .count { it }
-      if (successCount < uris.size) {
-        Timber.w(
-            "sendMultipleAttachments failed on some cases: input=%d, resolveMetadata=%d, insertDb=%d, final=%s",
-            uris.size,
-            usecaseToMetadataResults.count { it.second != null },
-            insertDbResult.size,
-            successCount,
+      val inputs = uris.map { uri ->
+        PickedAttachmentInput(
+            srcPath = uri.toStoragePathModel(),
+            hintMessageType = unifiedMessageType,
         )
-      } else {
-        Timber.d("sendMultipleAttachments success on all %d cases", successCount)
       }
+      sendPickedAttachmentsUseCase(
+          inputs = inputs,
+          userId = userId,
+          topicId = topicId,
+          baseTimestamp = Clock.System.now(),
+      )
     }
   }
 

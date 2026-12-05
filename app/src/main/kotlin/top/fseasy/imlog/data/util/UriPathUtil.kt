@@ -30,7 +30,19 @@ sealed interface FindUriResult {
 }
 
 sealed interface EnsureUriResult {
-  data class Success(val uri: Uri) : EnsureUriResult
+  /**
+   * [改动] Success 携带实际落盘路径各段 actualRelativeSegments 与叶子真实文件名 actualDisplayName， 防止 SAF 因重名 (1)、FAT
+   * 非法字符替换或 MIME 扩展名修正导致 DB 与磁盘名不一致；
+   *
+   * 设置默认值 emptyList() 以兼容仅构造 EnsureUriResult.Success(uri) 的旧测试代码
+   */
+  data class Success(
+      val uri: Uri,
+      val actualRelativeSegments: List<String> = emptyList(),
+  ) : EnsureUriResult {
+    val actualDisplayName: String
+      get() = actualRelativeSegments.lastOrNull().orEmpty()
+  }
 
   sealed interface Error : EnsureUriResult {
     val cause: Throwable
@@ -57,13 +69,23 @@ object UriPathUtil {
   }
 
   private sealed interface WalkResult {
-    data class Matched(val deepestUri: Uri, val matchedCount: Int) : WalkResult
+    // [改动] 携带 actualMatchedSegments，使大小写兜底匹配到的真实目录名也能传回给调用方
+    data class Matched(
+        val deepestUri: Uri,
+        val matchedCount: Int,
+        val actualMatchedSegments: List<String>,
+    ) : WalkResult
 
     data class TypeConflict(val segment: String, val existingIsDirectory: Boolean) : WalkResult
   }
 
   private sealed interface FindChildResult {
-    data class Found(val uri: Uri, val isDirectory: Boolean?) : FindChildResult
+    // [改动] 携带游标里已经读出的真实 actualName，0 额外开销即可拿到真实节点名
+    data class Found(
+        val uri: Uri,
+        val isDirectory: Boolean?,
+        val actualName: String,
+    ) : FindChildResult
 
     data object NotFound : FindChildResult
 
@@ -204,6 +226,7 @@ object UriPathUtil {
 
   /**
    * Find or create uri for the given relative file path. Runs on IO dispatcher.
+   * 适用于“确定要复用/覆盖固定文件名”的场景（如 marker 文件 imlog.txt、头像等）。
    *
    * @param relativePathSegments must not be empty; last segment is the file name.
    * @param fileMimeType valid MIME type matching the file extension.
@@ -224,6 +247,31 @@ object UriPathUtil {
         rootTreeUri = rootTreeUri,
         segments = relativePathSegments,
         target = EnsureTarget.File(fileMimeType),
+        createLeafAlways = false,
+    )
+  }
+
+  /**
+   * [改动] 新增：确保父目录存在，并“强制新建唯一叶子文件”（跳过叶子查重）。 适用于消息附件落盘等绝对不能覆盖已有同名文件的场景； 若恰好重名，SAF 会自动生成 `xxx (1).ext`
+   * 并在 [EnsureUriResult.Success.actualDisplayName] 返回真实名字。
+   */
+  suspend fun createUniqueSAFFileUri(
+      context: Context,
+      rootTreeUri: Uri,
+      relativePathSegments: List<String>,
+      fileMimeType: String,
+  ): EnsureUriResult {
+    if (relativePathSegments.isEmpty()) {
+      return EnsureUriResult.Error.Unexpected(
+          IllegalArgumentException("relativePathSegments cannot be empty for file"),
+      )
+    }
+    return ensureSAFUri(
+        context = context,
+        rootTreeUri = rootTreeUri,
+        segments = relativePathSegments,
+        target = EnsureTarget.File(fileMimeType),
+        createLeafAlways = true,
     )
   }
 
@@ -242,6 +290,7 @@ object UriPathUtil {
           rootTreeUri = rootTreeUri,
           segments = relativePathSegments,
           target = EnsureTarget.Directory,
+          createLeafAlways = false,
       )
 
   private suspend fun ensureSAFUri(
@@ -249,6 +298,7 @@ object UriPathUtil {
       rootTreeUri: Uri,
       segments: List<String>,
       target: EnsureTarget,
+      createLeafAlways: Boolean,
   ): EnsureUriResult =
       withContext(Dispatchers.IO) {
         validateSegments(segments)?.let { error ->
@@ -257,10 +307,10 @@ object UriPathUtil {
 
         mutexFor(rootTreeUri).withLock {
           try {
+            val rootDocUri = toQueryableDocumentUri(rootTreeUri)
             if (segments.isEmpty()) {
-              val rootDocUri = toQueryableDocumentUri(rootTreeUri)
               return@withLock if (checkSAFUriAccessibleOrThrow(context, rootDocUri)) {
-                EnsureUriResult.Success(rootDocUri)
+                EnsureUriResult.Success(rootDocUri, emptyList())
               } else {
                 EnsureUriResult.Error.Unexpected(
                     IllegalStateException("Root tree uri is invalid or inaccessible: $rootTreeUri"),
@@ -270,31 +320,60 @@ object UriPathUtil {
 
             val prefixKeys = buildPrefixKeys(rootTreeUri, segments)
 
-            // 1. 锁内优先复用缓存并沿路径向下查找已存在节点
+            // [改动] 当 createLeafAlways = true 时，只沿已有前缀查找父目录（segments.dropLast(1)），
+            // 叶子节点强制进入后续 createDocument，避免命中并覆盖已有同名文件
+            val walkSegments = if (createLeafAlways) segments.dropLast(1) else segments
+            val walkPrefixKeys = if (createLeafAlways) prefixKeys.dropLast(1) else prefixKeys
+            val walkExpectLeafDir =
+                if (createLeafAlways) true else (target is EnsureTarget.Directory)
+
             val walked =
-                when (
-                    val result =
-                        walkExistingPrefix(
-                            context = context,
-                            rootTreeUri = rootTreeUri,
-                            segments = segments,
-                            expectLeafDirectory = target is EnsureTarget.Directory,
-                            prefixKeys = prefixKeys,
-                        )
-                ) {
-                  is WalkResult.Matched -> result
-                  is WalkResult.TypeConflict -> {
-                    val existingType = if (result.existingIsDirectory) "directory" else "file"
+                if (walkSegments.isEmpty()) {
+                  if (!checkSAFUriAccessibleOrThrow(context, rootDocUri)) {
                     return@withLock EnsureUriResult.Error.Unexpected(
                         IllegalStateException(
-                            "Path conflict at '${result.segment}': already exists as a $existingType",
+                            "Root tree uri is invalid or inaccessible: $rootTreeUri",
                         ),
                     )
                   }
+                  WalkResult.Matched(
+                      deepestUri = rootDocUri,
+                      matchedCount = 0,
+                      actualMatchedSegments = emptyList(),
+                  )
+                } else {
+                  when (
+                      val result =
+                          walkExistingPrefix(
+                              context = context,
+                              rootTreeUri = rootTreeUri,
+                              segments = walkSegments,
+                              expectLeafDirectory = walkExpectLeafDir,
+                              prefixKeys = walkPrefixKeys,
+                          )
+                  ) {
+                    is WalkResult.Matched -> result
+                    is WalkResult.TypeConflict -> {
+                      val existingType = if (result.existingIsDirectory) "directory" else "file"
+                      return@withLock EnsureUriResult.Error.Unexpected(
+                          IllegalStateException(
+                              "Path conflict at '${result.segment}': already exists as a $existingType",
+                          ),
+                      )
+                    }
+                  }
                 }
 
+            val actualSegments = segments.toMutableList()
+            for (idx in 0 until walked.matchedCount) {
+              actualSegments[idx] = walked.actualMatchedSegments[idx]
+            }
+
             if (walked.matchedCount == segments.size) {
-              return@withLock EnsureUriResult.Success(walked.deepestUri)
+              return@withLock EnsureUriResult.Success(
+                  uri = walked.deepestUri,
+                  actualRelativeSegments = actualSegments,
+              )
             }
 
             // 2. 从首个缺失的节点开始逐级创建
@@ -311,7 +390,7 @@ object UriPathUtil {
                     (target as EnsureTarget.File).mimeType
                   }
 
-              currentUri =
+              var createdUri =
                   DocumentsContract.createDocument(
                       resolver,
                       currentUri,
@@ -324,10 +403,42 @@ object UriPathUtil {
                           ),
                       )
 
-              putCachedUri(prefixKeys[i], currentUri, isDirectory = isDir)
+              // [改动] 回读实际落盘的 DISPLAY_NAME，避免 Provider 改名或自动加 (1) 后缓存与 DB 存了假名字
+              var actualName = queryDisplayName(resolver, createdUri) ?: nodeName
+
+              // [改动] 若中间目录/目标目录在创建时发生了改名（如跨 App 竞态产生了 "dir (1)"），尝试当场自愈
+              if (isDir && actualName != nodeName) {
+                val racedExisting = findChild(context, currentUri, nodeName, expectDirectory = true)
+                if (racedExisting is FindChildResult.Found) {
+                  // 同名目录已存在，删掉刚刚误建出的空冗余目录，改用已有目录
+                  runCatching { DocumentsContract.deleteDocument(resolver, createdUri) }
+                  createdUri = racedExisting.uri
+                  actualName = racedExisting.actualName
+                } else {
+                  Timber.w(
+                      "SAF directory renamed by provider: '%s' -> '%s'",
+                      nodeName,
+                      actualName,
+                  )
+                }
+              }
+
+              actualSegments[i] = actualName
+
+              // [改动] 使用实际路径生成缓存 key；若为 createUniqueSAFFileUri 新建的叶子文件，不进文件缓存
+              val shouldCache = isDir || !createLeafAlways
+              if (shouldCache) {
+                val actualKey = buildSinglePrefixKey(rootTreeUri, actualSegments, upToIndex = i)
+                putCachedUri(actualKey, createdUri, isDirectory = isDir)
+              }
+
+              currentUri = createdUri
             }
 
-            EnsureUriResult.Success(currentUri)
+            EnsureUriResult.Success(
+                uri = currentUri,
+                actualRelativeSegments = actualSegments,
+            )
           } catch (e: SecurityException) {
             Timber.e(e, "Ensure SAF uri permission denied")
             EnsureUriResult.Error.PermissionDenied(e)
@@ -350,6 +461,7 @@ object UriPathUtil {
   ): WalkResult {
     var currentUri = toQueryableDocumentUri(rootTreeUri)
     var startIndex = 0
+    val actualSegments = segments.toMutableList()
 
     // 1. 逆向查缓存，命中有效节点即可跳过前面的层级
     for (i in segments.indices.reversed()) {
@@ -367,7 +479,7 @@ object UriPathUtil {
     }
 
     if (startIndex == segments.size) {
-      return WalkResult.Matched(currentUri, segments.size)
+      return WalkResult.Matched(currentUri, segments.size, actualSegments)
     }
 
     // 2. 从最近的有效父节点向下查找
@@ -376,11 +488,21 @@ object UriPathUtil {
       when (val found = findChild(context, currentUri, segments[i], expectDir)) {
         is FindChildResult.Found -> {
           currentUri = found.uri
+          actualSegments[i] = found.actualName
           if (found.isDirectory != null) {
-            putCachedUri(prefixKeys[i], found.uri, isDirectory = found.isDirectory)
+            // [改动] 若是大小写兜底匹配，缓存 key 同样使用磁盘真实大小写名称
+            val key =
+                if (found.actualName == segments[i]) {
+                  prefixKeys[i]
+                } else {
+                  buildSinglePrefixKey(rootTreeUri, actualSegments, upToIndex = i)
+                }
+            putCachedUri(key, found.uri, isDirectory = found.isDirectory)
           }
         }
-        is FindChildResult.NotFound -> return WalkResult.Matched(currentUri, i)
+        is FindChildResult.NotFound -> {
+          return WalkResult.Matched(currentUri, i, actualSegments.subList(0, i))
+        }
         is FindChildResult.TypeConflict -> {
           return WalkResult.TypeConflict(
               segment = found.name,
@@ -390,7 +512,7 @@ object UriPathUtil {
       }
     }
 
-    return WalkResult.Matched(currentUri, segments.size)
+    return WalkResult.Matched(currentUri, segments.size, actualSegments)
   }
 
   /** 在 parentUri 下查找名为 displayName 的子节点。 注意：不在这里吞掉 query 异常，防止查询失败被误判为“不存在”而触发重复创建 xxx(1)。 */
@@ -426,10 +548,13 @@ object UriPathUtil {
 
       while (cursor.moveToNext()) {
         val name = cursor.getString(nameIndex) ?: continue
-        val hasMime = mimeIndex != -1
+        // [改动] 修复：即使游标包含 COLUMN_MIME_TYPE 列，部分 Provider 对个别行仍可能返回 null；
+        // 只有 mimeValue != null 时才判定类型，避免把未知 MIME 的目录误判为文件冲突跳过
+        val mimeValue = if (mimeIndex != -1) cursor.getString(mimeIndex) else null
+        val hasMime = mimeValue != null
         val isDir: Boolean? =
             if (hasMime) {
-              cursor.getString(mimeIndex) == DocumentsContract.Document.MIME_TYPE_DIR
+              mimeValue == DocumentsContract.Document.MIME_TYPE_DIR
             } else {
               expectDirectory
             }
@@ -447,6 +572,7 @@ object UriPathUtil {
           return@use FindChildResult.Found(
               uri = DocumentsContract.buildDocumentUriUsingTree(parentUri, docId),
               isDirectory = isDir,
+              actualName = name,
           )
         }
 
@@ -456,6 +582,7 @@ object UriPathUtil {
               FindChildResult.Found(
                   uri = DocumentsContract.buildDocumentUriUsingTree(parentUri, docId),
                   isDirectory = isDir,
+                  actualName = name,
               )
         }
       }
@@ -463,6 +590,31 @@ object UriPathUtil {
       caseInsensitiveMatch ?: typeConflict ?: FindChildResult.NotFound
     } ?: FindChildResult.NotFound
   }
+
+  /**
+   * [改动] 查询新创建文档在 Provider 中实际的 DISPLAY_NAME； 显式放行 [CancellationException] 与 [SecurityException]。
+   */
+  private fun queryDisplayName(resolver: ContentResolver, uri: Uri): String? =
+      try {
+        resolver
+            .query(
+                uri,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )
+            ?.use { cursor ->
+              if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
+            }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: SecurityException) {
+        throw e
+      } catch (e: Exception) {
+        Timber.w(e, "Query SAF display name failed: $uri")
+        null
+      }
 
   /**
    * 校验 SAF Document URI 是否存在且可访问。 显式放行 [CancellationException] 与 [SecurityException]，确保权限失效不被静默吞掉。
@@ -511,6 +663,19 @@ object UriPathUtil {
       if (index > 0) prefix.append('/')
       prefix.append(segments[index])
       prefix.toString()
+    }
+  }
+
+  // [改动] 为单个前缀构造缓存 key，避免因某一段被改名而重新分配整串 List
+  private fun buildSinglePrefixKey(
+      rootTreeUri: Uri,
+      segments: List<String>,
+      upToIndex: Int,
+  ): String = buildString {
+    append(rootTreeUri.toString()).append("::")
+    for (idx in 0..upToIndex) {
+      if (idx > 0) append('/')
+      append(segments[idx])
     }
   }
 

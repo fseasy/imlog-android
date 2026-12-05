@@ -1,12 +1,15 @@
 package top.fseasy.imlog.domain.model
 
-import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import java.io.FileNotFoundException
 import java.io.IOException
+import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 
 sealed interface FileCopyResult {
-  data class Success(val bytesCopied: Long, val resultAbsolutePath: AbsolutePathModel) :
-      FileCopyResult
+  data class Success(
+      val bytesCopied: Long,
+      val resultAbsolutePath: AbsolutePathModel,
+      val actualFilename: String,
+  ) : FileCopyResult
 
   sealed interface Error : FileCopyResult {
     val cause: Throwable

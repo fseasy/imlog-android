@@ -40,7 +40,7 @@ import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.ResourceProvider
 import top.fseasy.imlog.domain.repository.StringConstantId
-import top.fseasy.imlog.domain.util.splitNameAndExtension
+import top.fseasy.imlog.domain.util.FilenameUtil
 
 /**
  * Why Singleton: Will be used frequently and widely; has member val
@@ -178,7 +178,7 @@ constructor(
   fun buildUserFriendlyTimestampedFilename(
       timestamp: Instant,
       originalFilename: String,
-  ): String = addPrefixToFilename(formatToUtcDayAndTime(timestamp), originalFilename)
+  ): String = FilenameUtil.addPrefix(formatToUtcDayAndTime(timestamp), originalFilename)
 
   /**
    * Add a timestamp + random-int on the given original filename. Used for cache name that don't
@@ -192,17 +192,7 @@ constructor(
    */
   fun buildTimestampedFilename(timestamp: Instant, originalFilename: String): String {
     val prefix = "${timestamp.toEpochMilliseconds()}-${Random.nextInt(1000)}"
-    return addPrefixToFilename(prefix, originalFilename)
-  }
-
-  private fun addPrefixToFilename(prefix: String, originalFilename: String): String {
-    val (rawName, extension) = originalFilename.splitNameAndExtension()
-    val rawTruncatedName = rawName.take(KEEP_ORIGINAL_FILENAME_MAX_CHARS)
-    return if (extension.isNotEmpty()) {
-      "$prefix.$rawTruncatedName.$extension"
-    } else {
-      "$prefix.$rawTruncatedName"
-    }
+    return FilenameUtil.addPrefix(prefix, originalFilename)
   }
 
   /**
