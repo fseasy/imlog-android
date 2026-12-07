@@ -1,10 +1,7 @@
-package top.fseasy.imlog.data.repository
+package top.fseasy.imlog.data.commonmain.repository
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOneOrNull
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -15,10 +12,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.withContext
+import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
-import top.fseasy.imlog.data.util.retrySQLiteOnKeyConflict
-import top.fseasy.imlog.di.ApplicationIoScope
 import top.fseasy.imlog.domain.model.AppInitData
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.User
@@ -32,16 +27,20 @@ import top.fseasy.imlog.sqldelight.SqlDelightDb
 import top.fseasy.imlog.sqldelight.User_preference as UserPreferenceEntity
 import top.fseasy.imlog.sqldelight.Users as UserEntity
 
-@Singleton
-class UserRepositoryImpl
-@Inject
-constructor(
+class UserRepositoryImpl(
     private val database: SqlDelightDb,
     private val appStateRepository: AppStateRepository,
-    private val dispatcher: CoroutineDispatcher,
-    @ApplicationIoScope private val applicationIoScope: CoroutineScope,
+    private val dbRunner: SqlDelightRunner,
+    applicationIoScope: CoroutineScope,
 ) : UserRepository {
 
+  /**
+   * 这里使用 [applicationIoScope] 而非 DefaultScope, 是因为底层的 [observeCurrentUserIdOrNull] 是跑在 io
+   * 上的，这里做一个简单的映射，跑在哪里都行；但如果用 Default，会导致线程的切换，得不偿失。
+   *
+   * 另外，这里跑在哪个 scope，和监听的下游(viewModel) 在哪个 scope 也没关系—— StateFlow 是线程安全的热状态容器，
+   * 我理解，它就是进程里的一个共享内存吧，不涉及到调度，读、写开销和所在的线程无关——都是都锁控制的。
+   */
   override val authState: StateFlow<AuthState> =
       observeCurrentUserIdOrNull()
           .map { uid ->
@@ -60,24 +59,28 @@ constructor(
   /** no exception will throw */
   @OptIn(ExperimentalCoroutinesApi::class)
   override fun observeUserOrNull(): Flow<User?> =
-    safeObserveFlowOrNull({ "Observe User Get exception" }) {
-      appStateRepository.observeCurrentUserIdOrNull().flatMapLatest { userId ->
-        val id = userId ?: return@flatMapLatest flowOf(null)
-        database.userQueries.getUserById(id).asFlow().mapToOneOrNull(dispatcher).map {
-          it?.toDomain()
+      safeObserveFlowOrNull({ "Observe User Get exception" }) {
+        appStateRepository.observeCurrentUserIdOrNull().flatMapLatest { userId ->
+          val id = userId ?: return@flatMapLatest flowOf(null)
+          database.userQueries
+              .getUserById(id)
+              .asFlow()
+              .mapToOneOrNull(dbRunner.readDbDispatcher)
+              .map {
+                it?.toDomain()
+              }
         }
       }
-    }
 
   override fun observeUserAppInitDataOrNull(userId: UserId): Flow<AppInitData?> =
-    safeObserveFlowOrNull({ "Failed to observe AppInit data" }) {
-      database.appInitDataQueries
-        .selectByUserId(userId)
-        .asFlow()
-        .mapToOneOrNull(dispatcher)
-        .map { row -> row?.toDomain() }
-        .distinctUntilChanged()
-    }
+      safeObserveFlowOrNull({ "Failed to observe AppInit data" }) {
+        database.appInitDataQueries
+            .selectByUserId(userId)
+            .asFlow()
+            .mapToOneOrNull(dbRunner.readDbDispatcher)
+            .map { row -> row?.toDomain() }
+            .distinctUntilChanged()
+      }
 
   /** SYNC fun. expected to be used in withContext(IO) */
   override fun syncMarkAppInitFirstTopicCreated(userId: UserId): Boolean {
@@ -92,37 +95,31 @@ constructor(
   }
 
   /** @throws android.database.sqlite.SQLiteException */
-  override suspend fun getLocalSignedInUsers(): List<User> =
-      withContext(dispatcher) {
-        database.userQueries.getLocalSignedInUsers().executeAsList().map { it.toDomain() }
-      }
+  override suspend fun getLocalSignedInUsers(): List<User> = dbRunner.read {
+    database.userQueries.getLocalSignedInUsers().executeAsList().map { it.toDomain() }
+  }
 
   override suspend fun createAndSetCurrentUser(
       username: String,
       avatarModel: UserAvatarModel,
-  ): UserId =
-      withContext(dispatcher) {
-        val userId = retrySQLiteOnKeyConflict {
-          UserId.random().also { uid ->
-            database.transaction {
-              syncInsertNewUserIntoUserTable(
-                  userId = uid,
-                  username = username,
-                  avatarModel = avatarModel,
-              )
-              syncInsertNewUserIntoAppInitDataTable(uid)
-              appStateRepository.syncSetCurrentId(uid)
-            }
-          }
-        }
-        userId
+  ): UserId = dbRunner.writeTransaction {
+    UserId.random().also { uid ->
+      database.transaction {
+        syncInsertNewUserIntoUserTable(
+            userId = uid,
+            username = username,
+            avatarModel = avatarModel,
+        )
+        syncInsertNewUserIntoAppInitDataTable(uid)
+        appStateRepository.syncSetCurrentId(uid)
       }
+    }
+  }
 
   // === User Preference data
-  override suspend fun getUserPreference(userId: UserId): UserPreference? =
-      withContext(dispatcher) {
-        database.userPreferenceQueries.getByUserId(userId).executeAsOneOrNull()?.toDomain()
-      }
+  override suspend fun getUserPreference(userId: UserId): UserPreference? = dbRunner.read {
+    database.userPreferenceQueries.getByUserId(userId).executeAsOneOrNull()?.toDomain()
+  }
 
   // === END of User Preference
 
@@ -166,7 +163,7 @@ constructor(
             last_signin_at = now,
             created_at = now,
             attributes_updated_at = now,
-        )
+        ),
     )
   }
 
@@ -177,7 +174,7 @@ constructor(
             storage_uri_selected = false,
             first_topic_created = false,
             welcome_shown = false,
-        )
+        ),
     )
   }
 }

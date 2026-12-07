@@ -8,8 +8,8 @@ import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyFileAnd
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyStageResult
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.GenerateThumbnailStageResult
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.GenerateThumbnailUseCase
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 
 /**
  * A common flow for Attachment Processing Steps that will be run in background (i.e., not in
@@ -21,11 +21,11 @@ import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
  * 3. clean up
  */
 class BackgroundProcessingUseCase(
-    private val storagePathUseCase: StoragePathUseCase,
-    private val attachmentPathUseCase: AttachmentPathUseCase,
-    private val copyFileAndUpdateDbUseCase: CopyFileAndUpdateDbUseCase,
-    private val cleanupUseCase: CleanupUseCase,
-    private val generateThumbnailUseCase: GenerateThumbnailUseCase,
+  private val storagePathPolicy: StoragePathPolicy,
+  private val attachmentPathPolicy: AttachmentPathPolicy,
+  private val copyFileAndUpdateDbUseCase: CopyFileAndUpdateDbUseCase,
+  private val cleanupUseCase: CleanupUseCase,
+  private val generateThumbnailUseCase: GenerateThumbnailUseCase,
 ) {
   /**
    * Should be called in background process (like Worker in Android) to make the following logic
@@ -36,7 +36,7 @@ class BackgroundProcessingUseCase(
       failureTypeMapper: ProcessingFailureTypeMapper,
   ) {
     val internalCacheFilePath =
-        attachmentPathUseCase.generateInternalCachePath(
+        attachmentPathPolicy.generateInternalCachePath(
             signInUserId = payload.userId,
             cacheFilename = payload.internalCacheFilename,
         )

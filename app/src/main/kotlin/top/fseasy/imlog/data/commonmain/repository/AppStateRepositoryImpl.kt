@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.repository
+package top.fseasy.imlog.data.commonmain.repository
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOneOrNull
@@ -8,19 +8,19 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
+import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
+import top.fseasy.imlog.data.commonmain.database.retryWithDbModel
 import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
+import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 import javax.inject.Inject
 import javax.inject.Singleton
 
-@Singleton
-class AppStateRepositoryImpl
-@Inject
-constructor(
+class AppStateRepositoryImpl(
     private val database: SqlDelightDb,
-    private val dispatcher: CoroutineDispatcher,
+    private val dbRunner: SqlDelightRunner,
 ) : AppStateRepository {
   /** proxy by UserRepo */
   @ApiStatus.Internal
@@ -29,16 +29,15 @@ constructor(
       database.appStateQueries
         .getByKey(StateKey.CURRENT_USER_ID.rawKey)
         .asFlow()
-        .mapToOneOrNull(dispatcher)
+        .mapToOneOrNull(dbRunner.readDbDispatcher)
         .map { it?.value_?.let(::UserId) }
         .distinctUntilChanged()
     }
 
   @ApiStatus.Internal
-  override suspend fun setCurrentId(userId: UserId) =
-      withContext(dispatcher) {
-        put(StateKey.CURRENT_USER_ID, userId.value)
-      }
+  override suspend fun setCurrentId(userId: UserId) = dbRunner.write(DbRetryModel.TransientError) {
+    put(StateKey.CURRENT_USER_ID, userId.value)
+  }
 
   /** A blocking version to set current id, typically used in transaction. */
   @ApiStatus.Internal

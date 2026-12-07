@@ -1,7 +1,7 @@
 package top.fseasy.imlog.domain.usecase.composer
 
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.model.RetryModel
+import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.DbRunner
@@ -30,7 +30,7 @@ constructor(
       text: String,
       createdAt: Instant,
   ): MessageId =
-      dbRunner.runTransactionInIOThread(retry = RetryModel.OnAnyException) {
+      dbRunner.runTransactionInIOThread(retry = DbRetryModel.OnAnyException) {
         val messageId =
             messageRepository.syncInsertTextMessage(
                 topicId = topicId,

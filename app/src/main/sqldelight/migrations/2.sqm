@@ -1,8 +1,8 @@
-import top.fseasy.imlog.domain.model.message.MessageId;
 import top.fseasy.imlog.domain.model.StoragePathModel;
 import top.fseasy.imlog.domain.model.TopicId;
 import top.fseasy.imlog.domain.model.UserId;
 import top.fseasy.imlog.domain.model.VoiceDraft;
+import top.fseasy.imlog.domain.model.message.MessageId;
 
 -- Migrations:
 -- 1. table `message_attachment_processing_task_states` (by table rebuild way):
@@ -16,28 +16,26 @@ import top.fseasy.imlog.domain.model.VoiceDraft;
 -- 1. create new temp table
 CREATE TABLE message_attachment_processing_task_states_new (
    message_id TEXT AS MessageId NOT NULL PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
-   src_path TEXT AS StoragePathModel,
-   internal_cached_filename TEXT,
-   task_tart_time INTEGER NOT NULL,
+   external_picked_filepath TEXT AS StoragePathModel.Shared,
+   internal_cached_filepath TEXT AS StoragePathModel.Internal,
+   task_tart_time INTEGER AS kotlin.time.Instant NOT NULL,
    error_stage TEXT DEFAULT NULL,
    error_user_retryable INTEGER AS kotlin.Boolean DEFAULT NULL
 );
 
--- 2. migrate data from old to new
--- 注：若旧数据中的 src_uri 格式可直接作为 src_path 复用，直接读取；
---    若历史中的任务无需迁移或格式不通用，可将 `src_uri AS src_path` 改为 `NULL AS src_path`
+-- 2. migrate data from old to new [基本不需要，因为 task 执行应该非常快，不太可能涉及数据迁移]
 INSERT INTO message_attachment_processing_task_states_new (
     message_id,
-    src_path,
-    internal_cached_filename,
+    external_picked_filepath,
+    internal_cached_filepath,
     task_tart_time,
     error_stage,
     error_user_retryable
 )
 SELECT
     message_id,
-    src_uri AS src_path,
-    internal_cached_filename,
+    NULL AS external_picked_filepath, -- 这里不好替代，直接设为 null
+    internal_cached_filename AS internal_cached_filepath,
     task_tart_time,
     error_stage,
     error_user_retryable

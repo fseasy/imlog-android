@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.database
+package top.fseasy.imlog.data.commonmain.database
 
 import app.cash.sqldelight.ColumnAdapter
 import top.fseasy.imlog.data.commonmain.mapper.StoragePathDto

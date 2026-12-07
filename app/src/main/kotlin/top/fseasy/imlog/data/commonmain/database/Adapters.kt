@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.database
+package top.fseasy.imlog.data.commonmain.database
 
 import app.cash.sqldelight.ColumnAdapter
 import kotlin.time.Duration.Companion.milliseconds
@@ -16,6 +16,8 @@ import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.UserPresetAvatar
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
+import kotlin.time.Duration
+import kotlin.time.Instant
 
 val userIdAdapter =
     object : ColumnAdapter<UserId, String> {
@@ -92,18 +94,18 @@ val intAdapter =
     }
 
 val instantAdapter =
-    object : ColumnAdapter<kotlin.time.Instant, Long> {
-      override fun decode(databaseValue: Long): kotlin.time.Instant =
-          kotlin.time.Instant.fromEpochMilliseconds(databaseValue)
+    object : ColumnAdapter<Instant, Long> {
+      override fun decode(databaseValue: Long): Instant =
+          Instant.fromEpochMilliseconds(databaseValue)
 
-      override fun encode(value: kotlin.time.Instant): Long = value.toEpochMilliseconds()
+      override fun encode(value: Instant): Long = value.toEpochMilliseconds()
     }
 
 val durationAdapter =
-    object : ColumnAdapter<kotlin.time.Duration, Long> {
-      override fun decode(databaseValue: Long): kotlin.time.Duration = databaseValue.milliseconds
+    object : ColumnAdapter<Duration, Long> {
+      override fun decode(databaseValue: Long): Duration = databaseValue.milliseconds
 
-      override fun encode(value: kotlin.time.Duration): Long = value.inWholeMilliseconds
+      override fun encode(value: Duration): Long = value.inWholeMilliseconds
     }
 
 val waveformAdapter =

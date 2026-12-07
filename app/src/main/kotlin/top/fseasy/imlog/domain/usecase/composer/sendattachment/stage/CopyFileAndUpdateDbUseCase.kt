@@ -12,28 +12,28 @@ import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 
 class CopyFileAndUpdateDbUseCase(
-    private val storagePathUseCase: StoragePathUseCase,
-    private val attachmentPathUseCase: AttachmentPathUseCase,
-    private val storageRepository: StorageRepository,
-    private val messageRepository: MessageRepository,
+  private val storagePathPolicy: StoragePathPolicy,
+  private val attachmentPathPolicy: AttachmentPathPolicy,
+  private val storageRepository: StorageRepository,
+  private val messageRepository: MessageRepository,
 ) {
 
   /** 阶段 A（仅 Picked 外部文件调用）：把 srcPath 拷贝进 internal cache 并落库 */
   suspend fun copySrcToInternalCache(
       messageId: MessageId,
       userId: UserId,
-      srcPath: StoragePathModel,
+      srcPath: StoragePathModel.Shared,
       messageTimestamp: Instant,
       originalDisplayName: String,
       srcMimeType: String?,
   ): StageResult {
     val cacheFilename =
-        attachmentPathUseCase.generateInternalFilename(messageTimestamp, originalDisplayName)
-    val cachePath = attachmentPathUseCase.generateInternalCachePath(userId, cacheFilename)
+        attachmentPathPolicy.generateInternalFilename(messageTimestamp, originalDisplayName)
+    val cachePath = attachmentPathPolicy.generateInternalCachePath(userId, cacheFilename)
 
     val copyResult =
         storageRepository.copyFile(
@@ -46,6 +46,9 @@ class CopyFileAndUpdateDbUseCase(
           stage = AttachmentProcessingStage.CopySrcToCache,
           retryable = isSrcToInternalCopyErrorRetriable(copyResult),
       )
+    }
+    when (copyResult) {
+      is FileCopyResult.Success -> TODO()
     }
 
     val isSetSuccess =
@@ -86,12 +89,12 @@ class CopyFileAndUpdateDbUseCase(
       mimeType: String,
   ): StageResult {
     val requestedFilename =
-        storagePathUseCase.buildUserFriendlyTimestampedFilename(
+        storagePathPolicy.buildUserFriendlyTimestampedFilename(
             messageTimestamp,
             originalFilename = originalDisplayName,
         )
     val targetStoragePath =
-        storagePathUseCase.buildMessageRawFileStoragePath(
+        storagePathPolicy.buildMessageRawFileStoragePath(
             userId = userId,
             topicId = topicId,
             timestamp = messageTimestamp,

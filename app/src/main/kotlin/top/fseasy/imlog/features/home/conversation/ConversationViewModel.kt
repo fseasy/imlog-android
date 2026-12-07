@@ -25,7 +25,7 @@ import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.repository.TopicRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposerUiStateHolder
 
@@ -70,12 +70,12 @@ import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.Classi
 class ConversationViewModel
 @AssistedInject
 constructor(
-    @Assisted val userId: UserId,
-    @Assisted val topicId: TopicId,
-    topicRepository: TopicRepository,
-    private val attachmentPathUseCase: AttachmentPathUseCase,
-    mediaPlaybackControllerFactory: MediaPlaybackController.Factory,
-    composerCoordinatorFactory: ComposerCoordinator.Factory,
+  @Assisted val userId: UserId,
+  @Assisted val topicId: TopicId,
+  topicRepository: TopicRepository,
+  private val attachmentPathPolicy: AttachmentPathPolicy,
+  mediaPlaybackControllerFactory: MediaPlaybackController.Factory,
+  composerCoordinatorFactory: ComposerCoordinator.Factory,
 ) : ViewModel() {
 
   /** For Hilt injection on assisted param */
@@ -192,7 +192,7 @@ constructor(
   fun requestOpenGenericFile(messageId: MessageId, content: MessageContent.GenericFile) {
     viewModelScope.launch {
       val storagePath =
-          attachmentPathUseCase.queryStoredRawFilePath(
+          attachmentPathPolicy.queryStoredRawFilePath(
               messageId,
               userId = userId,
               topicId = topicId,

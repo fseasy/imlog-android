@@ -1,28 +1,23 @@
-package top.fseasy.imlog.data.repository
+package top.fseasy.imlog.data.commonmain.repository
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
 import timber.log.Timber
+import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
 import top.fseasy.imlog.data.model.VoiceDraftEntity
 import top.fseasy.imlog.data.model.toEntity
 import top.fseasy.imlog.data.model.toLoadedVoiceDraft
-import top.fseasy.imlog.data.util.retrySQLiteOnKeyConflict
 import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
 import top.fseasy.imlog.domain.model.MessageBasicDraft
 import top.fseasy.imlog.domain.model.MessageDraftPreview
-import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.MessagePreview
 import top.fseasy.imlog.domain.model.Topic
 import top.fseasy.imlog.domain.model.TopicAvatarModel
@@ -31,8 +26,9 @@ import top.fseasy.imlog.domain.model.TopicMemberRole
 import top.fseasy.imlog.domain.model.TopicPreference
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.repository.TopicRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.sqldelight.GetCurrentUserHomeScreenTopics as HomeTopicEntity
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 import top.fseasy.imlog.sqldelight.Topic_members as TopicMemberEntity
@@ -40,48 +36,48 @@ import top.fseasy.imlog.sqldelight.Topic_message_state
 import top.fseasy.imlog.sqldelight.Topic_preference as TopicPreferenceEntity
 import top.fseasy.imlog.sqldelight.Topics as TopicEntity
 
-@Singleton
-class TopicRepositoryImpl
-@Inject
-constructor(
-    private val database: SqlDelightDb,
-    private val draftPathUseCase: VoiceDraftPathUseCase,
-    private val dispatcher: CoroutineDispatcher,
+class TopicRepositoryImpl(
+  private val database: SqlDelightDb,
+  private val voiceDraftPathPolicy: VoiceDraftPathPolicy,
+  private val dbRunner: SqlDelightRunner,
 ) : TopicRepository {
 
   override fun observeTopicOrNull(topicId: TopicId): Flow<Topic?> =
-    safeObserveFlowOrNull({ "No Topic found for id=${topicId}" }) {
-      database.topicSelectQueries.getTopicById(topicId).asFlow().mapToOneOrNull(dispatcher).map {
-        it?.toDomain()
+      safeObserveFlowOrNull({ "No Topic found for id=${topicId}" }) {
+        database.topicSelectQueries
+            .getTopicById(topicId)
+            .asFlow()
+            .mapToOneOrNull(dbRunner.readDbDispatcher)
+            .map {
+              it?.toDomain()
+            }
       }
-    }
 
   override fun observeTopicPreferenceOrNull(
       userId: UserId,
       topicId: TopicId,
   ): Flow<TopicPreference?> =
-    safeObserveFlowOrNull({ "Observe TopicPersonalState failed on id=${topicId}" }) {
-      database.topicSelectQueries
-        .getPreference(topic_id = topicId, user_id = userId)
-        .asFlow()
-        .mapToOneOrNull(dispatcher)
-        .map { it?.toDomain() }
-    }
+      safeObserveFlowOrNull({ "Observe TopicPersonalState failed on id=${topicId}" }) {
+        database.topicSelectQueries
+            .getPreference(topic_id = topicId, user_id = userId)
+            .asFlow()
+            .mapToOneOrNull(dbRunner.readDbDispatcher)
+            .map { it?.toDomain() }
+      }
 
   /** Used for Log Screen Topics lists (home screen) */
   override fun observeHomeTopics(userId: UserId): Flow<List<HomeTopic>> {
     return database.topicSelectQueries
         .getCurrentUserHomeScreenTopics(userId)
         .asFlow()
-        .mapToList(dispatcher)
+        .mapToList(dbRunner.readDbDispatcher)
         .map { rows -> rows.map { it.toDomain(userId) } }
   }
 
   /** @see top.fseasy.imlog.domain.usecase.WelcomeUseCase */
-  override suspend fun countAllRelatedTopicsForUser(userId: UserId): Long =
-      withContext(dispatcher) {
-        database.topicSelectQueries.countAllRelatedTopicsForUser(userId).executeAsOne()
-      }
+  override suspend fun countAllRelatedTopicsForUser(userId: UserId): Long = dbRunner.read {
+    database.topicSelectQueries.countAllRelatedTopicsForUser(userId).executeAsOne()
+  }
 
   /**
    * NOTE: it's SYNC. Not In IO thread, not in transaction. It's expected to be used in
@@ -149,82 +145,74 @@ constructor(
       avatarModel: TopicAvatarModel,
       description: String?,
       createdAt: Instant,
-  ): TopicId =
-      withContext(dispatcher) {
-        retrySQLiteOnKeyConflict {
-          database.transactionWithResult {
-            syncCreateNewTopic(
-                creatorId = creatorId,
-                name = name,
-                avatarModel = avatarModel,
-                description = description,
-                createdAt = createdAt,
-            )
-          }
-        }
-      }
+  ): TopicId = dbRunner.writeTransaction {
+    syncCreateNewTopic(
+        creatorId = creatorId,
+        name = name,
+        avatarModel = avatarModel,
+        description = description,
+        createdAt = createdAt,
+    )
+  }
 
   override suspend fun updateTopicName(
       userId: UserId,
       topicId: TopicId,
       newName: String,
-  ): Boolean =
-      withContext(dispatcher) {
-        val now = System.currentTimeMillis()
-        val rowsAffected =
-            database.topicUpdateQueries
-                .updateTopicName(
-                    newName = newName,
-                    updatedAt = now,
-                    topicId = topicId,
-                    triggerUserId = userId,
-                    adminRoleValue = TopicMemberRole.Admin,
-                )
-                .value
-        rowsAffected > 0L
-      }
+  ): Boolean = dbRunner.write {
+    val now = System.currentTimeMillis()
+    val rowsAffected =
+        database.topicUpdateQueries
+            .updateTopicName(
+                newName = newName,
+                updatedAt = now,
+                topicId = topicId,
+                triggerUserId = userId,
+                adminRoleValue = TopicMemberRole.Admin,
+            )
+            .value
+    rowsAffected > 0L
+  }
 
   override suspend fun updateAvatarModel(
       userId: UserId,
       topicId: TopicId,
       newAvatarModel: TopicAvatarModel,
-  ): Boolean =
-      withContext(dispatcher) {
-        val now = System.currentTimeMillis()
-        val rowsAffected =
-            database.topicUpdateQueries
-                .updateTopicAvatarModel(
-                    newAvatarModel = newAvatarModel,
-                    updatedAt = now,
-                    topicId = topicId,
-                    triggerUserId = userId,
-                    adminRoleValue = TopicMemberRole.Admin,
-                )
-                .value
-        rowsAffected > 0L
-      }
+  ): Boolean = dbRunner.write {
+    val now = System.currentTimeMillis()
+    val rowsAffected =
+        database.topicUpdateQueries
+            .updateTopicAvatarModel(
+                newAvatarModel = newAvatarModel,
+                updatedAt = now,
+                topicId = topicId,
+                triggerUserId = userId,
+                adminRoleValue = TopicMemberRole.Admin,
+            )
+            .value
+    rowsAffected > 0L
+  }
 
   override suspend fun updateTopicBackground(
       userId: UserId,
       topicId: TopicId,
       background: String?,
-  ): Boolean =
-      withContext(dispatcher) {
-        val now = System.currentTimeMillis()
-        val rowsAffected =
-            database.topicUpdateQueries
-                .updateTopicPersonalBackground(
-                    newBackground = background,
-                    updatedAt = now,
-                    topicId = topicId,
-                    triggerUserId = userId,
-                )
-                .value
-        rowsAffected > 0L
-      }
+  ): Boolean = dbRunner.write {
+    val now = System.currentTimeMillis()
+    val rowsAffected =
+        database.topicUpdateQueries
+            .updateTopicPersonalBackground(
+                newBackground = background,
+                updatedAt = now,
+                topicId = topicId,
+                triggerUserId = userId,
+            )
+            .value
+    rowsAffected > 0L
+  }
 
   override suspend fun pinTopic(userId: UserId, topicId: TopicId, pinned: Boolean): Boolean =
-      withContext(dispatcher) {
+      dbRunner.write {
         val now = System.currentTimeMillis()
         val rowsAffected =
             database.topicUpdateQueries
@@ -242,40 +230,38 @@ constructor(
       userId: UserId,
       topicId: TopicId,
       archived: Boolean,
-  ): Boolean =
-      withContext(dispatcher) {
-        val rowsAffected =
-            database.topicUpdateQueries
-                .updateTopicArchived(
-                    newArchived = archived,
-                    updatedAt = Clock.System.now().toEpochMilliseconds(),
-                    topicId = topicId,
-                    triggerUserId = userId,
-                    adminRoleValue = TopicMemberRole.Admin,
-                )
-                .value
-        rowsAffected > 0L
-      }
+  ): Boolean = dbRunner.write {
+    val rowsAffected =
+        database.topicUpdateQueries
+            .updateTopicArchived(
+                newArchived = archived,
+                updatedAt = Clock.System.now().toEpochMilliseconds(),
+                topicId = topicId,
+                triggerUserId = userId,
+                adminRoleValue = TopicMemberRole.Admin,
+            )
+            .value
+    rowsAffected > 0L
+  }
 
-  override suspend fun deleteTopic(userId: UserId, topicId: TopicId): Boolean =
-      withContext(dispatcher) {
-        val rowsAffected =
-            database.topicQueries
-                .deleteTopic(
-                    topicId = topicId,
-                    triggerUserId = userId,
-                    adminRoleValue = TopicMemberRole.Admin,
-                )
-                .value
-        rowsAffected > 0L
-      }
+  override suspend fun deleteTopic(userId: UserId, topicId: TopicId): Boolean = dbRunner.write {
+    val rowsAffected =
+        database.topicQueries
+            .deleteTopic(
+                topicId = topicId,
+                triggerUserId = userId,
+                adminRoleValue = TopicMemberRole.Admin,
+            )
+            .value
+    rowsAffected > 0L
+  }
 
   override suspend fun getMessageBasicDraft(userId: UserId, topicId: TopicId): MessageBasicDraft? =
-      withContext(dispatcher) {
+      dbRunner.read {
         val entity =
             database.topicSelectQueries
                 .getMessageBasicDraft(topicId = topicId, userId = userId)
-                .executeAsOneOrNull() ?: return@withContext null
+                .executeAsOneOrNull() ?: return@read null
         buildMessageBasicDraft(
             quotedMessageId = entity.draft_quoted_message_id,
             text = entity.draft_text_content,
@@ -283,7 +269,7 @@ constructor(
       }
 
   override suspend fun getMessageVoiceDraft(userId: UserId, topicId: TopicId): LoadedVoiceDraft =
-      withContext(dispatcher) {
+      dbRunner.read {
         val entityResult =
             database.topicSelectQueries
                 .getMessageVoiceDraft(topicId = topicId, userId = userId)
@@ -296,51 +282,48 @@ constructor(
       userId: UserId,
       topicId: TopicId,
       quotedMessageId: MessageId?,
-  ): Boolean =
-      withContext(dispatcher) {
-        database.topicUpdateQueries
-            .updateTopicMessageDraftQuotedMessageId(
-                quotedMessageId,
-                topicId = topicId,
-                triggerUserId = userId,
-            )
-            .value > 0L
-      }
+  ): Boolean = dbRunner.write {
+    database.topicUpdateQueries
+        .updateTopicMessageDraftQuotedMessageId(
+            quotedMessageId,
+            topicId = topicId,
+            triggerUserId = userId,
+        )
+        .value > 0L
+  }
 
   override suspend fun setMessageDraftVoiceContent(
       userId: UserId,
       topicId: TopicId,
       draft: VoiceDraft?,
-  ): Boolean =
-      withContext(dispatcher) {
-        val wrapperValue =
-            when (draft) {
-              null -> null
-              is VoiceDraft -> Result.success(draft.toEntity())
-            }
-        database.topicUpdateQueries
-            .updateTopicMessageDraftVoice(
-                wrapperValue,
-                topicId = topicId,
-                triggerUserId = userId,
-            )
-            .value > 0L
-      }
+  ): Boolean = dbRunner.write {
+    val wrapperValue =
+        when (draft) {
+          null -> null
+          is VoiceDraft -> Result.success(draft.toEntity())
+        }
+    database.topicUpdateQueries
+        .updateTopicMessageDraftVoice(
+            wrapperValue,
+            topicId = topicId,
+            triggerUserId = userId,
+        )
+        .value > 0L
+  }
 
   override suspend fun setMessageDraftTextContent(
       userId: UserId,
       topicId: TopicId,
       draft: String?,
-  ): Boolean =
-      withContext(dispatcher) {
-        database.topicUpdateQueries
-            .updateTopicMessageDraftText(
-                newText = draft,
-                topicId = topicId,
-                triggerUserId = userId,
-            )
-            .value > 0L
-      }
+  ): Boolean = dbRunner.write {
+    database.topicUpdateQueries
+        .updateTopicMessageDraftText(
+            newText = draft,
+            topicId = topicId,
+            triggerUserId = userId,
+        )
+        .value > 0L
+  }
 
   override fun syncUpdateTopicLastReadMessageId(
       userId: UserId,
@@ -355,15 +338,14 @@ constructor(
           )
           .value > 0L
 
-  override suspend fun markTopicAsRead(userId: UserId, topicId: TopicId): Boolean =
-      withContext(dispatcher) {
-        database.topicUpdateQueries
-            .markTopicAsRead(
-                topicId = topicId,
-                userId = userId,
-            )
-            .value > 0L
-      }
+  override suspend fun markTopicAsRead(userId: UserId, topicId: TopicId): Boolean = dbRunner.write {
+    database.topicUpdateQueries
+        .markTopicAsRead(
+            topicId = topicId,
+            userId = userId,
+        )
+        .value > 0L
+  }
 
   private fun TopicEntity.toDomain() =
       Topic(
@@ -458,6 +440,6 @@ constructor(
               Timber.w(e, "VoiceDraft: parse JSON failed")
             }
             .getOrNull() ?: return LoadedVoiceDraft.Corrupted.Json
-    return voiceEntity.toLoadedVoiceDraft(draftPathUseCase, userId)
+    return voiceEntity.toLoadedVoiceDraft(voiceDraftPathPolicy, userId)
   }
 }

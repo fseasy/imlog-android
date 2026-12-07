@@ -44,11 +44,11 @@ constructor(
               topicId = topicId,
               item =
                   PendingAttachmentInitItem(
-                      srcPath = null, // 语音草稿直接位于 internal cache，无外部 srcPath
-                      initialCachePath = detail.filePath,
-                      messageTimestamp = messageTimestamp,
-                      messageType = MessageType.Voice,
-                      fileMetadata = metadata,
+                    externalPickedPath = null, // 语音草稿直接位于 internal cache，无外部 srcPath
+                    internalCachePath = detail.filePath,
+                    messageTimestamp = messageTimestamp,
+                    messageType = MessageType.Voice,
+                    fileMetadata = metadata,
                   ),
           )
         } catch (e: CancellationException) {

@@ -202,6 +202,8 @@ object UriPathUtil {
    * Check whether target path exists and is accessible. Note: returns false on IO/permission
    * errors; use [findSAFUri] if you need to distinguish [FindUriResult.NotFound] from
    * [FindUriResult.Error].
+   *
+   * Main-thread safe!
    */
   suspend fun exists(
       context: Context,

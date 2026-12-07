@@ -56,14 +56,14 @@ sealed interface MessageContent {
   ) : Playable
 
   data class Audio(
-      val displayFilename: String,
+      val displayFilename: LoadedDisplayName,
       val mimeType: String,
       override val duration: Duration,
       override val waveform: Waveform,
   ) : Playable
 
   data class GenericFile(
-      val displayFilename: String,
+      val displayFilename: LoadedDisplayName,
       val mimeType: String,
       val fileByteSize: Long,
   ) : MessageContent
@@ -71,3 +71,4 @@ sealed interface MessageContent {
 
 fun MessageContent.WithThumbnail.aspectRatio() =
     if (width > 0 && height > 0) width.toFloat() / height else 1f
+

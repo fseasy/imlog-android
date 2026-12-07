@@ -19,6 +19,7 @@ import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
 import top.fseasy.imlog.domain.repository.StorageRepository
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.AttachmentInitialSourcePath
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CleanupUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyFileAndUpdateDbUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.InitializeAttachmentMessagesUseCase
@@ -29,7 +30,7 @@ private const val RESOLVE_METADATA_CONCURRENCY = 4
 private const val COPY_TO_CACHE_CONCURRENCY = 2
 
 data class PickedAttachmentInput(
-    val srcPath: StoragePathModel,
+    val path: StoragePathModel.Shared,
     /** 如果明确知道来自某种特定选择器（如仅图片）可传入；传 null 或 GenericFile 会自动嗅探实际类型 */
     val hintMessageType: MessageType.Attachment? = null,
 )
@@ -129,7 +130,7 @@ class SendPickedAttachmentsUseCase(
           null,
           MessageType.GenericFile,
           -> {
-            storageRepository.getMimetypeOrNull(input.srcPath)?.let(::fileMimeTypeToMessageType)
+            storageRepository.getMimetypeOrNull(input.path)?.let(::fileMimeTypeToMessageType)
                 ?: MessageType.GenericFile
           }
           else -> hint
@@ -138,17 +139,16 @@ class SendPickedAttachmentsUseCase(
     val metadata =
         getMetadataOrNullBasedOnMessageType(
             repository = storageRepository,
-            path = input.srcPath,
+            path = input.path,
             messageType = renderType,
         )
             ?: run {
-              Timber.w("Failed to resolve metadata for ${input.srcPath}, type=$renderType")
+              Timber.w("Failed to resolve metadata for ${input.path}, type=$renderType")
               return null
             }
 
     return PendingAttachmentInitItem(
-        srcPath = input.srcPath,
-        initialCachePath = null,
+        sourcePath = AttachmentInitialSourcePath.ExternalPicked(input.path),
         messageTimestamp = messageTimestamp,
         messageType = renderType,
         fileMetadata = metadata,
@@ -159,7 +159,13 @@ class SendPickedAttachmentsUseCase(
       record: InitializedAttachmentRecord,
       userId: UserId,
   ) {
-    val srcPath = record.item.srcPath ?: return
+    val srcPath = (record.item.sourcePath as? AttachmentInitialSourcePath.ExternalPicked)?.path
+    if (srcPath == null) {
+      Timber.w(
+          "In SendPickedAttachment, src path isn't a valid external-picked value: ${record.item.sourcePath}",
+      )
+      return
+    }
     val result =
         copyFileAndUpdateDbUseCase.copySrcToInternalCache(
             messageId = record.messageId,

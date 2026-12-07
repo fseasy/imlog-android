@@ -6,7 +6,7 @@ import top.fseasy.imlog.domain.model.UserId
 
 data class MessageSender(
     val id: UserId,
-    val name: String,
+    val name: LoadedUsername,
     val avatarModel: UserAvatarModel,
 )
 

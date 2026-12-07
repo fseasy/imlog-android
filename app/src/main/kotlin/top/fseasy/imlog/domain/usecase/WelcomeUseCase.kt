@@ -2,7 +2,7 @@ package top.fseasy.imlog.domain.usecase
 
 import timber.log.Timber
 import top.fseasy.imlog.domain.model.AvatarModel
-import top.fseasy.imlog.domain.model.RetryModel
+import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.TopicAvatarModel
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.DbRunner
@@ -40,7 +40,7 @@ constructor(
     val avatar: TopicAvatarModel = AvatarModel.Preset.random()
     return runCatching {
           // 1. create new topic 2. mark first topic created
-          dbRunner.runTransactionInIOThread(retry = RetryModel.OnAnyException) {
+          dbRunner.runTransactionInIOThread(retry = DbRetryModel.OnAnyException) {
             topicRepository.syncCreateNewTopic(
               creatorId = userId,
               name = name,
@@ -66,7 +66,7 @@ constructor(
    * No exception will be thrown. Use the Result to know if it's success, as well as the exception.
    */
   suspend fun markWelcomeShown(userId: UserId): Result<Unit> = runCatching {
-    dbRunner.runInIoThread(retry = RetryModel.OnAnyException) {
+    dbRunner.runInIoThread(retry = DbRetryModel.OnAnyException) {
       val markSuccess = userRepository.syncMarkAppInitWelcomeShown(userId)
       if (!markSuccess) {
         throw IllegalStateException("mark welcome-shown didn't find any records")

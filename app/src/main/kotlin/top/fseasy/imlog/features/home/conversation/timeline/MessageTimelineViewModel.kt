@@ -21,7 +21,7 @@ import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.navigation.MainScreen
 import top.fseasy.imlog.ui.util.ImTimeUtils
 import top.fseasy.imlog.ui.util.toLocaleEpochDays
@@ -30,11 +30,11 @@ import top.fseasy.imlog.ui.util.toLocaleEpochDays
 class MessageTimelineViewModel
 @Inject
 constructor(
-    savedStateHandle: SavedStateHandle,
-    private val userRepository: UserRepository,
-    private val messageRepository: MessageRepository,
-    private val storagePathUseCase: StoragePathUseCase,
-    @param:ApplicationContext private val context: Context,
+  savedStateHandle: SavedStateHandle,
+  private val userRepository: UserRepository,
+  private val messageRepository: MessageRepository,
+  private val storagePathPolicy: StoragePathPolicy,
+  @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
   val topicId: TopicId = TopicId(savedStateHandle.toRoute<MainScreen.Conversation>().topicId)
 
@@ -48,10 +48,10 @@ constructor(
               pagingTimelineMessage.map { timelineMessage ->
                 val messageUiModel =
                     timelineMessage.toUiModel(
-                        signInUserId = state.userId,
-                        topicId = topicId,
-                        storagePathUseCase = storagePathUseCase,
-                        context = context,
+                      signInUserId = state.userId,
+                      topicId = topicId,
+                      storagePathUseCase = storagePathPolicy,
+                      context = context,
                     )
                 // NOTE: needs the `as` to cast to the base type, or will get error
                 TimelineItemUiModel.MessageItem(messageUiModel) as TimelineItemUiModel

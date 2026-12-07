@@ -31,7 +31,7 @@ import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.ui.model.AvatarUiModel
 import top.fseasy.imlog.ui.model.TaskExecuteWithDefaultState
@@ -59,12 +59,12 @@ sealed interface CreateTopicEffect {
 class CreateTopicViewModel
 @Inject
 constructor(
-    userRepository: UserRepository,
-    private val topicRepository: TopicRepository,
-    private val storagePathUseCase: StoragePathUseCase,
-    private val storageRepository: StorageRepository,
-    @param:ApplicationContext private val context: Context,
-    @ApplicationIoScope applicationIoScope: CoroutineScope,
+  userRepository: UserRepository,
+  private val topicRepository: TopicRepository,
+  private val storagePathPolicy: StoragePathPolicy,
+  private val storageRepository: StorageRepository,
+  @param:ApplicationContext private val context: Context,
+  @ApplicationIoScope applicationIoScope: CoroutineScope,
 ) : ViewModel() {
   private val _tempFileCleaner = TempFileCleaner(applicationIoScope).also(::addCloseable)
 
@@ -89,7 +89,7 @@ constructor(
               // Move = Copy + delete (it's dural write)
               val tempPath = avatarUiModel.path
               val targetPath =
-                  storagePathUseCase.buildTopicAvatarStoragePath(userId, filename = tempPath.name)
+                  storagePathPolicy.buildTopicAvatarStoragePath(userId, filename = tempPath.name)
               val copyResult =
                   storageRepository.copyFile(
                       AbsolutePathModel.AppPathModel(tempPath.toAppPath()),
@@ -148,12 +148,12 @@ constructor(
     }
     launchWithUid { uid ->
       val filename =
-          storagePathUseCase.buildTimestampedFilename(
+          storagePathPolicy.buildTimestampedFilename(
               Clock.System.now(),
               "topic_avatar_${uid.value}${avatarOutputFormat.filenameSuffix}",
           )
       val path =
-          storagePathUseCase.buildTemporaryCacheFileStoragePath(userId = uid, filename = filename)
+          storagePathPolicy.buildTemporaryCacheFileStoragePath(userId = uid, filename = filename)
 
       val result =
           storageRepository.copyFile(

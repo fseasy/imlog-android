@@ -39,22 +39,22 @@ import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.CommitOnRecordingSuccessResult
 import top.fseasy.imlog.domain.usecase.composer.VoiceDraftUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendVoiceMessageUseCase
-import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.features.home.conversation.ConversationUiEvent
 
 /** manage voice composer state */
 class VoiceComposerStateHolder(
-    private val topicId: TopicId,
-    private val userId: UserId,
-    private val storageRepository: StorageRepository,
-    private val topicRepository: TopicRepository,
-    private val sendVoiceMessageUseCase: SendVoiceMessageUseCase,
-    private val draftPathUseCase: VoiceDraftPathUseCase,
-    draftAudioProcessor: VoiceDraftAudioProcessor,
-    private val coordinator: VoiceRecordingCoordinator,
-    private val onSendUiEvent: (ConversationUiEvent) -> Unit,
-    private val viewModelScope: CoroutineScope, // 由 ComposerViewModel 的 viewModelScope 注入
-    private val appScope:
+  private val topicId: TopicId,
+  private val userId: UserId,
+  private val storageRepository: StorageRepository,
+  private val topicRepository: TopicRepository,
+  private val sendVoiceMessageUseCase: SendVoiceMessageUseCase,
+  private val draftPathUseCase: VoiceDraftPathPolicy,
+  draftAudioProcessor: VoiceDraftAudioProcessor,
+  private val coordinator: VoiceRecordingCoordinator,
+  private val onSendUiEvent: (ConversationUiEvent) -> Unit,
+  private val viewModelScope: CoroutineScope, // 由 ComposerViewModel 的 viewModelScope 注入
+  private val appScope:
         CoroutineScope, // App level scope, used for launching cancel/stop, saving draft
 ) : AutoCloseable {
   private val draftUseCase =

@@ -28,7 +28,7 @@ enum class InternalStorageRootSource {
  * - in Domain level
  * - in db: avoid storage-media migration that happens in legacy android.
  *
- * @see top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase to know the storage choose
+ * @see top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy to know the storage choose
  *   reason
  * @see top.fseasy.imlog.data.mapper SharedPathMapper.kt
  */

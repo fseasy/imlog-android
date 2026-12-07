@@ -1,24 +1,36 @@
 package top.fseasy.imlog.domain.repository
 
-import top.fseasy.imlog.domain.model.RetryModel
+import top.fseasy.imlog.domain.model.DbRetryModel
 
 interface DbRunner {
-  /**
-   * It will wrap all the db operation (within the block param) to a
-   * 1. `db.transaction`
-   * 2. withContext(IO)
-   * 3. retry block (depends on the RetryModel)
-   *
-   * @param block it should be a serials of sync operations (no suspend allowed!)
-   */
-  suspend fun <T> runTransactionInIOThread(retry: RetryModel = RetryModel.None, block: () -> T): T
 
   /**
-   * It will wrap all the db operation (within the block param) to a
-   * 1. withContext(IO)
-   * 2. retry block (depends on the RetryModel)
+   * 并发只读操作（WAL 模式下多线程安全并发，不开启事务）。 适用于所有 SELECT 查询。
    *
-   * @param block it should be a serials of sync operations (no suspend allowed!)
+   * rule: 内部操作都在 Dispacters.IO 下操作
    */
-  suspend fun <T> runInIoThread(retry: RetryModel = RetryModel.None, block: () -> T): T
+  suspend fun <T> read(
+      retry: DbRetryModel = DbRetryModel.None,
+      block: () -> T,
+  ): T
+
+  /**
+   * 单条写操作（走单写队列串行执行，不显式开启事务）。 适用于单条 insert / update / delete。
+   *
+   * rule: 内部操作都在 Dispacters.IO 下操作
+   */
+  suspend fun <T> write(
+      retry: DbRetryModel = DbRetryModel.AllRetriable,
+      block: () -> T,
+  ): T
+
+  /**
+   * 事务写操作（走单写队列串行执行 + 开启 SQLDelight 事务）。 适用于批量插入、多表联动修改等需要原子性的写操作。
+   *
+   * rule: 内部操作都在 Dispacters.IO 下操作
+   */
+  suspend fun <T> writeTransaction(
+      retry: DbRetryModel = DbRetryModel.AllRetriable,
+      block: () -> T,
+  ): T
 }

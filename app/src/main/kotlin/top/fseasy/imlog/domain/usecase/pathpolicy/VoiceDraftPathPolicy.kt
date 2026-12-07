@@ -1,6 +1,5 @@
 package top.fseasy.imlog.domain.usecase.pathpolicy
 
-import javax.inject.Inject
 import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.UserId
@@ -11,11 +10,9 @@ import top.fseasy.imlog.domain.model.UserId
  *
  * NOT singleton yet as it's relatively not-common.
  */
-class VoiceDraftPathUseCase
-@Inject
-constructor(
-    private val attachmentPathUseCase: AttachmentPathUseCase,
-    private val storagePathUseCase: StoragePathUseCase,
+class VoiceDraftPathPolicy(
+    private val attachmentPathPolicy: AttachmentPathPolicy,
+    private val storagePathPolicy: StoragePathPolicy,
 ) {
   /**
    * VoiceDraft file location follows the attachment path rule. Since it's related to the attachment
@@ -27,21 +24,21 @@ constructor(
       audioFileExtension: String,
   ): StoragePathModel.Internal {
     val filename =
-        attachmentPathUseCase.generateInternalFilename(
+        attachmentPathPolicy.generateInternalFilename(
             messageTimestamp,
             "voice${audioFileExtension}",
         )
-    return attachmentPathUseCase.generateInternalCachePath(userId, filename)
+    return attachmentPathPolicy.generateInternalCachePath(userId, filename)
   }
 
   fun restoreDraftPath(userId: UserId, filename: String) =
-      attachmentPathUseCase.generateInternalCachePath(userId, filename)
+      attachmentPathPolicy.generateInternalCachePath(userId, filename)
 
   /**
    * We just copy(move) the broken audio to the shared storage, so user can keep it by themselves.
    */
   fun newQuarantinePath(userId: UserId, filename: String): StoragePathModel.Shared {
-    return storagePathUseCase.buildQuarantinePath(userId, filename)
+    return storagePathPolicy.buildQuarantinePath(userId, filename)
   }
 
   companion object {

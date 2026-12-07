@@ -7,7 +7,7 @@ import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.ResourceProvider
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.StringResId
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
@@ -26,7 +26,7 @@ class InitializeUserStorageUseCase
 @Inject
 constructor(
   private val resourceProvider: ResourceProvider,
-  private val storagePathUseCase: StoragePathUseCase,
+  private val storagePathPolicy: StoragePathPolicy,
   private val storageRepository: StorageRepository,
 ) {
 
@@ -58,8 +58,8 @@ constructor(
             // Don't know what's user selection. Set this to trigger subdirectory creation.
             defaultName = "unknown",
         )
-    if (storagePathUseCase.needsSubDirForActualSharedStorageRoot(dirName)) {
-      val rootDirName = storagePathUseCase.defaultSharedStorageRootDirName
+    if (storagePathPolicy.needsSubDirForActualSharedStorageRoot(dirName)) {
+      val rootDirName = storagePathPolicy.defaultSharedStorageRootDirName
       val createdUri =
           storageRepository.mkdirs(
               StoragePathModel.Shared(
@@ -90,7 +90,7 @@ constructor(
             On $formattedDate
         """
             .trimIndent()
-    val markerPath = storagePathUseCase.buildSharedStorageRootMarkerFilePath(userId)
+    val markerPath = storagePathPolicy.buildSharedStorageRootMarkerFilePath(userId)
     storageRepository.writeFile(
         StoragePathModel.Shared(
             markerPath.fullRelativePath,

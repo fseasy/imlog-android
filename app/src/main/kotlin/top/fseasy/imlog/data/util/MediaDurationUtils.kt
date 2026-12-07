@@ -18,43 +18,44 @@ import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.media.audio.AdtsFrameParser
 
 object MediaDurationUtils {
-
-  private const val DEFAULT_DURATION_MS = 0L
-
   // ==========================================
   // File APIs
   // ==========================================
 
+  /** Main-thread safe. */
   suspend fun getDuration(file: File): Duration {
-    return getDurationOrNull(file) ?: DEFAULT_DURATION_MS.milliseconds
+    return getDurationOrNull(file) ?: Duration.ZERO
   }
 
+  /** Main-thread safe. */
   suspend fun getDurationOrNull(file: File): Duration? =
-    withContext(Dispatchers.IO) {
-      if (!file.exists() || !file.isFile) return@withContext null
+      withContext(Dispatchers.IO) {
+        if (!file.exists() || !file.isFile) return@withContext null
 
-      // 1. Primary: MediaMetadataRetriever
-      syncGetDurationFromRetriever { retriever ->
-        retriever.setDataSource(file.absolutePath)
+        // 1. Primary: MediaMetadataRetriever
+        syncGetDurationFromRetriever { retriever ->
+          retriever.setDataSource(file.absolutePath)
+        }
+            // 2. Secondary Fallback: MediaExtractor
+            ?: syncGetDurationFromExtractor { extractor ->
+              extractor.setDataSource(file.absolutePath)
+            }
+            // 3. Final Fallback: 针对无头 ADTS 文件的极速跳帧扫描
+            ?: file.inputStream().use { stream ->
+              syncGetDurationFromAdtsStream(stream)
+            }
       }
-      // 2. Secondary Fallback: MediaExtractor
-        ?: syncGetDurationFromExtractor { extractor ->
-          extractor.setDataSource(file.absolutePath)
-        }
-        // 3. Final Fallback: 针对无头 ADTS 文件的极速跳帧扫描
-        ?: file.inputStream().use { stream ->
-          syncGetDurationFromAdtsStream(stream)
-        }
-    }
 
   // ==========================================
   // Uri APIs
   // ==========================================
 
+  /** Main-thread safe. */
   suspend fun getDuration(context: Context, uri: Uri): Duration {
-    return getDurationOrNull(context, uri) ?: DEFAULT_DURATION_MS.milliseconds
+    return getDurationOrNull(context, uri) ?: Duration.ZERO
   }
 
+  /** Main-thread safe. */
   suspend fun getDurationOrNull(context: Context, uri: Uri): Duration? {
     return withContext(Dispatchers.IO) {
       syncGetDurationFromContentResolver(context, uri)
@@ -62,17 +63,17 @@ object MediaDurationUtils {
   }
 
   suspend fun getDurationWithReadingFileOrNull(context: Context, uri: Uri): Duration? =
-    withContext(Dispatchers.IO) {
-      syncGetDurationFromRetriever { retriever ->
-        retriever.setDataSource(context, uri)
+      withContext(Dispatchers.IO) {
+        syncGetDurationFromRetriever { retriever ->
+          retriever.setDataSource(context, uri)
+        }
+            ?: syncGetDurationFromExtractor { extractor ->
+              extractor.setDataSource(context, uri, null)
+            }
+            ?: context.contentResolver.openInputStream(uri)?.use { stream ->
+              syncGetDurationFromAdtsStream(stream)
+            }
       }
-        ?: syncGetDurationFromExtractor { extractor ->
-          extractor.setDataSource(context, uri, null)
-        }
-        ?: context.contentResolver.openInputStream(uri)?.use { stream ->
-          syncGetDurationFromAdtsStream(stream)
-        }
-    }
 
   // ==========================================
   // Shared Internal Helpers
@@ -98,7 +99,7 @@ object MediaDurationUtils {
   }
 
   private fun syncGetDurationFromRetriever(
-    setDataSource: (MediaMetadataRetriever) -> Unit
+      setDataSource: (MediaMetadataRetriever) -> Unit,
   ): Duration? {
     val retriever = MediaMetadataRetriever()
     return try {
@@ -140,10 +141,7 @@ object MediaDurationUtils {
     }
   }
 
-  /**
-   * 兜底第三防线：纯字节快速跳帧解析（只读头，不走解码器）
-   * 严格确保末尾不完整残帧不计入总时长。
-   */
+  /** 兜底第三防线：纯字节快速跳帧解析（只读头，不走解码器） 严格确保末尾不完整残帧不计入总时长。 */
   private fun syncGetDurationFromAdtsStream(inputStream: InputStream): Duration? {
     return try {
       val bufferedStream = inputStream.buffered(8192)
@@ -157,15 +155,17 @@ object MediaDurationUtils {
         val read = readFully(bufferedStream, headerBytes, AdtsFrameParser.MIN_HEADER_SIZE)
         if (read < AdtsFrameParser.MIN_HEADER_SIZE) break
 
-        val frame = AdtsFrameParser.parseHeader(headerBytes) ?: if (totalFrames == 0L) {
-          // 尚未进入有效帧流：向后滑动 1 字节寻找同步字（跳过文件头杂质）
-          bufferedStream.reset()
-          if (bufferedStream.read() == -1) break
-          continue
-        } else {
-          // 已经在正常帧流中却失去同步：说明到达损坏尾部，立即终止
-          break
-        }
+        val frame =
+            AdtsFrameParser.parseHeader(headerBytes)
+                ?: if (totalFrames == 0L) {
+                  // 尚未进入有效帧流：向后滑动 1 字节寻找同步字（跳过文件头杂质）
+                  bufferedStream.reset()
+                  if (bufferedStream.read() == -1) break
+                  continue
+                } else {
+                  // 已经在正常帧流中却失去同步：说明到达损坏尾部，立即终止
+                  break
+                }
 
         val payloadToSkip = (frame.frameLength - AdtsFrameParser.MIN_HEADER_SIZE).toLong()
         if (!skipExact(bufferedStream, payloadToSkip)) {
@@ -202,10 +202,7 @@ object MediaDurationUtils {
     return totalRead
   }
 
-  /**
-   * 精确跳过 [bytesToSkip] 个字节。
-   * 通过读取最后一个字节，规避 FileInputStream.skip() 底层 lseek 越过 EOF 仍返回正数的问题。
-   */
+  /** 精确跳过 [bytesToSkip] 个字节。 通过读取最后一个字节，规避 FileInputStream.skip() 底层 lseek 越过 EOF 仍返回正数的问题。 */
   private fun skipExact(stream: InputStream, bytesToSkip: Long): Boolean {
     if (bytesToSkip <= 0L) return true
     var remaining = bytesToSkip

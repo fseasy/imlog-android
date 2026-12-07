@@ -11,15 +11,15 @@ import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.service.AudioRemuxService
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
 
 private const val MIME_TYPE_AUDIO_MP4 = "audio/mp4"
 
 class RemuxVoiceAudioUseCase(
-    private val audioRemuxService: AudioRemuxService,
-    private val storageRepository: StorageRepository,
-    private val attachmentPathUseCase: AttachmentPathUseCase,
-    private val messageRepository: MessageRepository,
+  private val audioRemuxService: AudioRemuxService,
+  private val storageRepository: StorageRepository,
+  private val attachmentPathPolicy: AttachmentPathPolicy,
+  private val messageRepository: MessageRepository,
 ) {
 
   suspend operator fun invoke(
@@ -40,8 +40,8 @@ class RemuxVoiceAudioUseCase(
 
     val targetDisplayName = replaceExtensionWithM4a(currentDisplayName)
     val m4aCacheFilename =
-        attachmentPathUseCase.generateInternalFilename(messageTimestamp, targetDisplayName)
-    val m4aCachePath = attachmentPathUseCase.generateInternalCachePath(userId, m4aCacheFilename)
+        attachmentPathPolicy.generateInternalFilename(messageTimestamp, targetDisplayName)
+    val m4aCachePath = attachmentPathPolicy.generateInternalCachePath(userId, m4aCacheFilename)
 
     try {
       val srcAbsPath = storageRepository.resolvePathOrThrow(currentCachePath).last()

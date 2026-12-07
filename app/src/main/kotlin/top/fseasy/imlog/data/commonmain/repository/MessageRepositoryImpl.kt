@@ -1,6 +1,5 @@
-package top.fseasy.imlog.data.repository
+package top.fseasy.imlog.data.commonmain.repository
 
-import android.content.Context
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
@@ -8,43 +7,34 @@ import androidx.paging.map
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOne
 import app.cash.sqldelight.paging3.QueryPagingSource
-import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.time.Instant
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
+import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.mapper.toDto
-import top.fseasy.imlog.data.repository.entitymapper.toDomain
-import top.fseasy.imlog.data.util.retryOnAnyException
+import top.fseasy.imlog.data.commonmain.repository.entitymapper.toDomain
 import top.fseasy.imlog.domain.media.AttachmentFile
+import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AttachmentMetadata
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
 import top.fseasy.imlog.domain.repository.AttachmentMimeTypeMeta
 import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
-import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states as FileProcessingTaskStateEntity
+import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states as AttachmentProcessingTaskStateEntity
 import top.fseasy.imlog.sqldelight.Messages as MessageEntity
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 
-@Singleton
-class MessageRepositoryImpl
-@Inject
-constructor(
-    @param:ApplicationContext val context: Context,
+class MessageRepositoryImpl(
     private val database: SqlDelightDb,
-    private val dispatcher: CoroutineDispatcher,
-    private val pathPolicy: AttachmentPathUseCase,
+    private val dbRunner: SqlDelightRunner,
+    private val attachmentPathPolicy: AttachmentPathPolicy,
 ) : MessageRepository {
 
   /** To render the timeline message list. */
@@ -58,7 +48,7 @@ constructor(
                 QueryPagingSource(
                     countQuery = database.messagePagingQueries.getTopicMessageCount(topicId),
                     transacter = database.messagePagingQueries,
-                    context = dispatcher,
+                    context = dbRunner.readDbDispatcher,
                     queryProvider = { limit, offset ->
                       database.messagePagingQueries.getPagedMessages(
                           topicId = topicId,
@@ -73,8 +63,7 @@ constructor(
           .map { pagingData ->
             pagingData.map { messageEntity ->
               messageEntity.toDomain(
-                  context = context,
-                  pathPolicy = pathPolicy,
+                  pathPolicy = attachmentPathPolicy,
                   signInUserId = signInUserId,
                   topicId = topicId,
               )
@@ -82,89 +71,89 @@ constructor(
           }
 
   override fun observeStatistics(senderId: UserId): Flow<Statistics> =
-      database.messageStatQueries.statOneUserUsage(senderId).asFlow().mapToOne(dispatcher).map {
-        Statistics(totalDays = it.total_days, totalMessages = it.total_messages)
-      }
+      database.messageStatQueries
+          .statOneUserUsage(senderId)
+          .asFlow()
+          .mapToOne(dbRunner.readDbDispatcher)
+          .map {
+            Statistics(totalDays = it.total_days, totalMessages = it.total_messages)
+          }
 
   override suspend fun getAttachmentFileSharedPath(
       messageId: MessageId,
       topicId: TopicId,
       signInUserId: UserId,
-  ): StoragePathModel.Shared? =
-      withContext(dispatcher) {
-        val entity =
-            database.messageQueries.getMessageRawFileStorageKey(messageId).executeAsOneOrNull()
-                ?: return@withContext null
-        val filename = entity.raw_filename ?: return@withContext null
-        pathPolicy.generateSharedPersistPath(
-            signInUserId = signInUserId,
-            topicId = topicId,
-            messageTimestamp = entity.created_at,
-            filename = filename,
-        )
-      }
+  ): StoragePathModel.Shared? = dbRunner.read {
+    val entity =
+        database.messageQueries.getMessageRawFileStorageKey(messageId).executeAsOneOrNull()
+            ?: return@read null
+    val filename = entity.raw_filename ?: return@read null
+    attachmentPathPolicy.generateSharedPersistPath(
+        signInUserId = signInUserId,
+        topicId = topicId,
+        messageTimestamp = entity.created_at,
+        filename = filename,
+    )
+  }
 
   override suspend fun getAttachmentPlaybackMetaSnapshot(
       messageId: MessageId,
       signInUserId: UserId,
-  ): AttachmentFile<AttachmentPlaybackMeta>? =
-      withContext(dispatcher) {
-        val entity =
-            database.messageQueries.getAttachmentPlaybackMeta(messageId).executeAsOneOrNull()
-                ?: return@withContext null
-        entity.toDomain(
-            pathPolicy = pathPolicy,
-            signInUserId = signInUserId,
-        )
-      }
+  ): AttachmentFile<AttachmentPlaybackMeta>? = dbRunner.read {
+    val entity =
+        database.messageQueries.getAttachmentPlaybackMeta(messageId).executeAsOneOrNull()
+            ?: return@read null
+    entity.toDomain(
+        pathPolicy = attachmentPathPolicy,
+        signInUserId = signInUserId,
+    )
+  }
 
   override suspend fun getAttachmentMimeTypeMetaSnapshot(
       messageId: MessageId,
       signInUserId: UserId,
-  ): AttachmentFile<AttachmentMimeTypeMeta>? =
-      withContext(dispatcher) {
-        val entity =
-            database.messageQueries.getAttachmentMimeTypeSnapshot(messageId).executeAsOneOrNull()
-                ?: return@withContext null
+  ): AttachmentFile<AttachmentMimeTypeMeta>? = dbRunner.read {
+    val entity =
+        database.messageQueries.getAttachmentMimeTypeSnapshot(messageId).executeAsOneOrNull()
+            ?: return@read null
 
-        val paths =
-            pathPolicy.resolveMessageAttachmentPathSnapshot(
-                signInUserId = signInUserId,
-                topicId = entity.topic_id,
-                messageTimestamp = entity.created_at,
-                sharedPersistFilename = entity.raw_filename,
-                cacheFilename = entity.internal_cache_filename,
-                fallbackSourcePath = entity.src_temporary_path,
-            ) ?: return@withContext null
-        AttachmentFile(
-            paths = paths,
-            metadata = AttachmentMimeTypeMeta(mimeType = entity.mime_type),
-        )
-      }
+    val paths =
+        attachmentPathPolicy.resolveMessageAttachmentPathSnapshot(
+            signInUserId = signInUserId,
+            topicId = entity.topic_id,
+            messageTimestamp = entity.created_at,
+            sharedPersistFilename = entity.raw_filename,
+            cacheFilename = entity.internal_cache_filename,
+            fallbackSourcePath = entity.src_temporary_path,
+        ) ?: return@read null
+    AttachmentFile(
+        paths = paths,
+        metadata = AttachmentMimeTypeMeta(mimeType = entity.mime_type),
+    )
+  }
 
   override suspend fun getAttachmentPathSnapshot(
       messageId: MessageId,
       signInUserId: UserId,
-  ) =
-      withContext(dispatcher) {
-        val entity =
-            database.messageQueries.getAttachmentPathSnapshot(messageId).executeAsOneOrNull()
-                ?: return@withContext null
+  ) = dbRunner.read {
+    val entity =
+        database.messageQueries.getAttachmentPathSnapshot(messageId).executeAsOneOrNull()
+            ?: return@read null
 
-        val paths =
-            pathPolicy.resolveMessageAttachmentPathSnapshot(
-                signInUserId = signInUserId,
-                topicId = entity.topic_id,
-                messageTimestamp = entity.created_at,
-                sharedPersistFilename = entity.raw_filename,
-                cacheFilename = entity.internal_cache_filename,
-                fallbackSourcePath = entity.src_temporary_path,
-            ) ?: return@withContext null
-        AttachmentFile(
-            paths = paths,
-            metadata = Unit,
-        )
-      }
+    val paths =
+        attachmentPathPolicy.resolveMessageAttachmentPathSnapshot(
+            signInUserId = signInUserId,
+            topicId = entity.topic_id,
+            messageTimestamp = entity.created_at,
+            sharedPersistFilename = entity.raw_filename,
+            cacheFilename = entity.internal_cache_filename,
+            fallbackSourcePath = entity.src_temporary_path,
+        ) ?: return@read null
+    AttachmentFile(
+        paths = paths,
+        metadata = Unit,
+    )
+  }
 
   override fun syncInsertInitialAttachmentMessage(
       topicId: TopicId,
@@ -189,15 +178,16 @@ constructor(
 
   override fun syncInsertInitialAttachmentProcessingTaskState(
       messageId: MessageId,
-      srcPath: StoragePathModel,
+      externalPickedPath: StoragePathModel.Shared?,
+      internalCachePath: StoragePathModel.Internal?,
       taskStartTime: Instant,
   ) {
     val initialStateEntity =
-        FileProcessingTaskStateEntity(
+        AttachmentProcessingTaskStateEntity(
             message_id = messageId,
-            src_path = srcPath,
-            internal_cached_filename = null,
-            task_tart_time = taskStartTime.toEpochMilliseconds(),
+            external_picked_filepath = externalPickedPath,
+            internal_cached_filepath = internalCachePath,
+            task_tart_time = taskStartTime,
             error_stage = null,
             error_user_retryable = null,
         )
@@ -227,7 +217,7 @@ constructor(
   }
 
   override suspend fun delete(messageId: MessageId): Boolean =
-      withContext(dispatcher) {
+      dbRunner.write(DbRetryModel.TransientError) {
         database.messageQueries.deleteMessageLogical(id = messageId).value > 0L
       }
 
@@ -235,45 +225,39 @@ constructor(
       messageId: MessageId,
       filename: String?,
   ): Boolean =
-      withContext(dispatcher) {
-        retryOnAnyException {
-          database.messageAttachmentProcessingQueries
-              .setInternalCacheFilename(
-                  internalCachedFilename = filename,
-                  messageId = messageId,
-              )
-              .value > 0L
-        }
+      dbRunner.write(DbRetryModel.TransientError) {
+        database.messageAttachmentProcessingQueries
+            .setInternalCacheFilename(
+                internalCachedFilename = filename,
+                messageId = messageId,
+            )
+            .value > 0L
       }
 
   override suspend fun setAttachmentMessageRawFilename(
       messageId: MessageId,
       filename: String?,
   ): Boolean =
-      withContext(dispatcher) {
-        retryOnAnyException {
-          database.messageQueries
-              .updateMessageRawFilename(
-                  filename = filename,
-                  messageId = messageId,
-              )
-              .value > 0L
-        }
+      dbRunner.write(DbRetryModel.TransientError) {
+        database.messageQueries
+            .updateMessageRawFilename(
+                filename = filename,
+                messageId = messageId,
+            )
+            .value > 0L
       }
 
   override suspend fun setAttachmentMessageThumbnailFilename(
       messageId: MessageId,
       filename: String?,
   ): Boolean =
-      withContext(dispatcher) {
-        retryOnAnyException {
-          database.messageQueries
-              .updateMessageThumbnailFilename(
-                  filename = filename,
-                  messageId = messageId,
-              )
-              .value > 0L
-        }
+      dbRunner.write(DbRetryModel.TransientError) {
+        database.messageQueries
+            .updateMessageThumbnailFilename(
+                filename = filename,
+                messageId = messageId,
+            )
+            .value > 0L
       }
 
   override suspend fun setAttachmentProcessingTaskFail(
@@ -281,27 +265,23 @@ constructor(
       stage: MessageProcessingErrorStage,
       errorUserRetryable: Boolean,
   ) =
-      withContext(dispatcher) {
-        retryOnAnyException {
-          database.messageAttachmentProcessingQueries
-              .updateProcessingError(
-                  errorStage = stage.value,
-                  errorUserRetryable = errorUserRetryable,
-                  messageId = messageId,
-              )
-              .value > 0L
-        }
+      dbRunner.write(DbRetryModel.TransientError) {
+        database.messageAttachmentProcessingQueries
+            .updateProcessingError(
+                errorStage = stage.value,
+                errorUserRetryable = errorUserRetryable,
+                messageId = messageId,
+            )
+            .value > 0L
       }
 
   override suspend fun deleteAttachmentProcessingTaskState(
       messageId: MessageId,
   ) =
-      withContext(dispatcher) {
-        retryOnAnyException {
-          database.messageAttachmentProcessingQueries
-              .deleteAttachmentProcessingState(messageId)
-              .value > 0L
-        }
+      dbRunner.write(DbRetryModel.TransientError) {
+        database.messageAttachmentProcessingQueries
+            .deleteAttachmentProcessingState(messageId)
+            .value > 0L
       }
 
   private fun createInitialAttachmentMessageEntity(

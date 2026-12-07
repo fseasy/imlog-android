@@ -45,8 +45,6 @@ interface MessageRepository {
       signInUserId: UserId,
   ): StoragePathModel.Shared?
 
-
-
   // === getAttachmentXXXMetaSnapshot serials ===
   /**
    * main-thread safe
@@ -97,25 +95,17 @@ interface MessageRepository {
       metadata: AttachmentMetadata,
   ): MessageId
 
-  // 原有 Initialize 方法增加支持批量或保留单条，并把 srcPath 改为可空、支持传入 initialCachePath：
-  fun syncInsertInitialAttachmentProcessingTaskState(
-    messageId: MessageId,
-    srcPath: StoragePathModel?,
-    initialCachePath: StoragePathModel.Internal?,
-    taskStartTime: Instant,
-  )
-
   /**
-   * run IN IO.
+   * 同步 插入一条新的 attachment-procecssign-task state.
    *
-   * @param filename set to null to delete the filed in db
-   * @return if set success (based on affected rows)
-   * @throws Throwable
+   * Not main-thread safe. wrap it in IO threads
    */
-  suspend fun setAttachmentProcessingInternalCacheFilename(
+  fun syncInsertInitialAttachmentProcessingTaskState(
       messageId: MessageId,
-      filename: String?,
-  ): Boolean
+      externalPickedPath: StoragePathModel.Shared?,
+      internalCachePath: StoragePathModel.Internal?,
+      taskStartTime: Instant,
+  )
 
   /**
    * run IN IO.
@@ -130,16 +120,16 @@ interface MessageRepository {
   ): Boolean
 
   suspend fun setAttachmentProcessingInternalCachePath(
-    messageId: MessageId,
-    cachePath: StoragePathModel.Internal,
+      messageId: MessageId,
+      cachePath: StoragePathModel.Internal,
   ): Boolean
 
   /** Voice ADTS -> M4A 后原子更新缓存路径与文件元数据（mimeType / displayName） */
   suspend fun updateVoiceRemuxedMetadataAndCachePath(
-    messageId: MessageId,
-    newCachePath: StoragePathModel.Internal,
-    newMimeType: String,
-    newDisplayName: String,
+      messageId: MessageId,
+      newCachePath: StoragePathModel.Internal,
+      newMimeType: String,
+      newDisplayName: String,
   ): Boolean
 
   /**
@@ -154,7 +144,6 @@ interface MessageRepository {
       filename: String?,
   ): Boolean
 
-
   /**
    * run IN IO. update message_file_processing_task_states db.
    *
@@ -168,7 +157,6 @@ interface MessageRepository {
   ): Boolean
 
   suspend fun getAttachmentProcessingTaskOrNull(messageId: MessageId): AttachmentProcessingTask?
-
 
   suspend fun deleteAttachmentProcessingTaskState(
       messageId: MessageId,

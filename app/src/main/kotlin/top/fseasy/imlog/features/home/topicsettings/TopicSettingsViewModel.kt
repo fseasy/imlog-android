@@ -20,7 +20,7 @@ import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.navigation.MainScreen
 import javax.inject.Inject
 
@@ -28,11 +28,11 @@ import javax.inject.Inject
 class TopicSettingsViewModel
 @Inject
 constructor(
-    savedStateHandle: SavedStateHandle,
-    private val topicRepository: TopicRepository,
-    userRepository: UserRepository,
-    storagePathUseCase: StoragePathUseCase,
-    @param:ApplicationContext private val context: Context,
+  savedStateHandle: SavedStateHandle,
+  private val topicRepository: TopicRepository,
+  userRepository: UserRepository,
+  storagePathPolicy: StoragePathPolicy,
+  @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
   val topicId = TopicId(savedStateHandle.toRoute<MainScreen.TopicSettings>().topicId)
@@ -58,10 +58,10 @@ constructor(
                     userId = preference.userId,
                     topic =
                         buildSettingsTopicUiModel(
-                            storagePathUseCase = storagePathUseCase,
-                            context = context,
-                            topic = topic,
-                            preference = preference,
+                          storagePathPolicy = storagePathPolicy,
+                          context = context,
+                          topic = topic,
+                          preference = preference,
                         ),
                 )
               }

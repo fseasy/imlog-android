@@ -22,7 +22,7 @@ import top.fseasy.imlog.domain.model.VoiceDraftDetail
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.CommitOnRecordingSuccessResult.Success
-import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathPolicy
 
 data class PreparedVoiceDraft(
     val draft: VoiceDraft.Committed?, // 绝对干净：voice 要么 null，要么 Committed
@@ -66,11 +66,11 @@ sealed interface CommitOnRecordingSuccessResult {
 
 /** NOT auto-inject yet. we can uniform it under KMP */
 class VoiceDraftUseCase(
-    private val storageRepository: StorageRepository,
-    private val topicRepository: TopicRepository,
-    private val draftPathUseCase: VoiceDraftPathUseCase,
-    private val outputAudioFileExtension: String,
-    private val audioProcessor: VoiceDraftAudioProcessor,
+  private val storageRepository: StorageRepository,
+  private val topicRepository: TopicRepository,
+  private val draftPathUseCase: VoiceDraftPathPolicy,
+  private val outputAudioFileExtension: String,
+  private val audioProcessor: VoiceDraftAudioProcessor,
 ) {
 
   fun newVoiceDraftPath(userId: UserId, now: Instant = Clock.System.now()) =
@@ -418,7 +418,7 @@ class VoiceDraftUseCase(
       userId: UserId,
   ): StoragePathModel.Shared? {
     // currently we keep the same name
-    val filename = VoiceDraftPathUseCase.getRestorableDraftFilename(brokenPath)
+    val filename = VoiceDraftPathPolicy.getRestorableDraftFilename(brokenPath)
     val quarantinePath = draftPathUseCase.newQuarantinePath(userId, filename)
     val isQuarantined = audioProcessor.quarantineOrDelete(brokenPath, quarantinePath)
     return if (isQuarantined) quarantinePath else null

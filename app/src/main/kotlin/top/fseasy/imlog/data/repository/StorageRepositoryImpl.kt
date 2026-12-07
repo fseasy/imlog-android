@@ -10,11 +10,13 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.fileSize
 import kotlin.io.path.writeBytes
+import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
+import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import top.fseasy.imlog.data.mapper.pathmodel.ensureDirectoryUriOrThrow
 import top.fseasy.imlog.data.mapper.pathmodel.ensureFileUriOrThrow
@@ -53,13 +55,18 @@ import top.fseasy.imlog.domain.model.message.VideoMetadata
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 
+/**
+ * TODO: it depends on the context to resolve the path or access path. Maybe it have to be platform
+ *   dependent?
+ *   Leaves it to future when KMP migration.
+ */
 @Singleton
 class StorageRepositoryImpl
 @Inject
 constructor(
     private val database: SqlDelightDb,
     @param:ApplicationContext private val context: Context,
-    private val dispatcher: CoroutineDispatcher,
+    private val dbRunner: SqlDelightRunner,
 ) : StorageRepository {
 
   private val storageUriCache = mutableMapOf<UserId, Uri?>()
@@ -80,14 +87,13 @@ constructor(
       return storageUriCache[userId]
     }
     // lookup db
-    val uri =
-        withContext(dispatcher) {
-          database.userPreferenceQueries
-              .getSharedStorageRootUri(userId)
-              .executeAsOneOrNull()
-              ?.shared_storage_root_uri
-              ?.toUriOrNull()
-        }
+    val uri = dbRunner.read {
+      database.userPreferenceQueries
+          .getSharedStorageRootUri(userId)
+          .executeAsOneOrNull()
+          ?.shared_storage_root_uri
+          ?.toUriOrNull()
+    }
     storageUriCache[userId] = uri
     return uri
   }
@@ -97,24 +103,22 @@ constructor(
       uriStr: UriStr?,
   ): Result<Unit> = runSuspendCatching {
     val uri = uriStr?.toUri()
-    withContext(dispatcher) {
-      if (uri != null) {
-        // validate
-        val isExists = UriPathUtil.exists(context, uri, null)
-        if (!isExists) {
-          throw PathResolveException("Uri: $uriStr doesn't exist")
-        }
+    if (uri != null) {
+      // validate
+      val isExists = UriPathUtil.exists(context, uri, null)
+      if (!isExists) {
+        throw PathResolveException("Uri: $uriStr doesn't exist")
       }
-      database.transaction {
-        database.userPreferenceQueries.upsertSharedStorageRootUri(
-            userId = userId,
-            storageRootUri = uriStr,
-        )
-        database.appInitDataQueries.updateStorageUriSelected(
-            isSelected = uriStr != null,
-            userId = userId,
-        )
-      }
+    }
+    dbRunner.writeTransaction {
+      database.userPreferenceQueries.upsertSharedStorageRootUri(
+          userId = userId,
+          storageRootUri = uriStr,
+      )
+      database.appInitDataQueries.updateStorageUriSelected(
+          isSelected = uriStr != null,
+          userId = userId,
+      )
     }
     storageUriCache[userId] = uri
   }
@@ -127,13 +131,13 @@ constructor(
           context,
       )
 
-  /** @throws top.fseasy.imlog.domain.PathResolveException */
+  /** @throws PathResolveException */
   override fun resolveInternalPathOrThrow(
       internalStoragePath: StoragePathModel.Internal,
   ): AbsolutePathModel.AppPathModel = internalStoragePath.toAbsolutePathOrThrow(context)
 
   /**
-   * @throws top.fseasy.imlog.domain.PathResolveException
+   * @throws PathResolveException
    * @throws CancellationException
    */
   override suspend fun resolveSharedPathOrThrow(
@@ -171,8 +175,8 @@ constructor(
         MimeTypeUtils.getMimeTypeOrNull(it, context = context)
       }
 
-  override suspend fun getMediaDurationOrNull(path: StoragePathModel): kotlin.time.Duration? =
-      withContext(dispatcher) {
+  override suspend fun getMediaDurationOrNull(path: StoragePathModel): Duration? =
+      withContext(Dispatchers.IO) {
         when (path) {
           is StoragePathModel.Dual -> getMediaDurationOrNull(path.toInternal())
           is StoragePathModel.Internal -> {
@@ -198,35 +202,36 @@ constructor(
    * @return created dir UriStr if filePath contains Uri, else null.
    * @throws Exception
    */
-  override suspend fun mkdirs(filePath: StoragePathModel): UriStr? {
+  override suspend fun mkdirs(filePath: StoragePathModel): UriStr? =
+      withContext(Dispatchers.IO) {
+        fun mkdirsForInternal(p: StoragePathModel.Internal) =
+            p.toNioPathOrThrow(context).createDirectories()
 
-    suspend fun mkdirsForInternal(p: StoragePathModel.Internal) =
-        withContext(dispatcher) {
-          p.toNioPathOrThrow(context).createDirectories()
-        }
+        val uri =
+            when (filePath) {
+              is StoragePathModel.Dual -> {
+                mkdirsForInternal(filePath.toInternal())
+                filePath
+                    .toShared()
+                    .ensureDirectoryUriOrThrow(
+                        ::getSharedStorageRootUriWithCache,
+                        context = context,
+                    )
+              }
 
-    val uri =
-        when (filePath) {
-          is StoragePathModel.Dual -> {
-            mkdirsForInternal(filePath.toInternal())
-            filePath
-                .toShared()
-                .ensureDirectoryUriOrThrow(::getSharedStorageRootUriWithCache, context = context)
-          }
+              is StoragePathModel.Shared ->
+                  filePath.ensureDirectoryUriOrThrow(
+                      ::getSharedStorageRootUriWithCache,
+                      context = context,
+                  )
 
-          is StoragePathModel.Shared ->
-              filePath.ensureDirectoryUriOrThrow(
-                  ::getSharedStorageRootUriWithCache,
-                  context = context,
-              )
-
-          is StoragePathModel.Internal -> {
-            mkdirsForInternal(filePath)
-            null
-          }
-        }
-    return uri?.toUriStr()
-  }
+              is StoragePathModel.Internal -> {
+                mkdirsForInternal(filePath)
+                null
+              }
+            }
+        uri?.toUriStr()
+      }
 
   /**
    * Main-thread safe.
@@ -234,7 +239,7 @@ constructor(
    * @throws CancellationException
    */
   override suspend fun fileExists(path: StoragePathModel): Boolean =
-      withContext(dispatcher) {
+      withContext(Dispatchers.IO) {
         when (path) {
           is StoragePathModel.Dual -> fileExists(path.toInternal()) && fileExists(path.toShared())
           is StoragePathModel.Internal -> {
@@ -248,7 +253,7 @@ constructor(
 
   override suspend fun fileSizeOrNull(path: StoragePathModel.Internal): Long? {
     val nioPath = path.toNioPathOrThrow(context)
-    return withContext(dispatcher) {
+    return withContext(Dispatchers.IO) {
       try {
         nioPath.fileSize()
       } catch (e: IOException) {
@@ -264,7 +269,7 @@ constructor(
   ): Boolean {
     val baseAbsolutePath = resolvePathToLastOneOrNull(base) ?: return false
     val appendAbsolutePath = resolvePathToLastOneOrNull(append) ?: return false
-    return withContext(dispatcher) {
+    return withContext(Dispatchers.IO) {
       baseAbsolutePath.syncAppendContent(context, appendAbsolutePath)
     }
   }
@@ -315,7 +320,7 @@ constructor(
       content: ByteArray,
   ) {
     val path = filePath.toNioPathOrThrow(context)
-    withContext(dispatcher) {
+    withContext(Dispatchers.IO) {
       path.createParentDirectories().writeBytes(content)
     }
   }
@@ -450,7 +455,7 @@ constructor(
   override suspend fun deleteFile(
       filePath: StoragePathModel,
   ): FileDeleteResult =
-      withContext(dispatcher) {
+      withContext(Dispatchers.IO) {
         val absolutePaths =
             try {
               resolvePathOrThrow(filePath)
@@ -466,7 +471,7 @@ constructor(
   override suspend fun deleteFiles(
       filePaths: List<StoragePathModel>,
   ): Boolean =
-      withContext(dispatcher) {
+      withContext(Dispatchers.IO) {
         var resolveAllSuccess = true
         val absolutePaths = filePaths.flatMap { p ->
           try {
@@ -499,13 +504,13 @@ constructor(
         }
 
         is AbsolutePathModel.AppPathModel -> {
-          return withContext(dispatcher) {
+          return withContext(Dispatchers.IO) {
             syncDeleteJavaFile(filePath.value.toFile())
           }
         }
       }
     }
-    return withContext(dispatcher) {
+    return withContext(Dispatchers.IO) {
       var allSuccess = true
       for (path in filePaths) {
         when (deleteAbsolutePath(path)) {

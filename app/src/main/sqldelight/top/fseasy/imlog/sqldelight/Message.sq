@@ -63,12 +63,12 @@ CREATE TABLE message_attachment_processing_task_states (
    message_id TEXT AS MessageId NOT NULL PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
    -- || processing intermediate results ||  used for ui rendering, failed task retry
    --    used to show before thumnail and internal-raw data are prepared.
-   --    one of src_uri and internal_cached_filename must be exists when initializing!
-   --    Business logic needs to ensure it!
-   src_path TEXT AS StoragePathModel,
-   internal_cached_filename TEXT,
+   --    one of [external_picked_filepath] and [internal_cached_filepath] must be exists when initializing!
+   --    Business logic is required to ensure it!
+   external_picked_filepath TEXT AS StoragePathModel.Shared,
+   internal_cached_filepath TEXT AS StoragePathModel.Internal,
    -- || stage processing task details || used for ui rendering, failed task retry
-   task_tart_time INTEGER NOT NULL,
+   task_tart_time INTEGER AS kotlin.time.Instant NOT NULL,
    error_stage TEXT DEFAULT NULL,      -- null means no errors happen
    error_user_retryable INTEGER AS kotlin.Boolean DEFAULT NULL
 );
@@ -86,8 +86,8 @@ getAttachmentPlaybackMeta:
 SELECT
     m.created_at, m.topic_id, m.duration, m.mime_type,
     m.raw_filename,
-    processing.src_path AS src_temporary_path,
-    processing.internal_cached_filename AS internal_cache_filename
+    processing.external_picked_filepath,
+    processing.internal_cached_filepath
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
 WHERE id = :messageId;
@@ -96,8 +96,8 @@ getAttachmentPathSnapshot:
 SELECT
     m.created_at, m.topic_id,
     m.raw_filename,
-    processing.src_path AS src_temporary_path,
-    processing.internal_cached_filename AS internal_cache_filename
+    processing.external_picked_filepath,
+    processing.internal_cached_filepath
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
 WHERE id = :messageId;
@@ -106,8 +106,8 @@ getAttachmentMimeTypeSnapshot:
 SELECT
     m.created_at, m.topic_id, m.mime_type,
     m.raw_filename,
-    processing.src_path AS src_temporary_path,
-    processing.internal_cached_filename AS internal_cache_filename
+    processing.external_picked_filepath,
+    processing.internal_cached_filepath
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
 WHERE id = :messageId;

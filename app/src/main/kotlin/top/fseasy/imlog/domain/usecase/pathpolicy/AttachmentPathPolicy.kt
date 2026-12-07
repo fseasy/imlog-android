@@ -1,7 +1,5 @@
 package top.fseasy.imlog.domain.usecase.pathpolicy
 
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.time.Instant
 import top.fseasy.imlog.domain.media.AttachmentPathSnapshot
 import top.fseasy.imlog.domain.model.StoragePathModel
@@ -9,18 +7,15 @@ import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageType
 
-@Singleton
-class AttachmentPathUseCase
-@Inject
-constructor(
-    private val storagePathUseCase: StoragePathUseCase,
+class AttachmentPathPolicy(
+    private val storagePathPolicy: StoragePathPolicy,
 ) {
   /** internal filename (for raw file) */
   fun generateInternalFilename(
       messageTimestamp: Instant,
       originalDisplayName: String,
   ) =
-      storagePathUseCase.buildTimestampedFilename(
+      storagePathPolicy.buildTimestampedFilename(
           timestamp = messageTimestamp,
           originalFilename = originalDisplayName,
       )
@@ -30,7 +25,7 @@ constructor(
    * audio，这样可以省掉一个 copy 的代价（配合下面的 [isPathAlreadyInInternalCache]）
    */
   fun generateInternalCachePath(signInUserId: UserId, cacheFilename: String) =
-      storagePathUseCase.buildDraftPath(
+      storagePathPolicy.buildDraftPath(
           signInUserId,
           filename = cacheFilename,
       )
@@ -49,7 +44,7 @@ constructor(
       messageTimestamp: Instant,
       filename: String,
   ) =
-      storagePathUseCase.buildMessageRawFileStoragePath(
+      storagePathPolicy.buildMessageRawFileStoragePath(
           userId = signInUserId,
           topicId = topicId,
           timestamp = messageTimestamp,
@@ -62,7 +57,7 @@ constructor(
       messageTimestamp: Instant,
       filename: String,
   ) =
-      storagePathUseCase.buildMessageThumbnailStoragePath(
+      storagePathPolicy.buildMessageThumbnailStoragePath(
           userId = signInUserId,
           topicId = topicId,
           timestamp = messageTimestamp,

@@ -1,7 +1,7 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment.stage
 
 import kotlin.time.Instant
-import top.fseasy.imlog.domain.model.RetryModel
+import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
@@ -12,9 +12,18 @@ import top.fseasy.imlog.domain.repository.DbRunner
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 
+sealed interface AttachmentInitialSourcePath {
+  val path: StoragePathModel?
+
+  data class ExternalPicked(override val path: StoragePathModel.Shared) :
+      AttachmentInitialSourcePath
+
+  data class InternalCache(override val path: StoragePathModel.Internal) :
+      AttachmentInitialSourcePath
+}
+
 data class PendingAttachmentInitItem(
-    val srcPath: StoragePathModel?,
-    val initialCachePath: StoragePathModel.Internal?,
+    val sourcePath: AttachmentInitialSourcePath,
     val messageTimestamp: Instant,
     val messageType: MessageType.Attachment,
     val fileMetadata: AttachmentMetadata,
@@ -38,7 +47,12 @@ class InitializeAttachmentMessagesUseCase(
       item: PendingAttachmentInitItem,
   ): MessageId = insertBatch(senderId, topicId, listOf(item)).single().messageId
 
-  /** 单个 DB 事务顺序写入全部消息 + 任务状态，最后更新一次 topic.lastReadMessageId， 保证时间线绝对有序且 UI 只刷新一次不跳动。 */
+  /**
+   * 单个 DB 事务顺序写入全部消息 + 任务状态，最后更新一次 topic.lastReadMessageId， 保证时间线绝对有序且 UI 只刷新一次不跳动。
+   *
+   * 注意：我们是在 transaction 内部 for in insert-one, 这个是 sqlDelight 推荐的方式！不要想在 sqlite 维度做 batch 插入，
+   * 因为那种方式，它的 value 数是固定的(batch-size 要提前写死在 sql 里面）！而且，二者效率也差异不大。
+   */
   suspend fun insertBatch(
       senderId: UserId,
       topicId: TopicId,
@@ -46,7 +60,7 @@ class InitializeAttachmentMessagesUseCase(
   ): List<InitializedAttachmentRecord> {
     if (items.isEmpty()) return emptyList()
 
-    return dbRunner.runTransactionInIOThread(retry = RetryModel.OnAnyException) {
+    return dbRunner.writeTransaction(DbRetryModel.AllRetriable) {
       val results = ArrayList<InitializedAttachmentRecord>(items.size)
       var lastMessageId: MessageId? = null
 
@@ -62,8 +76,10 @@ class InitializeAttachmentMessagesUseCase(
             )
         messageRepository.syncInsertInitialAttachmentProcessingTaskState(
             messageId = messageId,
-            srcPath = item.srcPath,
-            initialCachePath = item.initialCachePath,
+            externalPickedPath =
+                (item.sourcePath as? AttachmentInitialSourcePath.ExternalPicked)?.path,
+            internalCachePath =
+                (item.sourcePath as? AttachmentInitialSourcePath.InternalCache)?.path,
             taskStartTime = item.messageTimestamp,
         )
         results += InitializedAttachmentRecord(messageId = messageId, item = item)

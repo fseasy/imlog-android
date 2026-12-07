@@ -5,14 +5,19 @@ import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.UserId
 
-data class QuotedMessageSender(val id: UserId?, val name: String)
+data class QuotedMessageSender(val id: UserId?, val name: LoadedUsername)
 
+/**
+ * we don't need some fields like waveform, so let's define a new content type for quoted message.
+ */
 sealed interface QuotedMessageContent {
   data class Text(val text: String) : QuotedMessageContent
 
-  data class GenericFile(val displayFilename: String, val mimeType: String) : QuotedMessageContent
+  data class GenericFile(val displayFilename: LoadedDisplayName, val mimeType: String) :
+      QuotedMessageContent
 
-  data class Audio(val displayFilename: String, val duration: Duration) : QuotedMessageContent
+  data class Audio(val displayFilename: LoadedDisplayName, val duration: Duration) :
+      QuotedMessageContent
 
   data class Voice(val duration: Duration) : QuotedMessageContent
 

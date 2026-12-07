@@ -22,8 +22,6 @@
  */
 package top.fseasy.imlog.domain.usecase.pathpolicy
 
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.random.Random
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
@@ -91,10 +89,7 @@ import top.fseasy.imlog.domain.util.FilenameUtil
  *     └── quarantine/$quarantine_filename
  * ```
  */
-@Singleton
-class StoragePathUseCase
-@Inject
-constructor(
+class StoragePathPolicy(
     resourceProvider: ResourceProvider,
 ) {
   private val appStaticName = resourceProvider.getConstString(StringConstantId.AppStaticName)

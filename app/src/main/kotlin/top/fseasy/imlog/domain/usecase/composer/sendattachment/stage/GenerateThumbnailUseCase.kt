@@ -24,15 +24,15 @@ import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.service.ThumbnailGenerateRequest
 import top.fseasy.imlog.domain.service.ThumbnailScale
 import top.fseasy.imlog.domain.service.ThumbnailService
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 
 private val thumbnailFormat = TIMELINE_THUMBNAIL_COMPRESS_FORMAT
 
 class GenerateThumbnailUseCase(
-    private val thumbnailService: ThumbnailService,
-    private val storageRepository: StorageRepository,
-    private val storagePathUseCase: StoragePathUseCase,
-    private val messageRepository: MessageRepository,
+  private val thumbnailService: ThumbnailService,
+  private val storageRepository: StorageRepository,
+  private val storagePathPolicy: StoragePathPolicy,
+  private val messageRepository: MessageRepository,
 ) {
 
   /**
@@ -173,12 +173,12 @@ class GenerateThumbnailUseCase(
       content: ByteArray,
   ): String {
     val filename =
-        storagePathUseCase.buildUserFriendlyTimestampedFilename(
+        storagePathPolicy.buildUserFriendlyTimestampedFilename(
             timestamp = messageTimestamp,
             originalFilename = "thumbnail${thumbnailFormat.filenameSuffix}",
         )
     val path =
-        storagePathUseCase.buildMessageThumbnailStoragePath(
+        storagePathPolicy.buildMessageThumbnailStoragePath(
             userId = userId,
             topicId = topicId,
             timestamp = messageTimestamp,

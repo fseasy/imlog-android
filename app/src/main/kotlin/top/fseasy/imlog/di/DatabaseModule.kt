@@ -6,12 +6,12 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
+import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.database.createSqlDelightDb
-import top.fseasy.imlog.data.database.SqlDelightRunner
 import top.fseasy.imlog.domain.repository.DbRunner
 import top.fseasy.imlog.sqldelight.SqlDelightDb
-import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -23,12 +23,17 @@ object DatabaseModule {
     return createSqlDelightDb(context)
   }
 
+  /** Provides for data layer (commonMain) */
   @Provides
   @Singleton
-  fun provideTransactionRunner(
+  fun provideSqlDelightRunner(
       database: SqlDelightDb,
-      dispatcher: CoroutineDispatcher,
-  ): DbRunner {
-    return SqlDelightRunner(database, dispatcher)
+      @GeneralIoDispatcher generalIoDispatcher: CoroutineDispatcher,
+      @DbWriteDispatcher dbWriteDispatcher: CoroutineDispatcher,
+  ): SqlDelightRunner {
+    return SqlDelightRunner(database, generalIoDispatcher, dbWriteDispatcher = dbWriteDispatcher)
   }
+
+  /** Provides for domain */
+  @Provides @Singleton fun provideDbRunner(impl: SqlDelightRunner): DbRunner = impl
 }

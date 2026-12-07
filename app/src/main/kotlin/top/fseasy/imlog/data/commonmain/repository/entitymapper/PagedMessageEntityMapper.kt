@@ -1,15 +1,15 @@
-package top.fseasy.imlog.data.repository.entitymapper
+package top.fseasy.imlog.data.commonmain.repository.entitymapper
 
-import android.content.Context
 import kotlin.time.Duration
 import kotlin.time.Instant
-import top.fseasy.imlog.R
 import top.fseasy.imlog.data.util.MimeTypeUtils
 import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.LoadedDisplayName
+import top.fseasy.imlog.domain.model.message.LoadedUsername
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageSender
 import top.fseasy.imlog.domain.model.message.MessageType
@@ -17,20 +17,19 @@ import top.fseasy.imlog.domain.model.message.QuotedMessage
 import top.fseasy.imlog.domain.model.message.QuotedMessageContent
 import top.fseasy.imlog.domain.model.message.QuotedMessageSender
 import top.fseasy.imlog.domain.model.message.TimelineMessage
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.sqldelight.GetPagedMessages as PagedMessageEntity
 
 fun PagedMessageEntity.toDomain(
-    context: Context,
-    pathPolicy: AttachmentPathUseCase,
-    signInUserId: UserId,
-    topicId: TopicId,
+  pathPolicy: AttachmentPathPolicy,
+  signInUserId: UserId,
+  topicId: TopicId,
 ): TimelineMessage {
 
   val sender =
       MessageSender(
           id = sender_id,
-          name = sender_name ?: getFallbackSenderName(context, sender_id),
+          name = buildSenderName(sender_name),
           avatarModel = sender_avatar ?: AvatarModel.Preset.default(),
       )
 
@@ -39,7 +38,6 @@ fun PagedMessageEntity.toDomain(
       sender = sender,
       quotedMessage =
           buildQuotedMessage(
-              context,
               pathPolicy = pathPolicy,
               signInUserId = signInUserId,
               topicId = topicId,
@@ -47,7 +45,6 @@ fun PagedMessageEntity.toDomain(
       createdAt = created_at,
       content =
           buildMessageContent(
-              context = context,
               pathPolicy = pathPolicy,
               signInUserId = signInUserId,
               topicId = topicId,
@@ -55,11 +52,17 @@ fun PagedMessageEntity.toDomain(
   )
 }
 
-private fun getFallbackSenderName(context: Context, senderId: UserId?) =
-    senderId?.value ?: context.getString(R.string.term_deleted_user)
+private fun buildSenderName(dbName: String?) =
+    if (dbName != null) {
+      LoadedUsername.Found(dbName)
+    } else LoadedUsername.Deleted
 
-private fun getFallbackDisplayFilename(context: Context) =
-    context.getString(R.string.term_unknown_filename)
+private fun buildDisplayName(dbName: String?) =
+    if (!dbName.isNullOrEmpty()) {
+      LoadedDisplayName.Valid(dbName)
+    } else {
+      LoadedDisplayName.Empty
+    }
 
 /**
  * A shared function to build thumbnail both for QuotedContent & Content. So don't put it as ext
@@ -77,15 +80,15 @@ private fun getFallbackDisplayFilename(context: Context) =
  * 3. 此外，UI 是用 memory cache，所以其实字段更新，ui 不一定会重新渲染
  */
 private fun buildThumbnailPath(
-    pathPolicy: AttachmentPathUseCase,
-    messageType: MessageType,
-    signInUserId: UserId,
-    topicId: TopicId,
-    messageTimestamp: Instant,
-    thumbnailFilename: String?,
-    rawFileSharedPersistedFilename: String? = null,
-    rawFileCacheFilename: String? = null,
-    rawFileFallbackSourcePath: StoragePathModel? = null,
+  pathPolicy: AttachmentPathPolicy,
+  messageType: MessageType,
+  signInUserId: UserId,
+  topicId: TopicId,
+  messageTimestamp: Instant,
+  thumbnailFilename: String?,
+  rawFileSharedPersistedFilename: String? = null,
+  rawFileCacheFilename: String? = null,
+  rawFileFallbackSourcePath: StoragePathModel? = null,
 ): StoragePathModel? {
 
   val snapshot =
@@ -103,10 +106,9 @@ private fun buildThumbnailPath(
 }
 
 private fun PagedMessageEntity.buildQuotedMessage(
-    context: Context,
-    pathPolicy: AttachmentPathUseCase,
-    signInUserId: UserId,
-    topicId: TopicId,
+  pathPolicy: AttachmentPathPolicy,
+  signInUserId: UserId,
+  topicId: TopicId,
 ): QuotedMessage? {
   if (quoted_message_id == null) {
     // No quoted message
@@ -118,12 +120,8 @@ private fun PagedMessageEntity.buildQuotedMessage(
     // data.
     return QuotedMessage.Deleted
   }
-  val senderName =
-      quoted_sender_name
-          ?: getFallbackSenderName(
-              context,
-              senderId = quoted_sender_id,
-          )
+  val senderName = buildSenderName(quoted_sender_name)
+
   val buildQuotedThumbnailPath = {
     buildThumbnailPath(
         pathPolicy = pathPolicy,
@@ -139,11 +137,14 @@ private fun PagedMessageEntity.buildQuotedMessage(
         MessageType.Text -> QuotedMessageContent.Text(text = quoted_text.orEmpty())
         MessageType.Image -> QuotedMessageContent.Image(buildQuotedThumbnailPath())
         MessageType.Video -> QuotedMessageContent.Video(buildQuotedThumbnailPath())
-        MessageType.Audio,
+        MessageType.Audio ->
+            QuotedMessageContent.Audio(
+                displayFilename = buildDisplayName(quoted_attachment_display_filename),
+                duration = quoted_attachment_duration ?: Duration.ZERO,
+            )
         MessageType.GenericFile ->
-            QuotedMessageContent.File(
-                displayFilename =
-                    quoted_attachment_display_filename ?: getFallbackDisplayFilename(context),
+            QuotedMessageContent.GenericFile(
+                displayFilename = buildDisplayName(quoted_attachment_display_filename),
                 mimeType = quoted_attachment_mime_type ?: MimeTypeUtils.getErrorDefaultMimeType(),
             )
         MessageType.Voice ->
@@ -160,13 +161,11 @@ private fun PagedMessageEntity.buildQuotedMessage(
 }
 
 private fun PagedMessageEntity.buildMessageContent(
-    context: Context,
-    pathPolicy: AttachmentPathUseCase,
-    signInUserId: UserId,
-    topicId: TopicId,
+  pathPolicy: AttachmentPathPolicy,
+  signInUserId: UserId,
+  topicId: TopicId,
 ): MessageContent {
-  fun getAttachmentDisplayFilename() =
-      attachment_display_filename ?: getFallbackDisplayFilename(context)
+  fun getAttachmentDisplayFilename() = buildDisplayName(attachment_display_filename)
 
   val createdAt = created_at
   return when (type) {

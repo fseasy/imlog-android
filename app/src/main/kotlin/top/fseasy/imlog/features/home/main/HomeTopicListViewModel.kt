@@ -20,7 +20,7 @@ import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 import javax.inject.Inject
 
 data class HomeTopicListUiState(
@@ -32,10 +32,10 @@ data class HomeTopicListUiState(
 class HomeTopicListViewModel
 @Inject
 constructor(
-    userRepository: UserRepository,
-    storagePathUseCase: StoragePathUseCase,
-    private val topicRepository: TopicRepository,
-    @param:ApplicationContext private val context: Context,
+  userRepository: UserRepository,
+  storagePathPolicy: StoragePathPolicy,
+  private val topicRepository: TopicRepository,
+  @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
   private val _authStateFlow = userRepository.authState
@@ -51,9 +51,9 @@ constructor(
                   topics =
                       topics.map {
                         it.toUiModel(
-                            currentUserId = state.userId,
-                            storagePathUseCase = storagePathUseCase,
-                            context = context,
+                          currentUserId = state.userId,
+                          storagePathPolicy = storagePathPolicy,
+                          context = context,
                         )
                       },
               )

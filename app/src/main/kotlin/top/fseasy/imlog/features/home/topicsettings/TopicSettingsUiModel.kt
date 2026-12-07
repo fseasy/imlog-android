@@ -5,7 +5,7 @@ import top.fseasy.imlog.domain.model.Topic
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.TopicPreference
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.ui.model.TopicAvatarUiModel
 import top.fseasy.imlog.ui.model.buildTopicAvatarNioPath
 import top.fseasy.imlog.ui.model.toUiModel
@@ -31,10 +31,10 @@ data class SettingsTopicUiModel(
 )
 
 internal fun buildSettingsTopicUiModel(
-    storagePathUseCase: StoragePathUseCase,
-    context: Context,
-    topic: Topic,
-    preference: TopicPreference,
+  storagePathPolicy: StoragePathPolicy,
+  context: Context,
+  topic: Topic,
+  preference: TopicPreference,
 ) =
     SettingsTopicUiModel(
         id = topic.id,
@@ -43,10 +43,10 @@ internal fun buildSettingsTopicUiModel(
         avatarUiModel =
             topic.avatarModel.toUiModel { filename ->
               buildTopicAvatarNioPath(
-                  signInUserId = preference.userId,
-                  storagePathUseCase = storagePathUseCase,
-                  context = context,
-                  filename = filename,
+                signInUserId = preference.userId,
+                storagePathPolicy = storagePathPolicy,
+                context = context,
+                filename = filename,
               )
             },
         isArchived = preference.isArchived,

@@ -10,7 +10,7 @@ import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
 import top.fseasy.imlog.domain.model.VoiceDraftDetail
-import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathPolicy
 
 @Serializable
 data class VoiceDraftDetailEntity(
@@ -28,9 +28,9 @@ data class VoiceDraftEntity(
 fun VoiceDraftDetail.toEntity(): VoiceDraftDetailEntity {
   val packedBytes = WaveformCodec5Bit.pack(waveform)
   return VoiceDraftDetailEntity(
-      filename = VoiceDraftPathUseCase.getRestorableDraftFilename(filePath),
-      durationMs = duration.inWholeMilliseconds,
-      waveform5BitBase64 = Base64.encode(packedBytes),
+    filename = VoiceDraftPathPolicy.getRestorableDraftFilename(filePath),
+    durationMs = duration.inWholeMilliseconds,
+    waveform5BitBase64 = Base64.encode(packedBytes),
   )
 }
 
@@ -38,15 +38,15 @@ fun VoiceDraft.toEntity() =
     when (this) {
       is VoiceDraft.ActiveRecording.Appending ->
           VoiceDraftEntity(
-              base = base.toEntity(),
-              pendingSegmentFilename =
-                  VoiceDraftPathUseCase.getRestorableDraftFilename(recordingFilePath),
+            base = base.toEntity(),
+            pendingSegmentFilename =
+                  VoiceDraftPathPolicy.getRestorableDraftFilename(recordingFilePath),
           )
       is VoiceDraft.ActiveRecording.Base ->
           VoiceDraftEntity(
-              base = null,
-              pendingSegmentFilename =
-                  VoiceDraftPathUseCase.getRestorableDraftFilename(recordingFilePath),
+            base = null,
+            pendingSegmentFilename =
+                  VoiceDraftPathPolicy.getRestorableDraftFilename(recordingFilePath),
           )
       is VoiceDraft.Committed ->
           VoiceDraftEntity(
@@ -56,8 +56,8 @@ fun VoiceDraft.toEntity() =
     }
 
 fun VoiceDraftDetailEntity.toDomain(
-    draftPathUseCase: VoiceDraftPathUseCase,
-    userId: UserId,
+  draftPathUseCase: VoiceDraftPathPolicy,
+  userId: UserId,
 ): VoiceDraftDetail {
   val packedBytes = Base64.decode(waveform5BitBase64)
   return VoiceDraftDetail(
@@ -69,8 +69,8 @@ fun VoiceDraftDetailEntity.toDomain(
 
 /** No exception. */
 fun VoiceDraftEntity.toLoadedVoiceDraft(
-    draftPathUseCase: VoiceDraftPathUseCase,
-    userId: UserId,
+  draftPathUseCase: VoiceDraftPathPolicy,
+  userId: UserId,
 ): LoadedVoiceDraft {
   val recordingFilePath = pendingSegmentFilename?.let { filename ->
     draftPathUseCase.restoreDraftPath(userId, filename)

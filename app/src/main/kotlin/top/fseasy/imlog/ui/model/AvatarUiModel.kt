@@ -17,7 +17,7 @@ import top.fseasy.imlog.domain.model.PresetAvatar
 import top.fseasy.imlog.domain.model.TopicPresetAvatar
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.UserPresetAvatar
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.data.commonmain.util.defaultJson
 import java.nio.file.Path
 import kotlin.io.path.name
@@ -77,24 +77,24 @@ fun <T : PresetAvatar> AvatarModel<T>.toUiModel(
 
 /** A helper function for nioPathBuilder, for UserAvatar */
 fun buildUserAvatarNioPath(
-    signInUserId: UserId,
-    storagePathUseCase: StoragePathUseCase,
-    context: Context,
-    filename: String,
+  signInUserId: UserId,
+  storagePathPolicy: StoragePathPolicy,
+  context: Context,
+  filename: String,
 ) =
-    storagePathUseCase
+    storagePathPolicy
         .buildUserAvatarStoragePath(signInUserId, filename)
         .toInternal()
         .toNioPathOrThrow(context)
 
 /** A helper function for nioPathBuilder, for TopicAvatar */
 fun buildTopicAvatarNioPath(
-    signInUserId: UserId,
-    storagePathUseCase: StoragePathUseCase,
-    context: Context,
-    filename: String,
+  signInUserId: UserId,
+  storagePathPolicy: StoragePathPolicy,
+  context: Context,
+  filename: String,
 ) =
-    storagePathUseCase
+    storagePathPolicy
         .buildTopicAvatarStoragePath(signInUserId, filename)
         .toInternal()
         .toNioPathOrThrow(context)

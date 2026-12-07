@@ -9,7 +9,7 @@ import top.fseasy.imlog.domain.model.MessagePreview
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageType
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.ui.model.TopicAvatarUiModel
 import top.fseasy.imlog.ui.model.buildTopicAvatarNioPath
 import top.fseasy.imlog.ui.model.toUiModel
@@ -38,16 +38,16 @@ data class HomeTopicUiModel(
 )
 
 fun HomeTopic.toUiModel(
-    currentUserId: UserId,
-    storagePathUseCase: StoragePathUseCase,
-    context: Context,
+  currentUserId: UserId,
+  storagePathPolicy: StoragePathPolicy,
+  context: Context,
 ): HomeTopicUiModel {
   val avatarUiModel = avatarModel.toUiModel { filename ->
     buildTopicAvatarNioPath(
-        signInUserId = currentUserId,
-        storagePathUseCase = storagePathUseCase,
-        context = context,
-        filename = filename,
+      signInUserId = currentUserId,
+      storagePathPolicy = storagePathPolicy,
+      context = context,
+      filename = filename,
     )
   }
   val messageSnippet =

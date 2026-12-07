@@ -7,9 +7,9 @@ deleteAttachmentProcessingState:
 DELETE FROM message_attachment_processing_task_states
 WHERE message_id = :message_id;
 
-setInternalCacheFilename:
+setInternalCacheFilepath:
 UPDATE message_attachment_processing_task_states
-SET internal_cached_filename = :internalCachedFilename
+SET internal_cached_filepath = :internalCachedFilepath
 WHERE message_id = :messageId;
 
 updateProcessingError:

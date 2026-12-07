@@ -14,7 +14,7 @@ import timber.log.Timber
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.usecase.SignInUpUseCase
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.ui.model.TaskExecuteState
 import top.fseasy.imlog.ui.model.UserAvatarUiModel
 import top.fseasy.imlog.ui.model.buildUserAvatarNioPath
@@ -34,9 +34,9 @@ data class AuthSelectLocalUserUiState(
 class AuthSelectLocalUserViewModel
 @Inject
 constructor(
-    @param:ApplicationContext private val context: Context,
-    private val signInUpUseCase: SignInUpUseCase,
-    private val storagePathUseCase: StoragePathUseCase,
+  @param:ApplicationContext private val context: Context,
+  private val signInUpUseCase: SignInUpUseCase,
+  private val storagePathPolicy: StoragePathPolicy,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(AuthSelectLocalUserUiState())
   val uiState = _uiState.asStateFlow()
@@ -97,10 +97,10 @@ constructor(
                       avatar =
                           u.avatarModel.toUiModel { filename ->
                             buildUserAvatarNioPath(
-                                signInUserId = u.id,
-                                storagePathUseCase = storagePathUseCase,
-                                context = context,
-                                filename = filename,
+                              signInUserId = u.id,
+                              storagePathPolicy = storagePathPolicy,
+                              context = context,
+                              filename = filename,
                             )
                           },
                   )
