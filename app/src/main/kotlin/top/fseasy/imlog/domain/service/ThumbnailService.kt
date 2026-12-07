@@ -1,6 +1,5 @@
 package top.fseasy.imlog.domain.service
 
-import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import top.fseasy.imlog.domain.model.AppImageFormat
 import kotlin.math.roundToInt
 

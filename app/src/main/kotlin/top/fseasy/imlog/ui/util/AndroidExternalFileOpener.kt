@@ -17,9 +17,9 @@ import top.fseasy.imlog.data.mapper.pathmodel.createUserRootUriProviderWithStora
 import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePathOrThrow
 import top.fseasy.imlog.data.mapper.pathmodel.toJavaIoFile
 import top.fseasy.imlog.data.mapper.toUri
-import top.fseasy.imlog.data.util.MetadataResolveUtils
-import top.fseasy.imlog.data.util.MimeTypeUtils
-import top.fseasy.imlog.data.util.toFileProviderUriOrThrow
+import top.fseasy.imlog.data.media.metaresolver.FileMetadataResolver
+import top.fseasy.imlog.data.media.metaresolver.MimeTypeUtils
+import top.fseasy.imlog.data.util.io.toFileProviderUriOrThrow
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.ui.commonmain.ExternalFileActions
@@ -151,7 +151,7 @@ constructor(
                 ?: "*/*"
 
         val detectedDisplayName =
-            MetadataResolveUtils.getDisplayNameOrDefault(
+            FileMetadataResolver.getDisplayNameOrDefault(
                     context = context,
                     uri = uri,
                     defaultName = displayName ?: "",

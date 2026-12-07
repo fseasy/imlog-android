@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.util
+package top.fseasy.imlog.data.util.io
 
 import android.content.Context
 import android.net.Uri
@@ -10,7 +10,6 @@ import java.io.IOException
 import timber.log.Timber
 import top.fseasy.imlog.data.constants.FILE_PROVIDER_AUTHORITIES
 import top.fseasy.imlog.domain.PathResolveException
-import top.fseasy.imlog.domain.model.FileDeleteResult
 
 /**
  * Pure CPU.
@@ -35,28 +34,7 @@ fun File.resolve(
     paths: List<String>,
 ): File = paths.fold(this) { acc, path -> File(acc, path) }
 
-/**
- * Delete file with return FileDeleteResult.
- *
- * Sync version. not run in IO thread.
- */
-fun syncDeleteFile(file: File): FileDeleteResult =
-    try {
-      if (file.exists()) {
-        if (file.delete()) {
-          FileDeleteResult.Success
-        } else {
-          FileDeleteResult.Error(
-              IllegalStateException("File delete return false without exception"),
-          )
-        }
-      } else {
-        FileDeleteResult.FileNotExist
-      }
-    } catch (e: Exception) {
-      Timber.d(e, "Delete file $file failed")
-      FileDeleteResult.Error(e)
-    }
+
 
 /** Add content to current file */
 fun File.appendContent(newSegment: File): Boolean {

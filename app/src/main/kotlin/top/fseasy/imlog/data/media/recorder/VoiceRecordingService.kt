@@ -1,11 +1,10 @@
-package top.fseasy.imlog.data.audio
+package top.fseasy.imlog.data.media.recorder
 
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
@@ -54,7 +53,7 @@ class VoiceRecordingService : Service() {
   @Inject internal lateinit var coordinator: VoiceRecordingCoordinator
 
   private val notificationManager by lazy {
-    getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    getSystemService(NOTIFICATION_SERVICE) as NotificationManager
   }
 
   // 缓存 PendingIntent，避免每秒刷新通知时重复执行 Binder IPC
@@ -222,7 +221,7 @@ class VoiceRecordingService : Service() {
 
   private fun acquireWakeLock() {
     if (wakeLock == null) {
-      val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+      val powerManager = getSystemService(POWER_SERVICE) as PowerManager
       wakeLock =
           powerManager
               .newWakeLock(

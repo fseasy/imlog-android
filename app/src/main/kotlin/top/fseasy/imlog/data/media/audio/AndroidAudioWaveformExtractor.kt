@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.audio
+package top.fseasy.imlog.data.media.audio
 
 import android.content.Context
 import android.media.AudioFormat
@@ -6,8 +6,11 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Build
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.seconds
@@ -20,18 +23,18 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.media.audio.WaveformStreamingAccumulator
-import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePathOrThrow
-import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
-import top.fseasy.imlog.data.mapper.pathmodel.toUriOrThrow
+import top.fseasy.imlog.data.mapper.StoragePathToUriResolver
+import top.fseasy.imlog.data.mapper.getOrThrow
 import top.fseasy.imlog.domain.media.audio.AudioWaveformExtractor
 import top.fseasy.imlog.domain.media.audio.AudioWaveformResult
 import top.fseasy.imlog.domain.model.StoragePathModel
-import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.repository.StorageRepository
 
-class AndroidAudioWaveformExtractor(
-    private val context: Context,
-    private val storageRepository: StorageRepository,
+@Singleton
+class AndroidAudioWaveformExtractor
+@Inject
+constructor(
+    @param:ApplicationContext private val context: Context,
+    private val uriResolver: StoragePathToUriResolver,
 ) : AudioWaveformExtractor {
 
   /**
@@ -54,22 +57,8 @@ class AndroidAudioWaveformExtractor(
           var codec: MediaCodec? = null
 
           try {
-            when (path) {
-              is StoragePathModel.Internal -> {
-                val internalPath = path.toNioPathOrThrow(context)
-                extractor.setDataSource(internalPath.toAbsolutePath().toString())
-              }
-              is StoragePathModel.Shared -> {
-                val sharedPath =
-                    path.toAbsolutePathOrThrow(
-                        suspend { uid: UserId ->
-                          checkNotNull(storageRepository.getSharedStorageRootUri(uid)?.toUriOrThrow())
-                        },
-                        context = context,
-                    )
-                extractor.setDataSource(context, sharedPath.value.toUriOrThrow(), null)
-              }
-            }
+            val sourceUri = uriResolver.resolveForRead(path).getOrThrow()
+            extractor.setDataSource(context, sourceUri, null)
 
             var trackIndex = -1
             var format: MediaFormat? = null
@@ -338,7 +327,7 @@ class AndroidAudioWaveformExtractor(
       var consecutiveTimeouts = 0
 
       while (!isOutputEOS) {
-        coroutineContext.ensureActive()
+        currentCoroutineContext().ensureActive()
         var didWork = false
 
         while (!isInputEOS) {

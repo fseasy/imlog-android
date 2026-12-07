@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.util
+package top.fseasy.imlog.data.media.metaresolver
 
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
+import java.io.InputStream
 
 data class ImageDimension(val width: Int, val height: Int)
 
@@ -60,7 +61,7 @@ object ImageUtil {
    *
    * @throws IllegalArgumentException from decodeStream
    */
-  private fun syncReadImageDimensionFromStream(stream: java.io.InputStream): ImageDimension {
+  private fun syncReadImageDimensionFromStream(stream: InputStream): ImageDimension {
     // No need to try as upper will handle it.
     val options =
         BitmapFactory.Options().apply {

@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.audio
+package top.fseasy.imlog.data.media.audio
 
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException

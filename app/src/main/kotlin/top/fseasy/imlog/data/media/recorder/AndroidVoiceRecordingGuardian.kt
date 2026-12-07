@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.audio
+package top.fseasy.imlog.data.media.recorder
 
 import android.content.Context
 import android.content.Intent

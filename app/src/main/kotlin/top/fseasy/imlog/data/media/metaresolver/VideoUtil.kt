@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.util
+package top.fseasy.imlog.data.media.metaresolver
 
 import android.content.Context
 import android.net.Uri
@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import top.fseasy.imlog.data.util.io.toFileProviderUriOrThrow
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds

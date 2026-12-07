@@ -4,7 +4,6 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
-import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_COMPRESS_FORMAT
 import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_COMPRESS_QUALITY
 import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_MAX_HEIGHT

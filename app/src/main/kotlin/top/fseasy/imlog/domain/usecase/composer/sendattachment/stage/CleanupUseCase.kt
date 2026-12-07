@@ -2,7 +2,7 @@ package top.fseasy.imlog.domain.usecase.composer.sendattachment.stage
 
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
-import top.fseasy.imlog.domain.model.FileDeleteResult
+import top.fseasy.imlog.domain.model.DeleteFileResult
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.MessageId
@@ -20,10 +20,10 @@ class CleanupUseCase(
   ): StageResult {
     if (internalCachePath != null) {
       when (val deleteResult = storageRepository.deleteFile(internalCachePath)) {
-        is FileDeleteResult.FileNotExist,
-        is FileDeleteResult.Success,
+        is DeleteFileResult.FileNotExist,
+        is DeleteFileResult.Success,
         -> Unit
-        is FileDeleteResult.Error ->
+        is DeleteFileResult.Error ->
             return StageResult.Failure(
                 stage = AttachmentProcessingStage.Cleanup,
                 retryable = true,

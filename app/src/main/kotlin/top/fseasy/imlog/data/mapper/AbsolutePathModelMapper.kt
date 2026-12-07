@@ -2,8 +2,7 @@ package top.fseasy.imlog.data.mapper
 
 import android.content.Context
 import android.net.Uri
-import top.fseasy.imlog.data.util.toFileProviderUriOrThrow
-import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
+import top.fseasy.imlog.data.util.io.toFileProviderUriOrThrow
 
 /**
  * Transform the AbsolutePathModel to Uri.

@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.util
+package top.fseasy.imlog.data.media.metaresolver
 
 import android.content.Context
 import android.net.Uri
@@ -8,7 +8,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.fseasy.imlog.data.mapper.pathmodel.toFile
 import top.fseasy.imlog.data.mapper.toUriOrNull
-import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream

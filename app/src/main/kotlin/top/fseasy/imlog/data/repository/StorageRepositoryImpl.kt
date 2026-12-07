@@ -2,49 +2,38 @@ package top.fseasy.imlog.data.repository
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.io.path.createDirectories
-import kotlin.io.path.createParentDirectories
-import kotlin.io.path.fileSize
-import kotlin.io.path.writeBytes
 import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
-import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
-import top.fseasy.imlog.data.mapper.pathmodel.ensureDirectoryUriOrThrow
-import top.fseasy.imlog.data.mapper.pathmodel.ensureFileUriOrThrow
-import top.fseasy.imlog.data.mapper.pathmodel.exists
-import top.fseasy.imlog.data.mapper.pathmodel.findUriOrThrow
-import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePathOrThrow
-import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePaths
-import top.fseasy.imlog.data.mapper.pathmodel.toJavaIoFile
-import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
-import top.fseasy.imlog.data.mapper.toFile
-import top.fseasy.imlog.data.mapper.toUri
+import top.fseasy.imlog.data.mapper.ResolveUriError
+import top.fseasy.imlog.data.mapper.ResolveUriResult
+import top.fseasy.imlog.data.mapper.StoragePathToUriResolver
+import top.fseasy.imlog.data.mapper.getOrThrow
+import top.fseasy.imlog.data.mapper.toStorageException
 import top.fseasy.imlog.data.mapper.toUriOrNull
 import top.fseasy.imlog.data.mapper.toUriStr
-import top.fseasy.imlog.data.model.syncAppendContent
-import top.fseasy.imlog.data.util.FileWriteMode
+import top.fseasy.imlog.data.media.metaresolver.FileMetadataResolver
+import top.fseasy.imlog.data.media.metaresolver.MimeTypeUtils
 import top.fseasy.imlog.data.util.MediaDurationUtils
-import top.fseasy.imlog.data.util.MetadataResolveUtils
-import top.fseasy.imlog.data.util.MimeTypeUtils
-import top.fseasy.imlog.data.util.UriPathUtil
-import top.fseasy.imlog.data.util.WriteDataResult
-import top.fseasy.imlog.data.util.copyBetweenUri
-import top.fseasy.imlog.data.util.copyUriToFile
-import top.fseasy.imlog.data.util.syncDeleteFile as syncDeleteJavaFile
-import top.fseasy.imlog.data.util.writeData2Uri
-import top.fseasy.imlog.domain.FileIoException
-import top.fseasy.imlog.domain.PathResolveException
-import top.fseasy.imlog.domain.model.FileCopyResult
-import top.fseasy.imlog.domain.model.FileDeleteResult
+import top.fseasy.imlog.data.util.io.DeleteFileResult
+import top.fseasy.imlog.data.util.io.FileCopyResult
+import top.fseasy.imlog.data.util.io.FileWriteMode
+import top.fseasy.imlog.data.util.io.SafTreePathUtil
+import top.fseasy.imlog.data.util.io.WriteDataResult
+import top.fseasy.imlog.data.util.io.copyOnUri
+import top.fseasy.imlog.data.util.io.deleteUri
+import top.fseasy.imlog.data.util.io.writeData2Uri
+import top.fseasy.imlog.domain.StorageException
+import top.fseasy.imlog.domain.model.CopiedStorageFile
 import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
@@ -55,11 +44,6 @@ import top.fseasy.imlog.domain.model.message.VideoMetadata
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 
-/**
- * TODO: it depends on the context to resolve the path or access path. Maybe it have to be platform
- *   dependent?
- *   Leaves it to future when KMP migration.
- */
 @Singleton
 class StorageRepositoryImpl
 @Inject
@@ -67,469 +51,529 @@ constructor(
     private val database: SqlDelightDb,
     @param:ApplicationContext private val context: Context,
     private val dbRunner: SqlDelightRunner,
+    private val uriRootStore: SharedStorageUserRootStore,
+    private val resolver: StoragePathToUriResolver,
 ) : StorageRepository {
 
+  private val rootUriMutex = Mutex()
   private val storageUriCache = mutableMapOf<UserId, Uri?>()
 
+  /**
+   * 获取用户当前授权的 SAF 根目录 URI 字符串；未配置或查询异常时返回 `null`。
+   *
+   * Main-thread safe: 内部已切至 IO 线程查询数据库。
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
   override suspend fun getSharedStorageRootUri(userId: UserId): UriStr? = runSuspendCatching {
-    getSharedStorageRootUriWithCache(userId)?.toUriStr()
+    uriRootStore.getRootUri(userId)?.toUriStr()
   }
-      .onFailure { e -> Timber.w(e, "get SharedStorageRootUri for uid=$userId") }
+      .onFailure { e -> Timber.w(e, "get SharedStorageRootUri failed for uid=$userId") }
       .getOrNull()
 
   /**
-   * 1. try to get from cache 2. else get from DB (run in IO thread) currently it's a private
-   *    function, as related logics are limited here. You can pull it up to interface after changing
-   *    the return type, or create a new proxy api to avoid unnecessary type transforming.
+   * 校验并保存用户选择的 SAF 根目录 URI（传入 `null` 表示清除授权），并同步更新初始化状态。
+   *
+   * Main-thread safe: SAF 校验与数据库事务均在后台线程执行。
+   *
+   * @param uriStr 传 null 表示清空
+   * @throws StorageException.RootUnavailable 当 [uriStr] 格式非法或目录不可访问时抛出。
+   * @throws CancellationException 协程被取消时原样抛出。
    */
-  private suspend fun getSharedStorageRootUriWithCache(userId: UserId): Uri? {
-    if (storageUriCache.containsKey(userId)) {
-      return storageUriCache[userId]
-    }
-    // lookup db
-    val uri = dbRunner.read {
-      database.userPreferenceQueries
-          .getSharedStorageRootUri(userId)
-          .executeAsOneOrNull()
-          ?.shared_storage_root_uri
-          ?.toUriOrNull()
-    }
-    storageUriCache[userId] = uri
-    return uri
-  }
-
   override suspend fun setSharedStorageRootUriAndUpdateInitData(
       userId: UserId,
       uriStr: UriStr?,
-  ): Result<Unit> = runSuspendCatching {
-    val uri = uriStr?.toUri()
-    if (uri != null) {
-      // validate
-      val isExists = UriPathUtil.exists(context, uri, null)
-      if (!isExists) {
-        throw PathResolveException("Uri: $uriStr doesn't exist")
-      }
-    }
-    dbRunner.writeTransaction {
-      database.userPreferenceQueries.upsertSharedStorageRootUri(
-          userId = userId,
-          storageRootUri = uriStr,
-      )
-      database.appInitDataQueries.updateStorageUriSelected(
-          isSelected = uriStr != null,
-          userId = userId,
-      )
-    }
-    storageUriCache[userId] = uri
+  ) {
+    val uri =
+        if (uriStr != null) {
+          val parsed =
+              uriStr.toUriOrNull()
+                  ?: throw StorageException.RootUnavailable("Invalid root URI: $uriStr")
+          val isExists = SafTreePathUtil.exists(context, parsed, null)
+          if (!isExists) {
+            throw StorageException.RootUnavailable(
+                "Root URI doesn't exist or inaccessible: $uriStr",
+            )
+          }
+          parsed
+        } else {
+          null
+        }
+    uriRootStore.saveRootUriAndUpdateInitData(userId, uriStr = uriStr, verifiedUri = uri)
   }
 
-  override suspend fun resolvePathOrThrow(
-      storagePath: StoragePathModel,
-  ): List<AbsolutePathModel> =
-      storagePath.toAbsolutePaths(
-          ::getSharedStorageRootUriWithCache,
-          context,
-      )
-
-  /** @throws PathResolveException */
-  override fun resolveInternalPathOrThrow(
-      internalStoragePath: StoragePathModel.Internal,
-  ): AbsolutePathModel.AppPathModel = internalStoragePath.toAbsolutePathOrThrow(context)
+  /**
+   * 解析 URI 的显示名称，解析失败或 URI 无效时返回 [defaultName]。
+   *
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
+  override suspend fun getDisplayNameOrDefault(uriStr: UriStr, defaultName: String): String =
+      withContext(Dispatchers.IO) {
+        uriStr.toUriOrNull()?.let {
+          FileMetadataResolver.getDisplayNameOrDefault(context, it, defaultName)
+        } ?: defaultName
+      }
 
   /**
-   * @throws PathResolveException
-   * @throws CancellationException
+   * 获取音频元数据；文件不存在或解析失败时返回 `null`。
+   *
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
    */
-  override suspend fun resolveSharedPathOrThrow(
-      sharedStoragePath: StoragePathModel.Shared,
-  ): AbsolutePathModel.UriStrModel =
-      sharedStoragePath.toAbsolutePathOrThrow(::getSharedStorageRootUriWithCache, context)
-
-  override suspend fun getDisplayNameOrDefault(uriStr: UriStr, defaultName: String): String =
-      uriStr.toUriOrNull()?.let {
-        MetadataResolveUtils.getDisplayNameOrDefault(context, it, defaultName)
-      } ?: defaultName
-
   override suspend fun getAudioMetadataOrNull(path: StoragePathModel): AudioMetadata? =
-      resolvePathToLastOneOrNull(path)?.let {
-        MetadataResolveUtils.resolveAudio(it, context = context)
+      withContext(Dispatchers.IO) {
+        resolver.resolveForReadOrNull(path)?.let {
+          FileMetadataResolver.resolveAudio(context, it)
+        }
       }
 
+  /**
+   * 获取图片元数据；文件不存在或解析失败时返回 `null`。
+   *
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
   override suspend fun getImageMetadataOrNull(path: StoragePathModel): ImageMetadata? =
-      resolvePathToLastOneOrNull(path)?.let {
-        MetadataResolveUtils.resolveImage(it, context = context)
+      withContext(Dispatchers.IO) {
+        resolver.resolveForReadOrNull(path)?.let {
+          FileMetadataResolver.resolveImage(context, it)
+        }
       }
 
+  /**
+   * 获取视频元数据；文件不存在或解析失败时返回 `null`。
+   *
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
   override suspend fun getVideoMetadataOrNull(path: StoragePathModel): VideoMetadata? =
-      resolvePathToLastOneOrNull(path)?.let {
-        MetadataResolveUtils.resolveVideo(it, context = context)
+      withContext(Dispatchers.IO) {
+        resolver.resolveForReadOrNull(path)?.let {
+          FileMetadataResolver.resolveVideo(context, it)
+        }
       }
 
+  /**
+   * 获取通用文件元数据；文件不存在或解析失败时返回 `null`。
+   *
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
   override suspend fun getGenericFileMetadataOrNull(path: StoragePathModel): GenericFileMetadata? =
-      resolvePathToLastOneOrNull(path)?.let {
-        MetadataResolveUtils.resolveGenericFile(it, context = context)
+      withContext(Dispatchers.IO) {
+        resolver.resolveForReadOrNull(path)?.let {
+          FileMetadataResolver.resolveGenericFile(context, it)
+        }
       }
 
+  /**
+   * 获取文件 MIME 类型；文件不存在或无法识别时返回 `null`。
+   *
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
   override suspend fun getMimetypeOrNull(path: StoragePathModel): String? =
-      resolvePathToLastOneOrNull(path)?.let {
-        MimeTypeUtils.getMimeTypeOrNull(it, context = context)
+      withContext(Dispatchers.IO) {
+        resolver.resolveForReadOrNull(path)?.let {
+          MimeTypeUtils.getMimeTypeOrNull(context, it)
+        }
       }
 
+  /**
+   * 获取音视频时长；[StoragePathModel.Dual] 优先读取 Internal，不可用时回退到 Shared。 文件不存在或解析失败时返回 `null`。
+   *
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
   override suspend fun getMediaDurationOrNull(path: StoragePathModel): Duration? =
       withContext(Dispatchers.IO) {
         when (path) {
-          is StoragePathModel.Dual -> getMediaDurationOrNull(path.toInternal())
-          is StoragePathModel.Internal -> {
-            MediaDurationUtils.getDurationOrNull(path.toNioPathOrThrow(context).toFile())
+          is StoragePathModel.Internal -> getInternalMediaDurationOrNull(path)
+          is StoragePathModel.Shared ->
+              resolver.resolveForReadOrNull(path)?.let {
+                MediaDurationUtils.getDurationOrNull(context, uri = it)
+              }
+          is StoragePathModel.Dual ->
+              getInternalMediaDurationOrNull(path.toInternal())
+                  ?: resolver.resolveForReadOrNull(path.toShared())?.let {
+                    MediaDurationUtils.getDurationOrNull(context, uri = it)
+                  }
+        }
+      }
+
+  private fun getInternalMediaDurationOrNull(path: StoragePathModel.Internal): Duration? =
+      resolver
+          .resolveInternalFile(path)
+          .onFailure { e -> Timber.w(e, "Failed to resolve internal path for duration: $path") }
+          .getOrNull()
+          ?.let { file ->
+            try {
+              MediaDurationUtils.getDurationOrNull(file)
+            } catch (e: CancellationException) {
+              throw e
+            } catch (e: Exception) {
+              Timber.w(e, "Failed to get media duration: $file")
+              null
+            }
           }
-          is StoragePathModel.Shared -> {
-            val uri =
-                runSuspendCatching {
-                  path.findUriOrThrow(::getSharedStorageRootUriWithCache, context = context)
-                }
-                    .getOrNull() ?: return@withContext null
-            MediaDurationUtils.getDurationOrNull(
-                context,
-                uri = uri,
-            )
+
+  /**
+   * 递归创建目录（若已存在则直接复用），并返回实际落盘后的 [StoragePathModel]。 若为 [StoragePathModel.Dual]，先确保 Shared（同步 SAF
+   * 实际目录名），再创建对应的 Internal 目录。
+   *
+   * Main-thread safe: 内部已切至 [Dispatchers.IO]。
+   *
+   * @throws StorageException 目录创建或 SAF 路径解析失败时抛出。
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
+  override suspend fun mkdirs(filePath: StoragePathModel): StoragePathModel =
+      withContext(Dispatchers.IO) {
+        when (filePath) {
+          is StoragePathModel.Internal,
+          is StoragePathModel.Shared -> resolver.ensureDirectory(filePath).getOrThrow().actualPath
+
+          is StoragePathModel.Dual -> {
+            val sharedActual = resolver.ensureDirectory(filePath.toShared()).getOrThrow().actualPath
+            val alignedInternal =
+                filePath.toInternal().copy(fullRelativePath = sharedActual.fullRelativePath)
+            resolver.ensureDirectory(alignedInternal).getOrThrow()
+            filePath.copy(fullRelativePath = sharedActual.fullRelativePath)
           }
         }
       }
 
   /**
-   * Run in IO threads for io parts.
+   * 检查目标文件或目录是否存在。 若为 [StoragePathModel.Dual]，需 Internal 与 Shared 两端均存在才返回 `true`。
    *
-   * @return created dir UriStr if filePath contains Uri, else null.
-   * @throws Exception
-   */
-  override suspend fun mkdirs(filePath: StoragePathModel): UriStr? =
-      withContext(Dispatchers.IO) {
-        fun mkdirsForInternal(p: StoragePathModel.Internal) =
-            p.toNioPathOrThrow(context).createDirectories()
-
-        val uri =
-            when (filePath) {
-              is StoragePathModel.Dual -> {
-                mkdirsForInternal(filePath.toInternal())
-                filePath
-                    .toShared()
-                    .ensureDirectoryUriOrThrow(
-                        ::getSharedStorageRootUriWithCache,
-                        context = context,
-                    )
-              }
-
-              is StoragePathModel.Shared ->
-                  filePath.ensureDirectoryUriOrThrow(
-                      ::getSharedStorageRootUriWithCache,
-                      context = context,
-                  )
-
-              is StoragePathModel.Internal -> {
-                mkdirsForInternal(filePath)
-                null
-              }
-            }
-        uri?.toUriStr()
-      }
-
-  /**
-   * Main-thread safe.
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
    *
-   * @throws CancellationException
+   * @throws CancellationException 协程被取消时原样抛出。
    */
   override suspend fun fileExists(path: StoragePathModel): Boolean =
       withContext(Dispatchers.IO) {
         when (path) {
+          is StoragePathModel.Internal ->
+              resolver
+                  .resolveInternalFile(path)
+                  .map { it.exists() }
+                  .onFailure { e -> Timber.w(e, "check internal path $path exists failed") }
+                  .getOrDefault(false)
+          is StoragePathModel.Shared -> resolver.resolveForReadOrNull(path) != null
           is StoragePathModel.Dual -> fileExists(path.toInternal()) && fileExists(path.toShared())
-          is StoragePathModel.Internal -> {
-            runCatching { path.toJavaIoFile(context).exists() }
-                .onFailure { e -> Timber.w(e, "check internal path $path exists get exception") }
-                .getOrDefault(false)
-          }
-          is StoragePathModel.Shared -> path.exists(::getSharedStorageRootUriWithCache, context)
         }
       }
-
-  override suspend fun fileSizeOrNull(path: StoragePathModel.Internal): Long? {
-    val nioPath = path.toNioPathOrThrow(context)
-    return withContext(Dispatchers.IO) {
-      try {
-        nioPath.fileSize()
-      } catch (e: IOException) {
-        Timber.w(e, "Failed to get file size of path: $nioPath")
-        null
-      }
-    }
-  }
-
-  override suspend fun fileAppendContent(
-      base: StoragePathModel,
-      append: StoragePathModel,
-  ): Boolean {
-    val baseAbsolutePath = resolvePathToLastOneOrNull(base) ?: return false
-    val appendAbsolutePath = resolvePathToLastOneOrNull(append) ?: return false
-    return withContext(Dispatchers.IO) {
-      baseAbsolutePath.syncAppendContent(context, appendAbsolutePath)
-    }
-  }
 
   /**
-   * Run in IO thread in io parts.
+   * 获取内部文件字节大小；文件不存在或读取失败时返回 `null`。
    *
-   * @param mimeType: set it properly when filePathModel includes Uri.
-   * @return sharedStorageUri if filePathModel includes Uri, else null.
-   * @throws Exception
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
    */
-  override suspend fun writeFile(
-      filePath: StoragePathModel,
-      content: ByteArray,
-      mimeType: String?,
-  ): UriStr? =
-      when (filePath) {
-        is StoragePathModel.Dual -> {
-          val effectiveMimeType =
-              requireNotNull(mimeType) { "Must Set mimeType for DualWrite path" }
-          writeFileForInternalOnly(filePath.toInternal(), content)
-          writeFileForSharedStorageOnly(
-              filePath.toShared(),
-              content,
-              effectiveMimeType,
-          )
-        }
-
-        is StoragePathModel.Shared -> {
-          val effectiveMimeType =
-              requireNotNull(mimeType) { "Must Set mimeType for SharedStorageOnly path" }
-          writeFileForSharedStorageOnly(filePath, content, effectiveMimeType)
-        }
-
-        is StoragePathModel.Internal -> {
-          writeFileForInternalOnly(filePath, content)
+  override suspend fun fileSizeOrNull(path: StoragePathModel.Internal): Long? =
+      withContext(Dispatchers.IO) {
+        try {
+          val file = resolver.resolveInternalFile(path).getOrThrow()
+          java.nio.file.Files.size(file.toPath())
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          Timber.w(e, "Failed to get file size of path: $path")
           null
         }
       }
 
   /**
-   * Run in IO thread
+   * 将 [append] 文件的内容追加到已存在的 [base] 文件末尾。 若 [base] 为 [StoragePathModel.Dual]，两端都会执行追加，任一端失败均会抛出
+   * [StorageException]。
    *
-   * @throws Exception
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws StorageException 当源文件或目标文件不存在、无权限或追加写入失败时抛出。
+   * @throws CancellationException 协程被取消时原样抛出。
    */
-  private suspend fun writeFileForInternalOnly(
-      filePath: StoragePathModel.Internal,
-      content: ByteArray,
+  override suspend fun fileAppendContent(
+      base: StoragePathModel,
+      append: StoragePathModel,
   ) {
-    val path = filePath.toNioPathOrThrow(context)
     withContext(Dispatchers.IO) {
-      path.createParentDirectories().writeBytes(content)
+      val appendUri = resolver.resolveForRead(append).getOrThrow()
+
+      suspend fun appendToSingleTarget(target: StoragePathModel) {
+        val baseUri = resolver.resolveForRead(target).getOrThrow()
+        copyOnUri(
+                context = context,
+                srcFileUri = appendUri,
+                tgtFileUri = baseUri,
+                writeMode = FileWriteMode.WRITE_APPEND,
+            )
+            .getOrThrowStorageException()
+      }
+
+      when (base) {
+        is StoragePathModel.Internal,
+        is StoragePathModel.Shared -> appendToSingleTarget(base)
+        is StoragePathModel.Dual -> {
+          appendToSingleTarget(base.toInternal())
+          appendToSingleTarget(base.toShared())
+        }
+      }
     }
   }
 
   /**
-   * Run in IO in necessary parts.
+   * 将字节数组覆盖写入目标路径（若父目录或文件不存在会自动创建），并返回实际落盘后的 [StoragePathModel]。 若为 [StoragePathModel.Dual]，先写
+   * Shared 拿到实际文件名，再写入对齐路径的 Internal。
    *
-   * @throws Exception
+   * Main-thread safe: 内部已切至 [Dispatchers.IO]。
+   *
+   * @param mimeType 当 [filePath] 包含 Shared 分支时必填；纯 Internal 可为 `null`。
+   * @throws IllegalArgumentException 当包含 Shared 分支但 [mimeType] 为 `null` 时抛出。
+   * @throws StorageException 当路径解析、创建或写入失败时抛出。
+   * @throws CancellationException 协程被取消时原样抛出。
    */
-  private suspend fun writeFileForSharedStorageOnly(
-      filePath: StoragePathModel.Shared,
+  override suspend fun writeFile(
+      filePath: StoragePathModel,
+      content: ByteArray,
+      mimeType: String?,
+  ): StoragePathModel =
+      withContext(Dispatchers.IO) {
+        when (filePath) {
+          is StoragePathModel.Internal -> {
+            writeToSingleTarget(filePath, content, mimeType ?: "application/octet-stream")
+          }
+
+          is StoragePathModel.Shared -> {
+            val effectiveMimeType =
+                requireNotNull(mimeType) { "Must set mimeType for SharedStorageOnly path" }
+            writeToSingleTarget(filePath, content, effectiveMimeType)
+          }
+
+          is StoragePathModel.Dual -> {
+            val effectiveMimeType =
+                requireNotNull(mimeType) { "Must set mimeType for DualWrite path" }
+            val sharedActual = writeToSingleTarget(filePath.toShared(), content, effectiveMimeType)
+            val alignedInternal =
+                filePath.toInternal().copy(fullRelativePath = sharedActual.fullRelativePath)
+            writeToSingleTarget(alignedInternal, content, effectiveMimeType)
+            filePath.copy(fullRelativePath = sharedActual.fullRelativePath)
+          }
+        }
+      }
+
+  private suspend fun writeToSingleTarget(
+      filePath: StoragePathModel,
       content: ByteArray,
       mimeType: String,
-  ): UriStr {
-    val fileUri =
-        filePath.ensureFileUriOrThrow(
-            ::getSharedStorageRootUriWithCache,
-            context = context,
-            mimeType = mimeType,
-        )
-    when (val r = writeData2Uri(context, tgtFileUri = fileUri, content = content)) {
-      is WriteDataResult.Error -> throw r.cause
+  ): StoragePathModel {
+    val prepared = resolver.prepareFileForWrite(filePath, mimeType).getOrThrow()
+    when (val r = writeData2Uri(context, tgtFileUri = prepared.uri, content = content)) {
       is WriteDataResult.Success -> Unit
+      is WriteDataResult.Error.PermissionDenied ->
+          throw StorageException.PermissionDenied(
+              r.cause.message ?: "Write permission denied",
+              r.cause,
+          )
+      is WriteDataResult.Error.FileOpenFailed,
+      is WriteDataResult.Error.Unexpected ->
+          throw StorageException.IoFailed(r.cause.message ?: "Write file failed", r.cause)
     }
-    return fileUri.toUriStr()
+    return prepared.actualPath
   }
 
+  /**
+   * 从逻辑源路径拷贝文件到目标路径（覆盖写入），返回拷贝字节数与实际落盘路径 [CopiedStorageFile]。
+   *
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws StorageException 源/目标解析失败或拷贝 I/O 失败时抛出。
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
   override suspend fun copyFile(
       srcPath: StoragePathModel,
       targetPath: StoragePathModel,
       srcMimeType: String?,
-  ): FileCopyResult = runCatching {
-    resolvePathOrThrow(srcPath)
-  }
-      .fold(
-          onSuccess = { srcAbsolutePaths ->
-            copyFile(
-                srcAbsolutePaths.last(), // Use last to prefer getting local file
-                targetPath = targetPath,
-                srcMimeType = srcMimeType,
-            )
-          },
-          onFailure = { e ->
-            FileCopyResult.Error.SrcOpenUnexpected(e)
-          },
-      )
+  ): CopiedStorageFile =
+      withContext(Dispatchers.IO) {
+        val srcUri = resolver.resolveForRead(srcPath).getOrThrow()
+        copyFromUriInternal(srcUri, targetPath, srcMimeType)
+      }
 
   /**
-   * Run in IO.
+   * 从系统 URI 字符串（如系统选择器返回的 `content://...`）拷贝文件到目标路径。
    *
-   * No exception thrown.
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
    *
-   * @param srcMimeType - it null, will resolve it internal for Uri type target.
-   *
-   * TODO: optimize for condition input is a File. currently just transform it to Uri. it's
-   *   suboptimal in efficiency and tolerance(permission is restricted in FileProvider)
+   * @throws StorageException URI 非法、文件不可读、目标不可写或拷贝 I/O 失败时抛出。
+   * @throws CancellationException 协程被取消时原样抛出。
    */
-  override suspend fun copyFile(
-      srcAbsolutePath: AbsolutePathModel,
+  override suspend fun copyFromUri(
+      srcUriStr: UriStr,
       targetPath: StoragePathModel,
       srcMimeType: String?,
-  ): FileCopyResult {
-    suspend fun getEffectiveMimeType(): String =
-        when (srcMimeType) {
-          null -> MimeTypeUtils.getMimeType(srcAbsolutePath, context)
-          else -> srcMimeType
-        }
+  ): CopiedStorageFile =
+      withContext(Dispatchers.IO) {
+        val srcUri =
+            srcUriStr.toUriOrNull()
+                ?: throw StorageException.InvalidPath("Invalid source UriStr: $srcUriStr")
+        copyFromUriInternal(srcUri, targetPath, srcMimeType)
+      }
 
-    val unifiedSrcUri = runCatching {
-      srcAbsolutePath.toUri(context)
+  private suspend fun copyFromUriInternal(
+      srcUri: Uri,
+      targetPath: StoragePathModel,
+      srcMimeType: String?,
+  ): CopiedStorageFile {
+    val effectiveMimeType by lazy {
+      srcMimeType ?: MimeTypeUtils.getMimeType(context, srcUri)
     }
-        .getOrElse {
-          return FileCopyResult.Error.SrcOpenUnexpected(
-              IllegalArgumentException("Can't Transform $srcAbsolutePath to Uri"),
-          )
-        }
-    return when (targetPath) {
-      is StoragePathModel.Shared ->
-          copyUriFile2SharedStorage(
-              unifiedSrcUri,
-              targetPath,
-              getEffectiveMimeType(),
-          )
 
-      is StoragePathModel.Internal -> copyUriFile2InternalFile(unifiedSrcUri, targetPath)
+    return when (targetPath) {
+      is StoragePathModel.Internal,
+      is StoragePathModel.Shared -> copyToSingleTarget(srcUri, targetPath, effectiveMimeType)
 
       is StoragePathModel.Dual -> {
-        copyUriFile2SharedStorage(
-            unifiedSrcUri,
-            targetPath.toShared(),
-            getEffectiveMimeType(),
+        // 先写 Internal，再从 Internal 同步到 Shared，避免一次性流或慢速 SAF 流读取两次
+        val internalRes = copyToSingleTarget(srcUri, targetPath.toInternal(), effectiveMimeType)
+        val internalUri = resolver.resolveForRead(internalRes.actualPath).getOrThrow()
+        val sharedRes = copyToSingleTarget(internalUri, targetPath.toShared(), effectiveMimeType)
+
+        CopiedStorageFile(
+            bytesCopied = sharedRes.bytesCopied,
+            actualPath = targetPath.copy(fullRelativePath = sharedRes.actualPath.fullRelativePath),
         )
-        copyUriFile2InternalFile(unifiedSrcUri, targetPath.toInternal())
       }
     }
   }
 
-  /** Run in IO thread in io parts. No exception will be thrown */
-  private suspend fun copyUriFile2SharedStorage(
+  private suspend fun copyToSingleTarget(
       srcUri: Uri,
-      pathModel: StoragePathModel.Shared,
-      srcMimeType: String,
-  ): FileCopyResult {
-    val tgtUri =
-        pathModel.ensureFileUriOrThrow(
-            ::getSharedStorageRootUriWithCache,
-            context = context,
-            mimeType = srcMimeType,
-        )
-    return copyBetweenUri(
-        context,
-        srcUri,
-        tgtUri,
-        writeMode = FileWriteMode.WRITE_TRUNCATE,
+      targetPath: StoragePathModel,
+      mimeType: String,
+  ): CopiedStorageFile {
+    val prepared = resolver.prepareFileForWrite(targetPath, mimeType).getOrThrow()
+    val bytesCopied = copyOnUri(context, srcUri, prepared.uri).getOrThrowStorageException()
+    return CopiedStorageFile(
+        bytesCopied = bytesCopied,
+        actualPath = prepared.actualPath,
     )
   }
 
-  /** Run in IO thread in io parts. No exception will be thrown */
-  private suspend fun copyUriFile2InternalFile(
-      srcUri: Uri,
-      pathModel: StoragePathModel.Internal,
-  ): FileCopyResult {
-    val tgtFile = pathModel.toNioPathOrThrow(context).toFile()
-    return copyUriToFile(context, srcUri, tgtFile)
-  }
+  /**
+   * 删除指定逻辑路径对应的文件或目录。 若文件原本不存在，视为正常幂等状态并返回 `false`（不会抛出异常）。 若为
+   * [StoragePathModel.Dual]，两端都会尝试删除，互不阻塞；任意一端发生真实错误时会抛出 [StorageException]。
+   *
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @return `true` 表示至少删除了一个真实存在的文件；`false` 表示目标原本就不存在。
+   * @throws StorageException 当根目录不可用、无权限或删除出现 I/O 错误时抛出。
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
+  override suspend fun deleteFile(filePath: StoragePathModel): Boolean =
+      withContext(Dispatchers.IO) {
+        when (filePath) {
+          is StoragePathModel.Internal -> deleteInternal(filePath)
+          is StoragePathModel.Shared -> deleteShared(filePath)
+          is StoragePathModel.Dual -> {
+            // 两端都尝试删除，即使一端出错也尽量清理另一端
+            var internalDeleted = false
+            var firstError: StorageException? = null
+            try {
+              internalDeleted = deleteInternal(filePath.toInternal())
+            } catch (e: StorageException) {
+              firstError = e
+            }
+
+            val sharedDeleted =
+                try {
+                  deleteShared(filePath.toShared())
+                } catch (e: StorageException) {
+                  if (firstError == null) firstError = e else firstError.addSuppressed(e)
+                  false
+                }
+
+            firstError?.let { throw it }
+            internalDeleted || sharedDeleted
+          }
+        }
+      }
 
   /**
-   * Run in IO thread for io parts.
+   * 批量尽力删除多个逻辑路径（不会因单个失败而跳过其余路径）。
    *
-   * Swallow all the exceptions except CancellationException
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws StorageException 若有任何路径删除失败，在全部尝试完毕后抛出首个 [StorageException]。
+   * @throws CancellationException 协程被取消时原样抛出。
    */
-  override suspend fun deleteFile(
-      filePath: StoragePathModel,
-  ): FileDeleteResult =
-      withContext(Dispatchers.IO) {
-        val absolutePaths =
-            try {
-              resolvePathOrThrow(filePath)
-            } catch (e: PathResolveException) {
-              Timber.d(e, "deleteFile: error on resolve file path: $filePath")
-              return@withContext FileDeleteResult.Error(e)
-            }
-        if (deleteAbsolutePaths(absolutePaths)) {
-          FileDeleteResult.Success
-        } else FileDeleteResult.Error(FileIoException("Failed to delete all files: $filePath"))
-      }
-
-  override suspend fun deleteFiles(
-      filePaths: List<StoragePathModel>,
-  ): Boolean =
-      withContext(Dispatchers.IO) {
-        var resolveAllSuccess = true
-        val absolutePaths = filePaths.flatMap { p ->
-          try {
-            resolvePathOrThrow(p)
-          } catch (e: PathResolveException) {
-            Timber.d(e, "deleteFile: error on resolve file path: $p")
-            resolveAllSuccess = false
-            emptyList()
-          }
-        }
-        val deleteAllSuccess = deleteAbsolutePaths(absolutePaths)
-        deleteAllSuccess && resolveAllSuccess
-      }
-
-  /** make it private, future we'll remove the `AbsolutePathModel` interface */
-  private suspend fun deleteAbsolutePaths(
-      filePaths: List<AbsolutePathModel>,
-  ): Boolean {
-    suspend fun deleteAbsolutePath(
-        filePath: AbsolutePathModel,
-    ): FileDeleteResult {
-      when (filePath) {
-        is AbsolutePathModel.UriStrModel -> {
-          val uri =
-              filePath.value.toUriOrNull()
-                  ?: return FileDeleteResult.Error(
-                      IllegalStateException("Invalid uri str: ${filePath.value}"),
-                  )
-          return UriPathUtil.deleteUri(context, uri)
-        }
-
-        is AbsolutePathModel.AppPathModel -> {
-          return withContext(Dispatchers.IO) {
-            syncDeleteJavaFile(filePath.value.toFile())
-          }
-        }
-      }
-    }
-    return withContext(Dispatchers.IO) {
-      var allSuccess = true
+  override suspend fun deleteFiles(filePaths: List<StoragePathModel>) {
+    withContext(Dispatchers.IO) {
+      var firstError: StorageException? = null
       for (path in filePaths) {
-        when (deleteAbsolutePath(path)) {
-          is FileDeleteResult.Error -> allSuccess = false
-          // File Not found, delete should view it as success
-          is FileDeleteResult.FileNotExist -> Unit
-          else -> Unit
+        try {
+          deleteFile(path)
+        } catch (e: StorageException) {
+          if (firstError == null) firstError = e else firstError.addSuppressed(e)
         }
       }
-      allSuccess
+      firstError?.let { throw it }
     }
   }
 
-  /** A helper function for internal transforming */
-  private suspend fun resolvePathToLastOneOrNull(
-      storagePath: StoragePathModel,
-  ): AbsolutePathModel? = runCatching {
-    resolvePathOrThrow(storagePath)
+  private suspend fun deleteInternal(path: StoragePathModel.Internal): Boolean {
+    val file =
+        resolver.resolveInternalFile(path).getOrElse { e ->
+          throw StorageException.InvalidPath(e.message ?: "Invalid internal path: $path", e)
+        }
+    return mapDeleteResultOrThrow(deleteUri(context, file.toUri()), path)
   }
-      .getOrNull()
-      ?.last()
+
+  private suspend fun deleteShared(path: StoragePathModel.Shared): Boolean =
+      when (val res = resolver.resolveForRead(path)) {
+        is ResolveUriResult.Success -> mapDeleteResultOrThrow(deleteUri(context, res.data), path)
+        is ResolveUriResult.Error -> {
+          when (res.error) {
+            is ResolveUriError.NotFound -> false
+            is ResolveUriError.RootUnavailable,
+            is ResolveUriError.PermissionDenied,
+            is ResolveUriError.Unexpected -> throw res.error.toStorageException()
+          }
+        }
+      }
+
+  private fun mapDeleteResultOrThrow(result: DeleteFileResult, path: StoragePathModel): Boolean =
+      when (result) {
+        is DeleteFileResult.Success -> true
+        is DeleteFileResult.FileNotExist -> false
+        is DeleteFileResult.Error ->
+            when (val cause = result.cause) {
+              is SecurityException ->
+                  throw StorageException.PermissionDenied("Delete permission denied: $path", cause)
+              else -> throw StorageException.IoFailed("Delete file failed: $path", cause)
+            }
+      }
 }
+
+private fun FileCopyResult.getOrThrowStorageException(): Long =
+    when (this) {
+      is FileCopyResult.Success -> bytesCopied
+      is FileCopyResult.Error.SrcPermissionDenied,
+      is FileCopyResult.Error.TgtPermissionDenied ->
+          throw StorageException.PermissionDenied(cause.message ?: "Copy permission denied", cause)
+      is FileCopyResult.Error.SrcNotFound,
+      is FileCopyResult.Error.TgtNotFound ->
+          throw StorageException.NotFound(cause.message ?: "Copy target or source not found", cause)
+      is FileCopyResult.Error.SrcOpenUnexpected,
+      is FileCopyResult.Error.TgtOpenUnexpected,
+      is FileCopyResult.Error.CopyIOError,
+      is FileCopyResult.Error.CopyUnexpected ->
+          throw StorageException.IoFailed(cause.message ?: "File copy I/O failed", cause)
+    }

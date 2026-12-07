@@ -1,88 +1,18 @@
-package top.fseasy.imlog.data.util
+package top.fseasy.imlog.data.util.io
 
-import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
-import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.fseasy.imlog.data.mapper.toUriStr
-import top.fseasy.imlog.domain.model.FileCopyResult
-
-enum class FileWriteMode(val value: String) {
-  WRITE_TRUNCATE("wt"),
-  WRITE_APPEND("wa"),
-}
-
-sealed interface WriteDataResult {
-  data object Success : WriteDataResult
-
-  sealed interface Error : WriteDataResult {
-    val cause: Throwable
-
-    data class PermissionDenied(override val cause: Throwable) : Error
-
-    data class FileOpenFailed(override val cause: Throwable) : Error
-
-    data class Unexpected(override val cause: Throwable) : Error
-  }
-}
-
-/** ContentResolver.openOutputStream 对 file:// 不会自动创建父目录， 需要写入前手动补一次 mkdirs()。 */
-private fun ensureParentDirIfFileScheme(uri: Uri) {
-  if (uri.scheme == ContentResolver.SCHEME_FILE) {
-    uri.path?.let { path ->
-      File(path).parentFile?.mkdirs()
-    }
-  }
-}
-
-/** Run in IO thread. No exception thrown. */
-suspend fun writeData2Uri(
-    context: Context,
-    tgtFileUri: Uri,
-    content: ByteArray,
-    writeMode: FileWriteMode = FileWriteMode.WRITE_TRUNCATE,
-): WriteDataResult =
-    withContext(Dispatchers.IO) {
-      val outputStream =
-          try {
-            ensureParentDirIfFileScheme(tgtFileUri)
-            context.contentResolver.openOutputStream(tgtFileUri, writeMode.value)
-          } catch (e: SecurityException) {
-            return@withContext WriteDataResult.Error.PermissionDenied(e)
-          } catch (e: FileNotFoundException) {
-            return@withContext WriteDataResult.Error.FileOpenFailed(e)
-          } catch (e: CancellationException) {
-            throw e
-          } catch (e: Exception) {
-            return@withContext WriteDataResult.Error.Unexpected(e)
-          }
-
-      if (outputStream == null) {
-        return@withContext WriteDataResult.Error.Unexpected(
-            IllegalStateException("openOutputStream returned null for URI: $tgtFileUri"),
-        )
-      }
-
-      try {
-        outputStream.use { it.write(content) }
-        WriteDataResult.Success
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        WriteDataResult.Error.Unexpected(e)
-      }
-    }
 
 /**
  * Copy file from src uri to tgt uri. Supports SAF content://, MediaStore content://, and internal
  * file:// URIs. Run in IO thread. No exception thrown.
  */
-suspend fun copyUri(
+suspend fun copyOnUri(
     context: Context,
     srcFileUri: Uri,
     tgtFileUri: Uri,
@@ -139,7 +69,6 @@ suspend fun copyUri(
             val bytesCopied = ins.copyTo(outs, bufferSize)
             FileCopyResult.Success(
                 bytesCopied = bytesCopied,
-                resultUriStr = tgtFileUri.toUriStr(),
             )
           }
         } catch (e: IOException) {
@@ -151,3 +80,28 @@ suspend fun copyUri(
         }
       }
     }
+
+sealed interface FileCopyResult {
+  data class Success(val bytesCopied: Long) : FileCopyResult
+
+  sealed interface Error : FileCopyResult {
+    val cause: Throwable
+
+    data class SrcPermissionDenied(override val cause: SecurityException) : Error
+
+    data class SrcNotFound(override val cause: Throwable) :
+        Error // 放宽成 Throwable，兼容 SAF FindUriResult.NotFound
+
+    data class SrcOpenUnexpected(override val cause: Throwable) : Error
+
+    data class TgtPermissionDenied(override val cause: SecurityException) : Error
+
+    data class TgtNotFound(override val cause: Throwable) : Error
+
+    data class TgtOpenUnexpected(override val cause: Throwable) : Error
+
+    data class CopyIOError(override val cause: IOException) : Error
+
+    data class CopyUnexpected(override val cause: Throwable) : Error
+  }
+}

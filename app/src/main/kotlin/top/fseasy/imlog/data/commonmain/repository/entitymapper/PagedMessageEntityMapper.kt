@@ -2,7 +2,7 @@ package top.fseasy.imlog.data.commonmain.repository.entitymapper
 
 import kotlin.time.Duration
 import kotlin.time.Instant
-import top.fseasy.imlog.data.util.MimeTypeUtils
+import top.fseasy.imlog.data.media.metaresolver.MimeTypeUtils
 import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.StoragePathModel

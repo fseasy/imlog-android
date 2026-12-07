@@ -1,11 +1,10 @@
-package top.fseasy.imlog.data.util
+package top.fseasy.imlog.data.util.io
 
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.LruCache
-import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +12,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import top.fseasy.imlog.domain.model.FileDeleteResult
 
 sealed interface FindUriResult {
   data class Success(val uri: Uri) : FindUriResult
@@ -53,7 +51,18 @@ sealed interface EnsureUriResult {
   }
 }
 
-object UriPathUtil {
+/**
+ * 对 SAF tree Uri 做处理：
+ *
+ * 1. 基于 root + relative path, 构建出实际的 Uri
+ * 2. 基于此 uri，做 create, exists 操作
+ *
+ * 内部维护了一个 cache, 用来加速 uri 的构建。
+ *
+ * 注意 SAF 的特性：如果给定的 path 里有非法字符或者与已有文件重名，那么强制创建的话，它内部自动会对文件做处理——重命名最终的文件。 随意针对这种情况，会对 create
+ * 的结果，返回一个实际创建的 path
+ */
+object SafTreePathUtil {
 
   // 拆开目录缓存与文件缓存，防止大量文件访问把高频复用的父目录 URI 挤出缓存
   private val dirUriCache = LruCache<String, Uri>(64)
@@ -91,58 +100,6 @@ object UriPathUtil {
 
     data class TypeConflict(val name: String, val existingIsDirectory: Boolean) : FindChildResult
   }
-
-  /** Run in IO thread. Swallow all exceptions except CancellationException. */
-  suspend fun deleteUri(context: Context, uri: Uri): FileDeleteResult =
-      withContext(Dispatchers.IO) {
-        val result =
-            when (uri.scheme) {
-              ContentResolver.SCHEME_CONTENT -> {
-                try {
-                  val rowsDeleted = context.contentResolver.delete(uri, null, null)
-                  if (rowsDeleted > 0) FileDeleteResult.Success else FileDeleteResult.FileNotExist
-                } catch (securityException: SecurityException) {
-                  Timber.d(securityException, "Delete uri $uri failed on securityException")
-                  FileDeleteResult.Error(securityException)
-                } catch (e: CancellationException) {
-                  throw e
-                } catch (e: Exception) {
-                  Timber.d(e, "Delete uri $uri failed")
-                  FileDeleteResult.Error(e)
-                }
-              }
-
-              ContentResolver.SCHEME_FILE -> {
-                try {
-                  val path = uri.path
-                  if (path != null) {
-                    syncDeleteFile(File(path))
-                  } else {
-                    FileDeleteResult.Error(
-                        IllegalStateException("Uri [$uri] is invalid, no path found"),
-                    )
-                  }
-                } catch (e: CancellationException) {
-                  throw e
-                } catch (e: Exception) {
-                  Timber.d(e, "Delete `file://` schema uri [$uri] failed")
-                  FileDeleteResult.Error(e)
-                }
-              }
-
-              else ->
-                  FileDeleteResult.Error(
-                      IllegalStateException(
-                          "Uri [$uri] is invalid, neither `content://` nor `file://`",
-                      ),
-                  )
-            }
-
-        if (result is FileDeleteResult.Success) {
-          evictUriFromCache(uri)
-        }
-        result
-      }
 
   /**
    * Find uri for given subDirs / file path. Can't distinguish whether the leaf is a file or dir.
@@ -703,28 +660,6 @@ object UriPathUtil {
       null -> {
         fileUriCache.remove(key)
         dirUriCache.remove(key)
-      }
-    }
-  }
-
-  private fun evictUriFromCache(uri: Uri) {
-    val deletedDirKeys = mutableListOf<String>()
-    dirUriCache.snapshot().forEach { (key, cached) ->
-      if (cached == uri) {
-        deletedDirKeys += key
-        dirUriCache.remove(key)
-      }
-    }
-    fileUriCache.snapshot().forEach { (key, cached) ->
-      if (cached == uri || deletedDirKeys.any { key.startsWith("$it/") }) {
-        fileUriCache.remove(key)
-      }
-    }
-    if (deletedDirKeys.isNotEmpty()) {
-      dirUriCache.snapshot().keys.forEach { key ->
-        if (deletedDirKeys.any { key.startsWith("$it/") }) {
-          dirUriCache.remove(key)
-        }
       }
     }
   }

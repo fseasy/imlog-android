@@ -1,70 +1,41 @@
 package top.fseasy.imlog.domain.model
 
-import java.io.FileNotFoundException
-import java.io.IOException
-import top.fseasy.imlog.data.commonmain.model.AbsolutePathModel
+sealed interface CopyFileError {
+  val cause: Throwable
+
+  data class SrcPermissionDenied(override val cause: Throwable) : CopyFileError
+
+  data class SrcNotFound(override val cause: Throwable) : CopyFileError
+
+  data class SrcOpenUnexpected(override val cause: Throwable) : CopyFileError
+
+  data class TgtPermissionDenied(override val cause: Throwable) : CopyFileError
+
+  data class TgtNotFound(override val cause: Throwable) : CopyFileError
+
+  data class TgtOpenUnexpected(override val cause: Throwable) : CopyFileError
+
+  data class CopyIOError(override val cause: Throwable) : CopyFileError
+
+  data class CopyUnexpected(override val cause: Throwable) : CopyFileError
+}
 
 sealed interface CopyStoragePathResult {
+
+  /**
+   * Android SAF may change filename based on its own strategy. so return a [resultActualPath] to
+   * show the actual path.
+   */
   data class Success(
       val bytesCopied: Long,
       val resultActualPath: StoragePathModel,
-  ) : FileCopyResult
+  ) : CopyStoragePathResult
 
-  sealed interface Failure : CopyStoragePathResult {
-    val cause: Throwable
-
-    // Source related errors
-    data class SrcPermissionDenied(override val cause: SecurityException) : FileCopyResult.Error
-
-    data class SrcNotFound(override val cause: FileNotFoundException) : FileCopyResult.Error
-
-    data class SrcOpenUnexpected(override val cause: Throwable) : FileCopyResult.Error
-
-    // Target related errors
-    data class TgtPermissionDenied(override val cause: SecurityException) : FileCopyResult.Error
-
-    data class TgtNotFound(override val cause: FileNotFoundException) : FileCopyResult.Error
-
-    data class TgtOpenUnexpected(override val cause: Exception) : FileCopyResult.Error
-
-    // Copy process errors
-    data class CopyIOError(override val cause: IOException) : FileCopyResult.Error
-
-    data class CopyUnexpected(override val cause: Throwable) : FileCopyResult.Error
-  }
+  data class Failure(val error: CopyFileError) : CopyStoragePathResult
 }
 
-sealed interface FileCopyResult {
-  data class Success(val bytesCopied: Long) : FileCopyResult
 
-  sealed interface Error : FileCopyResult {
-    val cause: Throwable
-
-    // Source related errors
-    data class SrcPermissionDenied(override val cause: SecurityException) : Error
-
-    data class SrcNotFound(override val cause: FileNotFoundException) : Error
-
-    data class SrcOpenUnexpected(override val cause: Throwable) : Error
-
-    // Target related errors
-    data class TgtPermissionDenied(override val cause: SecurityException) : Error
-
-    data class TgtNotFound(override val cause: FileNotFoundException) : Error
-
-    data class TgtOpenUnexpected(override val cause: Exception) : Error
-
-    // Copy process errors
-    data class CopyIOError(override val cause: IOException) : Error
-
-    data class CopyUnexpected(override val cause: Throwable) : Error
-  }
-}
-
-sealed interface FileDeleteResult {
-  data object Success : FileDeleteResult
-
-  data object FileNotExist : FileDeleteResult
-
-  data class Error(val cause: Throwable) : FileDeleteResult
-}
+data class CopiedStorageFile(
+    val bytesCopied: Long,
+    val actualPath: StoragePathModel,
+)

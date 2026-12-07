@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.audio.recorder
+package top.fseasy.imlog.data.media.recorder
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
