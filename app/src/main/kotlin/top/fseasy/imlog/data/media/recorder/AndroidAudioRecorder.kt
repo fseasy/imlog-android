@@ -18,7 +18,7 @@ import top.fseasy.imlog.domain.media.audio.AudioRecordResult
 import top.fseasy.imlog.domain.media.audio.AudioRecorder
 import top.fseasy.imlog.domain.media.audio.RecordingOsEvent
 import top.fseasy.imlog.domain.media.audio.RecordingSnapshot
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 class AndroidAudioRecorder(
     @param:ApplicationContext private val context: Context,
@@ -40,8 +40,8 @@ class AndroidAudioRecorder(
    * @throws AudioRecordException
    */
   override suspend fun start(
-      destinationPath: StoragePathModel.Internal,
-      onOsEvent: (RecordingOsEvent) -> Unit,
+    destinationPath: AppManagedPathModel.Internal,
+    onOsEvent: (RecordingOsEvent) -> Unit,
   ) = mutex.withLock {
     if (activeSession != null) {
       throw AudioRecordException.fromIllegalStateException(

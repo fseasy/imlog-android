@@ -22,14 +22,14 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import top.fseasy.imlog.R
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 @Composable
 internal fun QuoteMediaThumbnail(
-    cacheKey: String,
-    thumbnailPath: StoragePathModel?,
-    isVideo: Boolean,
-    modifier: Modifier = Modifier,
+  cacheKey: String,
+  thumbnailPath: AppManagedPathModel?,
+  isVideo: Boolean,
+  modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
   val imageRequest =

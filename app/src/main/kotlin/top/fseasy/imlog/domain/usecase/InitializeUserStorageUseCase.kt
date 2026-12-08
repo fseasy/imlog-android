@@ -1,20 +1,21 @@
 package top.fseasy.imlog.domain.usecase
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import javax.inject.Inject
 import top.fseasy.imlog.domain.model.SharedStorageRootSource
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.ResourceProvider
 import top.fseasy.imlog.domain.repository.StorageRepository
+import top.fseasy.imlog.domain.repository.StringConstantId
 import top.fseasy.imlog.domain.repository.StringResId
 import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import javax.inject.Inject
 
-private data class DetermineStorageRootUriSuccessResult(
-    val rootUriString: UriStr,
-    val dirName: String,
+private data class ConfigStorageRootResult(
+    val selectedDirName: String,
+    val createdSubDirName: String?,
 )
 
 data class InitializeStorageResult(
@@ -25,16 +26,16 @@ data class InitializeStorageResult(
 class InitializeUserStorageUseCase
 @Inject
 constructor(
-  private val resourceProvider: ResourceProvider,
-  private val storagePathPolicy: StoragePathPolicy,
-  private val storageRepository: StorageRepository,
+    private val resourceProvider: ResourceProvider,
+    private val storagePathPolicy: StoragePathPolicy,
+    private val storageRepository: StorageRepository,
 ) {
 
   suspend operator fun invoke(
       userId: UserId,
       selectedUriStr: UriStr,
   ) = runCatching {
-    val determinedResult = determineSharedStorageRootUri(selectedUriStr).getOrThrow()
+    val determinedResult = configureSharedStorageRoot(selectedUriStr).getOrThrow()
     storageRepository.setSharedStorageRootUriAndUpdateInitData(
         userId,
         determinedResult.rootUriString,
@@ -49,30 +50,27 @@ constructor(
    * After user select the storage uri, we should then determine use it directly or create a
    * subdirectory with default root name.
    */
-  private suspend fun determineSharedStorageRootUri(
+  private suspend fun configureSharedStorageRoot(
+      userId: UserId,
       userSelectedUriStr: UriStr,
   ) = runCatching {
-    val dirName =
-        storageRepository.getDisplayNameOrDefault(
-            userSelectedUriStr,
-            // Don't know what's user selection. Set this to trigger subdirectory creation.
-            defaultName = "unknown",
+    val selectedPath = AppManagedPathModel.Shared.fromDirect(userSelectedUriStr)
+    val selectedDirName = storageRepository.queryDisplayName(selectedPath)
+
+    val subDirs =
+        if (selectedDirName.isNullOrBlank() || needsCreateSubDirForRoot(selectedDirName)) {
+          listOf(defaultSharedStorageRootDirName)
+        } else {
+          emptyList()
+        }
+
+    val finalDirName =
+        storageRepository.setSharedStorageRoot(
+            userId,
+            SharedStorageRootSource.Direct(userSelectedUriStr),
+            subDirs,
         )
-    if (storagePathPolicy.needsSubDirForActualSharedStorageRoot(dirName)) {
-      val rootDirName = storagePathPolicy.defaultSharedStorageRootDirName
-      val createdUri =
-          storageRepository.mkdirs(
-              StoragePathModel.Shared(
-                  listOf(rootDirName),
-                  root = SharedStorageRootSource.Direct(userSelectedUriStr),
-              )
-          )
-      val effectiveCreatedUri =
-          requireNotNull(createdUri) { "mkdir for SharedStorage while no uri returned" }
-      DetermineStorageRootUriSuccessResult(effectiveCreatedUri, rootDirName)
-    } else {
-      DetermineStorageRootUriSuccessResult(userSelectedUriStr, dirName)
-    }
+    ConfigStorageRootResult(finalDirName.orEmpty())
   }
 
   /**
@@ -92,13 +90,22 @@ constructor(
             .trimIndent()
     val markerPath = storagePathPolicy.buildSharedStorageRootMarkerFilePath(userId)
     storageRepository.writeFile(
-        StoragePathModel.Shared(
+      AppManagedPathModel.Shared(
             markerPath.fullRelativePath,
             root = SharedStorageRootSource.LookupByUser(userId),
         ),
-        content = content.toByteArray(),
-        mimeType = "plain/text",
+      content = content.toByteArray(),
+      mimeType = "plain/text",
     )
     markerPath.fullRelativePath.last()
   }
+
+  /** 如果选择的目录名不包括 appStaticName, 就创建一个子目录来放 */
+  private fun needsCreateSubDirForRoot(selectedDirName: String): Boolean {
+    val appStaticName = resourceProvider.getConstString(StringConstantId.AppStaticName)
+    return !selectedDirName.contains(appStaticName, ignoreCase = true)
+  }
+
+  private val defaultSharedStorageRootDirName =
+      "${resourceProvider.getConstString(StringConstantId.AppStaticName)}-storage"
 }

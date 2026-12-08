@@ -8,7 +8,7 @@ import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_COMPRESS_FORMAT
 import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_COMPRESS_QUALITY
 import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_MAX_HEIGHT
 import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_MAX_WIDTH
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
@@ -41,13 +41,13 @@ class GenerateThumbnailUseCase(
    * @throws IllegalStateException if you call this on unsupported message type
    */
   suspend operator fun invoke(
-      messageId: MessageId,
-      userId: UserId,
-      topicId: TopicId,
-      messageTimestamp: Instant,
-      srcUriStr: UriStr?,
-      cacheFilePath: StoragePathModel.Internal,
-      metadata: AttachmentMetadata.WithThumbnail,
+    messageId: MessageId,
+    userId: UserId,
+    topicId: TopicId,
+    messageTimestamp: Instant,
+    srcUriStr: UriStr?,
+    cacheFilePath: AppManagedPathModel.Internal,
+    metadata: AttachmentMetadata.WithThumbnail,
   ): StageResult {
 
     val thumbnailBytes = runSuspendCatching {
@@ -141,9 +141,9 @@ class GenerateThumbnailUseCase(
    * @throws CancellationException
    */
   private suspend fun generateThumbnailOnTowSources(
-      srcUriStr: UriStr?,
-      cacheFilePath: StoragePathModel.Internal,
-      metadata: AttachmentMetadata.WithThumbnail,
+    srcUriStr: UriStr?,
+    cacheFilePath: AppManagedPathModel.Internal,
+    metadata: AttachmentMetadata.WithThumbnail,
   ): ByteArray {
     // First try source, continue if none or fail
     if (srcUriStr != null) {

@@ -6,8 +6,7 @@ import android.webkit.MimeTypeMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.fseasy.imlog.data.mapper.pathmodel.toFile
-import top.fseasy.imlog.data.mapper.toUriOrNull
+import top.fseasy.imlog.data.mapper.toSupportedUriOrNull
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
@@ -123,7 +122,7 @@ object MimeTypeUtils {
         is AbsolutePathModel.AppPathModel -> getMimeType(absolutePathModel.value.toFile())
 
         is AbsolutePathModel.UriStrModel ->
-            absolutePathModel.value.toUriOrNull()?.let {
+            absolutePathModel.value.toSupportedUriOrNull()?.let {
               getMimeTypeOrNull(context = context, uri = it)
             }
       }

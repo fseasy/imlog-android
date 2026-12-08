@@ -1,6 +1,7 @@
 import top.fseasy.imlog.domain.media.audio.Waveform;
-import top.fseasy.imlog.domain.model.StoragePathModel;
+import top.fseasy.imlog.domain.model.AppManagedPathModel;
 import top.fseasy.imlog.domain.model.TopicId;
+import top.fseasy.imlog.domain.model.UriStr;
 import top.fseasy.imlog.domain.model.UserId;
 import top.fseasy.imlog.domain.model.message.MessageId;
 import top.fseasy.imlog.domain.model.message.MessageType;
@@ -63,10 +64,10 @@ CREATE TABLE message_attachment_processing_task_states (
    message_id TEXT AS MessageId NOT NULL PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
    -- || processing intermediate results ||  used for ui rendering, failed task retry
    --    used to show before thumnail and internal-raw data are prepared.
-   --    one of [external_picked_filepath] and [internal_cached_filepath] must be exists when initializing!
+   --    one of [external_picked_uristr] and [internal_cached_filepath] must be exists when initializing!
    --    Business logic is required to ensure it!
-   external_picked_filepath TEXT AS StoragePathModel.Shared,
-   internal_cached_filepath TEXT AS StoragePathModel.Internal,
+   external_picked_uristr TEXT AS UriStr,
+   internal_cached_filepath TEXT AS AppManagedPathModel.Internal,
    -- || stage processing task details || used for ui rendering, failed task retry
    task_tart_time INTEGER AS kotlin.time.Instant NOT NULL,
    error_stage TEXT DEFAULT NULL,      -- null means no errors happen
@@ -86,7 +87,7 @@ getAttachmentPlaybackMeta:
 SELECT
     m.created_at, m.topic_id, m.duration, m.mime_type,
     m.raw_filename,
-    processing.external_picked_filepath,
+    processing.external_picked_uristr,
     processing.internal_cached_filepath
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
@@ -96,7 +97,7 @@ getAttachmentPathSnapshot:
 SELECT
     m.created_at, m.topic_id,
     m.raw_filename,
-    processing.external_picked_filepath,
+    processing.external_picked_uristr,
     processing.internal_cached_filepath
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
@@ -106,7 +107,7 @@ getAttachmentMimeTypeSnapshot:
 SELECT
     m.created_at, m.topic_id, m.mime_type,
     m.raw_filename,
-    processing.external_picked_filepath,
+    processing.external_picked_uristr,
     processing.internal_cached_filepath
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id

@@ -3,13 +3,7 @@ package top.fseasy.imlog.data.mapper
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
-import java.io.File
-import java.io.FileNotFoundException
-import java.io.IOException
-import java.nio.file.FileAlreadyExistsException
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.io.path.createDirectories
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,15 +11,19 @@ import top.fseasy.imlog.data.repository.SharedStorageUserRootStore
 import top.fseasy.imlog.data.util.io.EnsureUriResult
 import top.fseasy.imlog.data.util.io.FindUriResult
 import top.fseasy.imlog.data.util.io.SafTreePathUtil
-import top.fseasy.imlog.data.util.io.resolve
 import top.fseasy.imlog.domain.PathResolveException
 import top.fseasy.imlog.domain.StorageException
-import top.fseasy.imlog.domain.model.InternalStorageRootSource
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.SharedStorageRootSource
-import top.fseasy.imlog.domain.model.StoragePathModel
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.io.path.createDirectories
 
 /** Resolve Uri Error 的密封类 */
-sealed interface ResolveUriError {
+internal sealed interface ResolveUriError {
   val cause: Throwable
 
   /** SAF 根目录未配置、已失效或 Direct URI 非法 */
@@ -42,15 +40,15 @@ sealed interface ResolveUriError {
 }
 
 /** resolve 返回的通用结果。 */
-sealed interface ResolveUriResult<out T> {
+internal sealed interface ResolveUriResult<out T> {
   data class Success<out T>(val data: T) : ResolveUriResult<T>
 
   data class Error(val error: ResolveUriError) : ResolveUriResult<Nothing>
 }
 
-data class PreparedUri(
+internal data class PreparedUri<out T : AppManagedPathModel>(
     val uri: Uri,
-    val actualPath: StoragePathModel,
+    val actualPath: T,
 )
 
 /**
@@ -90,22 +88,20 @@ internal fun ResolveUriError.toStorageException(): StorageException =
 /**
  * Android 平台专属路径解析器：`[StoragePathModel] -> [android.net.Uri]`
  *
- * 根据使用目的的不同，又分为了以 read/write 为目的的解析。
+ * 不论是 Shared 还是 Internal，在 Android 上，都可以用 [android.net.Uri] 来统一表示，且大部分 api 都支持自动解析。
  *
- * Supports `SAF content://`, `MediaStore content://`, and internal `file:// URIs`.
- *
- * Android 内部共有，直接 Inject 为 Singleton
+ * 职责仅限于路径映射与目标节点准备（查找、建目录、建 SAF 文档），不执行具体文件内容读写。 Supports `SAF content://`, `MediaStore
+ * content://`, and internal `file://` URIs.
  */
 @Singleton
-class StoragePathToUriResolver
+internal class StoragePathToUriResolver
 @Inject
 constructor(
-    private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val sharedStorageUserRootStore: SharedStorageUserRootStore,
 ) {
-
   /**
-   * 解析可读的源 [Uri]（仅查找，不会创建不存在的文件或目录）。 若 [path] 为 [StoragePathModel.Dual]，优先尝试读取
+   * 解析已经存在的源 [Uri]（仅查找，不会创建不存在的文件或目录）。 若 [path] 为 [AppManagedPathModel.Dual]，优先尝试读取
    * Internal（本地访问更快且权限稳定）， 仅当 Internal 解析失败时才回退尝试 Shared。
    *
    * Main-thread safe: 内部所有磁盘与 SAF 查询均已切至 [Dispatchers.IO]。 不会抛出业务或 I/O 异常，所有失败均封装在
@@ -113,17 +109,12 @@ constructor(
    *
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  suspend fun resolveForRead(path: StoragePathModel): ResolveUriResult<Uri> =
+  suspend fun resolveExisting(path: AppManagedPathModel): ResolveUriResult<Uri> =
       when (path) {
-        is StoragePathModel.Internal -> resolveInternalForRead(path)
-        is StoragePathModel.Shared -> resolveSharedForRead(path)
-        is StoragePathModel.Dual -> {
-          when (val internal = resolveInternalForRead(path.toInternal())) {
-            is ResolveUriResult.Success -> internal
-            is ResolveUriResult.Error -> resolveSharedForRead(path.toShared())
-          }
+        is AppManagedPathModel.Internal -> resolveExistingInternal(path)
+        is AppManagedPathModel.Shared -> resolveExistingShared(path)
+
         }
-      }
 
   /**
    * 快速解析可读的源 [Uri]，失败时静默返回 `null`（适用于 Metadata / Duration 等允许缺失的读取场景）。
@@ -132,100 +123,158 @@ constructor(
    *
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  suspend fun resolveForReadOrNull(path: StoragePathModel): Uri? =
-      when (val res = resolveForRead(path)) {
+  suspend fun resolveExistingOrNull(path: AppManagedPathModel): Uri? =
+      when (val res = resolveExisting(path)) {
         is ResolveUriResult.Success -> res.data
         is ResolveUriResult.Error -> null
       }
 
   /**
-   * 同步解析 App 内部存储对应的 [File] 对象（不会创建文件或父目录）。
+   * 递归创建目录（若已存在则直接复用），并返回 [PreparedUri]（包含目录 [Uri] 与同类型实际路径 [T]）。
+   * - [AppManagedPathModel.Internal]：`uri` 为内部目录 `file://` URI。
+   * - [AppManagedPathModel.Shared]：`uri` 为 SAF 目录 `content://` URI，`actualPath` 反映 SAF 实际目录名。
    *
-   * **NOT main-thread safe**: 内部调用 [Context] 目录获取 API，在 Android 上可能触发 StrictMode 磁盘读写检测，调用方需确保运行在
-   * [Dispatchers.IO] 等后台线程。 不会抛出业务或 I/O 异常，解析失败将封装在 [Result.failure] 中返回。
+   * Main-thread safe: 内部已切至 [Dispatchers.IO]。 不会抛出业务或 I/O 异常，失败均封装在 [ResolveUriResult.Error] 中返回。
    *
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  fun resolveInternalFile(path: StoragePathModel.Internal): Result<File> =
-      try {
-        val file = resolveInternalStorageRoot(path.root).resolve(path.fullRelativePath)
-        Result.success(file)
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        Result.failure(e)
+  suspend fun <T : AppManagedPathModel> ensureDirectory(
+      dirPath: T,
+  ): ResolveUriResult<PreparedUri<T>> =
+      withContext(Dispatchers.IO) {
+        val prepared: PreparedUri<AppManagedPathModel> =
+            when (dirPath) {
+              is AppManagedPathModel.Internal -> {
+                when (val res = ensureInternalDirectory(dirPath)) {
+                  is ResolveUriResult.Success -> PreparedUri(res.data, dirPath)
+                  is ResolveUriResult.Error -> return@withContext res
+                }
+              }
+
+              is AppManagedPathModel.Shared -> {
+                when (val res = ensureSharedDirectory(dirPath)) {
+                  is ResolveUriResult.Success -> res.data
+                  is ResolveUriResult.Error -> return@withContext res
+                }
+              }
+            }
+
+        @Suppress("UNCHECKED_CAST") ResolveUriResult.Success(prepared as PreparedUri<T>)
       }
 
   /**
-   * 为单目标路径准备可写入的文件 [Uri] 与实际落盘路径 [PreparedUri.actualPath]。
-   * - 若为 [StoragePathModel.Internal]：仅映射为 `file://` [Uri]，不提前创建文件或父目录。
-   * - 若为 [StoragePathModel.Shared]：确保 SAF 父目录与目标文件存在（可能触发 Provider 重命名， 实际路径段将反映在
-   *   [PreparedUri.actualPath] 中）。
+   * 为 [AppManagedPathModel.Internal] 准备可写入的文件 `file://` [Uri]，会提前创建父目录（不创建空白文件本身）。 若目标本身是目录而非文件，请使用
+   * [ensureDirectory]。
    *
-   * Main-thread safe: 内部所有磁盘与 SAF 操作均已切至 [Dispatchers.IO]。 不会抛出业务或 I/O 异常，解析与创建失败均封装在
-   * [ResolveUriResult.Error] 中返回。
+   * Main-thread safe: 内部已切至 [Dispatchers.IO]。 不会抛出业务或 I/O 异常，解析与目录创建失败均封装在 [ResolveUriResult.Error]
+   * 中返回。
    *
-   * @param path 仅支持 [StoragePathModel.Internal] 或 [StoragePathModel.Shared]。
-   * @param mimeType 写入 [StoragePathModel.Shared] 时用于创建 SAF 文档的 MIME 类型。
-   * @throws IllegalArgumentException 当传入 [StoragePathModel.Dual] 时抛出（Dual 需由调用方拆分支处理）。
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  suspend fun prepareFileForWrite(
-      path: StoragePathModel,
-      mimeType: String,
-  ): ResolveUriResult<PreparedUri> {
-    require(path !is StoragePathModel.Dual) {
-      "Dual target must be handled per branch in StorageRepositoryImpl"
-    }
-    return when (path) {
-      is StoragePathModel.Internal -> prepareInternalFileForWrite(path)
-      is StoragePathModel.Shared -> prepareSharedFileForWrite(path, mimeType)
-    }
-  }
-
-  /**
-   * 确保单目标目录存在，并返回目录 [Uri] 与实际落盘路径 [PreparedUri.actualPath]。
-   *
-   * Main-thread safe: 内部所有磁盘与 SAF 目录创建操作均已切至 [Dispatchers.IO]。 不会抛出业务或 I/O 异常，失败均封装在
-   * [ResolveUriResult.Error] 中返回。
-   *
-   * @param path 仅支持 [StoragePathModel.Internal] 或 [StoragePathModel.Shared]。
-   * @throws IllegalArgumentException 当传入 [StoragePathModel.Dual] 时抛出（Dual 需由调用方拆分支处理）。
-   * @throws CancellationException 协程被取消时原样抛出。
-   */
-  suspend fun ensureDirectory(path: StoragePathModel): ResolveUriResult<PreparedUri> {
-    require(path !is StoragePathModel.Dual) {
-      "Dual target must be handled per branch in StorageRepositoryImpl"
-    }
-    return when (path) {
-      is StoragePathModel.Internal -> ensureInternalDirectory(path)
-      is StoragePathModel.Shared -> ensureSharedDirectory(path)
-    }
-  }
-
-  private suspend fun resolveInternalForRead(
-      path: StoragePathModel.Internal,
+  suspend fun prepareInternalFileForWrite(
+      path: AppManagedPathModel.Internal,
   ): ResolveUriResult<Uri> =
       withContext(Dispatchers.IO) {
-        resolveInternalFile(path)
-            .fold(
-                onSuccess = { file ->
-                  if (file.exists()) {
-                    ResolveUriResult.Success(file.toUri())
-                  } else {
-                    ResolveUriResult.Error(
-                        ResolveUriError.NotFound(
-                            FileNotFoundException("Internal file not found: $file"),
-                        ),
-                    )
-                  }
-                },
-                onFailure = { e -> ResolveUriResult.Error(ResolveUriError.Unexpected(e)) },
-            )
+        try {
+          val file = path.toFile(context)
+          file.parentFile?.toPath()?.createDirectories()
+          ResolveUriResult.Success(file.toUri())
+        } catch (e: SecurityException) {
+          ResolveUriResult.Error(ResolveUriError.PermissionDenied(e))
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          // 包含 FileAlreadyExistsException（父目录位置被同名文件占用）或 IOException
+          ResolveUriResult.Error(ResolveUriError.Unexpected(e))
+        }
       }
 
-  private suspend fun resolveSharedForRead(
-      path: StoragePathModel.Shared,
+  /**
+   * 为 [AppManagedPathModel.Shared] 准备可写入的文件 [Uri] 与实际落盘路径 [PreparedUri.actualPath]。
+   * - 确保 SAF 父目录与目标文件节点存在；
+   * - 若触发 Provider 自动改名或大小写匹配，实际路径段将反映在 [PreparedUri.actualPath] 中。
+   *
+   * 因为创建 SAF 文件必须要 [mimeType]， 所以没有将其和 Internal 合并为一个接口！
+   *
+   * Main-thread safe: 内部所有磁盘与 SAF 操作均已切至 [Dispatchers.IO]。 不会抛出业务或 I/O 异常，失败均封装在
+   * [ResolveUriResult.Error] 中返回。
+   *
+   * @param mimeType 创建 SAF 文档时使用的 MIME 类型。
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
+  suspend fun prepareSharedFileForWrite(
+      path: AppManagedPathModel.Shared,
+      mimeType: String,
+  ): ResolveUriResult<PreparedUri<AppManagedPathModel.Shared>> {
+    val rootUri =
+        resolveSharedStorageRootUri().getOrElse { e ->
+          return ResolveUriResult.Error(ResolveUriError.RootUnavailable(e))
+        }
+
+    return SafTreePathUtil.ensureSAFFileUri(
+            context = context,
+            rootTreeUri = rootUri,
+            relativePathSegments = path.fullRelativePath,
+            fileMimeType = mimeType,
+        )
+        .toPreparedResult(path)
+  }
+
+  private suspend fun ensureInternalDirectory(
+      path: AppManagedPathModel.Internal,
+  ): ResolveUriResult<Uri> =
+      withContext(Dispatchers.IO) {
+        try {
+          val dir = path.toFile(context)
+          dir.toPath().createDirectories()
+          ResolveUriResult.Success(dir.toUri())
+        } catch (e: SecurityException) {
+          ResolveUriResult.Error(ResolveUriError.PermissionDenied(e))
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          ResolveUriResult.Error(ResolveUriError.Unexpected(e))
+        }
+      }
+
+  private suspend fun ensureSharedDirectory(
+      path: AppManagedPathModel.Shared,
+  ): ResolveUriResult<PreparedUri<AppManagedPathModel.Shared>> {
+    val rootUri =
+        resolveSharedStorageRootUri(path.root).getOrElse { e ->
+          return ResolveUriResult.Error(ResolveUriError.RootUnavailable(e))
+        }
+
+    if (path.root is SharedStorageRootSource.Direct) {
+      return ResolveUriResult.Success(PreparedUri(rootUri, path))
+    }
+
+    return SafTreePathUtil.ensureSAFDirectoryUri(
+            context = context,
+            rootTreeUri = rootUri,
+            relativePathSegments = path.fullRelativePath,
+        )
+        .toPreparedResult(path)
+  }
+
+  private suspend fun resolveExistingInternal(
+      path: AppManagedPathModel.Internal,
+  ): ResolveUriResult<Uri> =
+      withContext(Dispatchers.IO) {
+        val file = path.toFile(context)
+        if (file.exists()) {
+          ResolveUriResult.Success(file.toUri())
+        } else {
+          ResolveUriResult.Error(
+              ResolveUriError.NotFound(
+                  FileNotFoundException("Internal file not found: $file"),
+              ),
+          )
+        }
+      }
+
+  private suspend fun resolveExistingShared(
+      path: AppManagedPathModel.Shared,
   ): ResolveUriResult<Uri> {
     val rootUri =
         resolveSharedStorageRootUri(path.root).getOrElse { e ->
@@ -247,121 +296,8 @@ constructor(
     }
   }
 
-  private suspend fun prepareInternalFileForWrite(
-      path: StoragePathModel.Internal,
-  ): ResolveUriResult<PreparedUri> =
-      withContext(Dispatchers.IO) {
-        resolveInternalFile(path)
-            .fold(
-                onSuccess = { file ->
-                  ResolveUriResult.Success(PreparedUri(file.toUri(), path))
-                },
-                onFailure = { e -> ResolveUriResult.Error(ResolveUriError.Unexpected(e)) },
-            )
-      }
+  private suspend fun resolveSharedStorageRootUri(): Result<Uri> =
 
-  private suspend fun prepareSharedFileForWrite(
-      path: StoragePathModel.Shared,
-      mimeType: String,
-  ): ResolveUriResult<PreparedUri> {
-    val rootUri =
-        resolveSharedStorageRootUri(path.root).getOrElse { e ->
-          return ResolveUriResult.Error(ResolveUriError.RootUnavailable(e))
-        }
-
-    if (path.root is SharedStorageRootSource.Direct) {
-      return ResolveUriResult.Success(PreparedUri(rootUri, path))
-    }
-
-    return when (
-        val res =
-            SafTreePathUtil.ensureSAFFileUri(
-                context = context,
-                rootTreeUri = rootUri,
-                relativePathSegments = path.fullRelativePath,
-                fileMimeType = mimeType,
-            )
-    ) {
-      is EnsureUriResult.Success -> {
-        val actualPath =
-            if (res.actualRelativeSegments.isNotEmpty()) {
-              path.copy(fullRelativePath = res.actualRelativeSegments)
-            } else {
-              path
-            }
-        ResolveUriResult.Success(PreparedUri(res.uri, actualPath))
-      }
-      is EnsureUriResult.Error.PermissionDenied ->
-          ResolveUriResult.Error(ResolveUriError.PermissionDenied(res.cause))
-      is EnsureUriResult.Error.Unexpected ->
-          ResolveUriResult.Error(ResolveUriError.Unexpected(res.cause))
-    }
-  }
-
-  private suspend fun ensureInternalDirectory(
-      path: StoragePathModel.Internal,
-  ): ResolveUriResult<PreparedUri> =
-      withContext(Dispatchers.IO) {
-        resolveInternalFile(path)
-            .fold(
-                onSuccess = { dir ->
-                  try {
-                    dir.toPath().createDirectories()
-                    ResolveUriResult.Success(PreparedUri(dir.toUri(), path))
-                  } catch (e: SecurityException) {
-                    ResolveUriResult.Error(ResolveUriError.PermissionDenied(e))
-                  } catch (e: CancellationException) {
-                    throw e
-                  } catch (e: Exception) {
-                    ResolveUriResult.Error(ResolveUriError.Unexpected(e))
-                  }
-                },
-                onFailure = { e -> ResolveUriResult.Error(ResolveUriError.Unexpected(e)) },
-            )
-      }
-
-  private suspend fun ensureSharedDirectory(
-      path: StoragePathModel.Shared,
-  ): ResolveUriResult<PreparedUri> {
-    val rootUri =
-        resolveSharedStorageRootUri(path.root).getOrElse { e ->
-          return ResolveUriResult.Error(ResolveUriError.RootUnavailable(e))
-        }
-
-    if (path.root is SharedStorageRootSource.Direct) {
-      return ResolveUriResult.Success(PreparedUri(rootUri, path))
-    }
-
-    return when (
-        val res = SafTreePathUtil.ensureSAFDirectoryUri(context, rootUri, path.fullRelativePath)
-    ) {
-      is EnsureUriResult.Success -> {
-        val actualPath =
-            if (res.actualRelativeSegments.isNotEmpty()) {
-              path.copy(fullRelativePath = res.actualRelativeSegments)
-            } else {
-              path
-            }
-        ResolveUriResult.Success(PreparedUri(res.uri, actualPath))
-      }
-      is EnsureUriResult.Error.PermissionDenied ->
-          ResolveUriResult.Error(ResolveUriError.PermissionDenied(res.cause))
-      is EnsureUriResult.Error.Unexpected ->
-          ResolveUriResult.Error(ResolveUriError.Unexpected(res.cause))
-    }
-  }
-
-  private suspend fun resolveSharedStorageRootUri(root: SharedStorageRootSource): Result<Uri> =
-      when (root) {
-        is SharedStorageRootSource.Direct -> {
-          val uri = root.uriStr.toUriOrNull()
-          if (uri != null) {
-            Result.success(uri)
-          } else {
-            Result.failure(PathResolveException("Invalid direct uri: ${root.uriStr}"))
-          }
-        }
-        is SharedStorageRootSource.LookupByUser -> {
           try {
             sharedStorageUserRootStore.getRootUri(root.userId)?.let {
               Result.success(it)
@@ -371,12 +307,23 @@ constructor(
           } catch (e: Exception) {
             Result.failure(e)
           }
-        }
-      }
 
-  private fun resolveInternalStorageRoot(root: InternalStorageRootSource): File =
-      when (root) {
-        InternalStorageRootSource.Persistent -> context.filesDir
-        InternalStorageRootSource.Cache -> context.cacheDir
+  private fun EnsureUriResult.toPreparedResult(
+      originalPath: AppManagedPathModel.Shared,
+  ): ResolveUriResult<PreparedUri<AppManagedPathModel.Shared>> =
+      when (this) {
+        is EnsureUriResult.Success -> {
+          val actualPath =
+              if (actualRelativeSegments.isNotEmpty()) {
+                originalPath.copy(fullRelativePath = actualRelativeSegments)
+              } else {
+                originalPath
+              }
+          ResolveUriResult.Success(PreparedUri(uri, actualPath))
+        }
+        is EnsureUriResult.Error.PermissionDenied ->
+            ResolveUriResult.Error(ResolveUriError.PermissionDenied(cause))
+        is EnsureUriResult.Error.Unexpected ->
+            ResolveUriResult.Error(ResolveUriError.Unexpected(cause))
       }
 }

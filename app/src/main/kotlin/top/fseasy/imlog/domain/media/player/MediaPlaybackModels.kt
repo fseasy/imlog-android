@@ -2,7 +2,7 @@ package top.fseasy.imlog.domain.media.player
 
 import androidx.compose.runtime.Immutable
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.message.MessageId
 
 enum class PlayerStatus {
@@ -41,10 +41,10 @@ sealed interface MediaPlaybackTarget {
 
   /** 2. 语音草稿 / 任意本地临时文件（不查 DB，直接播放） */
   data class LocalFile(
-      val key: String, // 例如 "voice_draft_${topicId.value}"
-      val path: StoragePathModel,
-      val duration: Duration,
-      val mimeType: String?,
+    val key: String, // 例如 "voice_draft_${topicId.value}"
+    val path: AppManagedPathModel,
+    val duration: Duration,
+    val mimeType: String?,
   ) : MediaPlaybackTarget {
     override val playbackId: String
       get() = "file:$key"

@@ -1,0 +1,33 @@
+import kotlin.Boolean;
+import top.fseasy.imlog.domain.model.UserId;
+-- 影响到启动分流，所以约精简越好（防止字段改动导致重新推流）
+CREATE TABLE user_init_data (
+    user_id TEXT AS UserId NOT NULL PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    first_topic_created INTEGER AS Boolean NOT NULL,
+    welcome_shown INTEGER AS Boolean NOT NULL
+);
+
+getUserInitState:
+SELECT
+    first_topic_created,
+    welcome_shown,
+    EXISTS (
+        SELECT 1 FROM app_state
+        WHERE key = :storageRootKey AND value IS NOT NULL AND value != ''
+    ) AS storage_uri_selected
+FROM user_init_data
+WHERE user_id = :userId;
+
+insert:
+INSERT INTO user_init_data
+VALUES :entity;
+
+markFirstTopicCreated:
+UPDATE user_init_data
+SET first_topic_created = 1
+WHERE user_id = :userId;
+
+markWelcomeShown:
+UPDATE user_init_data
+SET welcome_shown = 1
+WHERE user_id = :userId;

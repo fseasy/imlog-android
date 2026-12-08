@@ -1,13 +1,13 @@
 package top.fseasy.imlog.domain.media
 
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 
-/** Resolve [StoragePathModel] to [MediaUri]. */
+/** Resolve [AppManagedPathModel] to [MediaUri]. */
 fun interface MediaUriResolver {
   /**
    * Rule: Main-thread safe; no exception except cancellationException
    *
    * @throws kotlinx.coroutines.CancellationException
    */
-  suspend fun resolve(path: StoragePathModel): MediaUri?
+  suspend fun resolve(path: AppManagedPathModel): MediaUri?
 }

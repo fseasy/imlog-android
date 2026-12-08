@@ -3,7 +3,7 @@ package top.fseasy.imlog.domain.usecase.composer.sendattachment.stage
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.MessageId
@@ -23,12 +23,12 @@ class RemuxVoiceAudioUseCase(
 ) {
 
   suspend operator fun invoke(
-      messageId: MessageId,
-      userId: UserId,
-      messageTimestamp: Instant,
-      currentCachePath: StoragePathModel.Internal,
-      currentDisplayName: String,
-      currentMimeType: String,
+    messageId: MessageId,
+    userId: UserId,
+    messageTimestamp: Instant,
+    currentCachePath: AppManagedPathModel.Internal,
+    currentDisplayName: String,
+    currentMimeType: String,
   ): StageResult {
     // 幂等检查：如果已经是 M4A（比如之前重试前已成功转完），直接跳过
     if (

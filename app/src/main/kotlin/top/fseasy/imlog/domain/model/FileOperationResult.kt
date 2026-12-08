@@ -27,15 +27,15 @@ sealed interface CopyStoragePathResult {
    * show the actual path.
    */
   data class Success(
-      val bytesCopied: Long,
-      val resultActualPath: StoragePathModel,
+    val bytesCopied: Long,
+    val resultActualPath: AppManagedPathModel,
   ) : CopyStoragePathResult
 
   data class Failure(val error: CopyFileError) : CopyStoragePathResult
 }
 
 
-data class CopiedStorageFile(
-    val bytesCopied: Long,
-    val actualPath: StoragePathModel,
+data class CopiedStorageFile<out T : AppManagedPathModel>(
+  val bytesCopied: Long,
+  val actualPath: T,
 )

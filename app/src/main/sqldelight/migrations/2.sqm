@@ -1,5 +1,6 @@
-import top.fseasy.imlog.domain.model.StoragePathModel;
+import top.fseasy.imlog.domain.model.AppManagedPathModel;
 import top.fseasy.imlog.domain.model.TopicId;
+import top.fseasy.imlog.domain.model.UriStr;
 import top.fseasy.imlog.domain.model.UserId;
 import top.fseasy.imlog.domain.model.VoiceDraft;
 import top.fseasy.imlog.domain.model.message.MessageId;
@@ -16,8 +17,8 @@ import top.fseasy.imlog.domain.model.message.MessageId;
 -- 1. create new temp table
 CREATE TABLE message_attachment_processing_task_states_new (
    message_id TEXT AS MessageId NOT NULL PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
-   external_picked_filepath TEXT AS StoragePathModel.Shared,
-   internal_cached_filepath TEXT AS StoragePathModel.Internal,
+   external_picked_uristr TEXT AS UriStr,
+   internal_cached_filepath TEXT AS AppManagedPathModel.Internal,
    task_tart_time INTEGER AS kotlin.time.Instant NOT NULL,
    error_stage TEXT DEFAULT NULL,
    error_user_retryable INTEGER AS kotlin.Boolean DEFAULT NULL
@@ -26,7 +27,7 @@ CREATE TABLE message_attachment_processing_task_states_new (
 -- 2. migrate data from old to new [基本不需要，因为 task 执行应该非常快，不太可能涉及数据迁移]
 INSERT INTO message_attachment_processing_task_states_new (
     message_id,
-    external_picked_filepath,
+    external_picked_uristr,
     internal_cached_filepath,
     task_tart_time,
     error_stage,
@@ -34,7 +35,7 @@ INSERT INTO message_attachment_processing_task_states_new (
 )
 SELECT
     message_id,
-    NULL AS external_picked_filepath, -- 这里不好替代，直接设为 null
+    src_uri AS external_picked_uristr,
     internal_cached_filename AS internal_cached_filepath,
     task_tart_time,
     error_stage,
@@ -83,3 +84,38 @@ ALTER TABLE tmp_topic_message_state RENAME TO topic_message_state;
 -- directly alter table.
 ---------
 ALTER TABLE messages ADD COLUMN waveform BLOB;
+
+
+---------
+-- table `user_preference` migration
+-- remove  `shared_storage_root_uri` key
+---------
+CREATE TABLE tmp_user_preference (
+    user_id TEXT NOT NULL PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    theme_mode TEXT
+);
+INSERT INTO tmp_user_preference
+    (user_id, theme_mode)
+SELECT user_id, theme_mode
+FROM user_preference;
+
+DROP TABLE user_preference;
+
+
+---------
+-- table `app_init_data` migration
+-- 1. remove  `storage_uri_selected` key
+-- 2. rename to `user_init_data`.
+---------
+ALTER TABLE tmp_user_preference RENAME TO user_preference;
+CREATE TABLE tmp_user_init_data (
+    user_id TEXT NOT NULL PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    first_topic_created INTEGER NOT NULL,
+    welcome_shown INTEGER NOT NULL
+    );
+INSERT INTO tmp_user_init_data (user_id, first_topic_created, welcome_shown)
+SELECT user_id, first_topic_created, welcome_shown
+FROM app_init_data;
+
+DROP TABLE app_init_data;
+ALTER TABLE tmp_user_init_data RENAME TO user_init_data;

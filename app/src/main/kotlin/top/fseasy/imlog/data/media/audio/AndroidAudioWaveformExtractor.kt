@@ -23,11 +23,13 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.media.audio.WaveformStreamingAccumulator
+import top.fseasy.imlog.data.mapper.ResolveUriResult
 import top.fseasy.imlog.data.mapper.StoragePathToUriResolver
-import top.fseasy.imlog.data.mapper.getOrThrow
+import top.fseasy.imlog.data.mapper.toSupportedUriOrNull
 import top.fseasy.imlog.domain.media.audio.AudioWaveformExtractor
 import top.fseasy.imlog.domain.media.audio.AudioWaveformResult
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.UriStr
 
 @Singleton
 class AndroidAudioWaveformExtractor
@@ -43,13 +45,45 @@ constructor(
    * @throws CancellationException, any other exceptions will lead to null result.
    */
   override suspend fun extractOrNull(
-      path: StoragePathModel,
+    path: AppManagedPathModel,
+    knownDuration: Duration?,
+  ): AudioWaveformResult? =
+      withContext(Dispatchers.IO) {
+        if (path is AppManagedPathModel.Dual) {
+          return@withContext extractOrNull(path.toInternal(), knownDuration)
+        }
+        when (val sourceUriResolveResult = uriResolver.resolveExisting(path)) {
+          is ResolveUriResult.Error -> {
+            Timber.w(sourceUriResolveResult.error.cause, "Failed to resolve path $path to uri")
+            null
+          }
+          is ResolveUriResult.Success<android.net.Uri> ->
+              doExtractOrNull(sourceUriResolveResult.data, knownDuration)
+        }
+      }
+
+  override suspend fun extractOrNull(
+      uriStr: UriStr,
+      knownDuration: Duration?,
+  ): AudioWaveformResult? {
+    val uri = uriStr.toSupportedUriOrNull()
+    if (uri == null) {
+      Timber.w("Unsupported Uri when extract waveform: $uriStr")
+      return null
+    }
+    return doExtractOrNull(uri, knownDuration)
+  }
+
+  /**
+   * Safe for main-thread.
+   *
+   * @throws CancellationException, any other exceptions will lead to null result.
+   */
+  suspend fun doExtractOrNull(
+      sourceUri: android.net.Uri,
       knownDuration: Duration?,
   ): AudioWaveformResult? =
       withContext(Dispatchers.IO) {
-        if (path is StoragePathModel.Dual) {
-          return@withContext extractOrNull(path.toInternal(), knownDuration)
-        }
 
         // 在创建 MediaExtractor / MediaCodec 前获取许可，避免列表并发时打满编解码器实例或 FD
         codecSemaphore.withPermit {
@@ -57,7 +91,6 @@ constructor(
           var codec: MediaCodec? = null
 
           try {
-            val sourceUri = uriResolver.resolveForRead(path).getOrThrow()
             extractor.setDataSource(context, sourceUri, null)
 
             var trackIndex = -1
@@ -114,7 +147,7 @@ constructor(
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
-            Timber.w(e, "Failed to extract waveform for $path")
+            Timber.w(e, "Failed to extract waveform for $sourceUri")
             null
           } finally {
             runCatching { codec?.stop() }

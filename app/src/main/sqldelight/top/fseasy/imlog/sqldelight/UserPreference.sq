@@ -1,9 +1,7 @@
-import top.fseasy.imlog.domain.model.UriStr;
 import top.fseasy.imlog.domain.model.UserId;
 
 CREATE TABLE user_preference (
     user_id TEXT AS UserId NOT NULL PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    shared_storage_root_uri TEXT AS UriStr,
     theme_mode TEXT
 );
 
@@ -13,18 +11,6 @@ SELECT * FROM user_preference WHERE user_id = :user_id;
 insertOrReplace:
 INSERT OR REPLACE INTO user_preference
 VALUES :entity;
-
-getSharedStorageRootUri:
-SELECT shared_storage_root_uri
-FROM user_preference
-WHERE  user_id = :userId;
-
--- `ON CONFLICT` only available on sqlight 3.24+ ==> Android API 30+
-upsertSharedStorageRootUri:
-INSERT INTO user_preference (user_id, shared_storage_root_uri)
-VALUES (:userId, :storageRootUri)
-ON CONFLICT(user_id) DO UPDATE SET
-    shared_storage_root_uri = excluded.shared_storage_root_uri;
 
 updateThemeMode:
 UPDATE user_preference

@@ -48,7 +48,7 @@ constructor(
                     internalCachePath = detail.filePath,
                     messageTimestamp = messageTimestamp,
                     messageType = MessageType.Voice,
-                    fileMetadata = metadata,
+                    indexMetadata = metadata,
                   ),
           )
         } catch (e: CancellationException) {

@@ -4,7 +4,7 @@ import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.flow.StateFlow
 import top.fseasy.imlog.common.runSuspendCatching
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 /**
  * Will be provided as a singleton.
@@ -36,8 +36,8 @@ class VoiceRecordingCoordinator(
    * @throws kotlin.coroutines.cancellation.CancellationException
    */
   suspend fun start(
-      destinationPath: StoragePathModel.Internal,
-      onOsEvent: (RecordingOsEvent) -> Unit,
+    destinationPath: AppManagedPathModel.Internal,
+    onOsEvent: (RecordingOsEvent) -> Unit,
   ): Result<Unit> = runSuspendCatching { recorder.start(destinationPath, onOsEvent = onOsEvent) }
 
   /**
@@ -74,9 +74,9 @@ class VoiceRecordingCoordinator(
    * @throws kotlin.coroutines.cancellation.CancellationException
    */
   suspend fun startAndGuarding(
-      prompt: RecordingPrompt,
-      destinationPath: StoragePathModel.Internal,
-      onOsEvent: (RecordingOsEvent) -> Unit,
+    prompt: RecordingPrompt,
+    destinationPath: AppManagedPathModel.Internal,
+    onOsEvent: (RecordingOsEvent) -> Unit,
   ): Result<Unit> {
     // NOTE: we should first start, then guarding after starting success.
     return start(destinationPath, onOsEvent).onSuccess {

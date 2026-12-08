@@ -14,16 +14,17 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
-import top.fseasy.imlog.domain.model.AppInitData
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.User
 import top.fseasy.imlog.domain.model.UserAvatarModel
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.UserInitData
 import top.fseasy.imlog.domain.model.UserPreference
 import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.sqldelight.App_init_data as AppInitDataEntity
+import top.fseasy.imlog.sqldelight.GetUserInitState as GetUserInitStateEntity
 import top.fseasy.imlog.sqldelight.SqlDelightDb
+import top.fseasy.imlog.sqldelight.User_init_data as UserInitDataEntity
 import top.fseasy.imlog.sqldelight.User_preference as UserPreferenceEntity
 import top.fseasy.imlog.sqldelight.Users as UserEntity
 
@@ -35,7 +36,7 @@ class UserRepositoryImpl(
 ) : UserRepository {
 
   /**
-   * 这里使用 [applicationIoScope] 而非 DefaultScope, 是因为底层的 [observeCurrentUserIdOrNull] 是跑在 io
+   * 这里使用 `applicationIoScope` 而非 DefaultScope, 是因为底层的 [observeCurrentUserIdOrNull] 是跑在 io
    * 上的，这里做一个简单的映射，跑在哪里都行；但如果用 Default，会导致线程的切换，得不偿失。
    *
    * 另外，这里跑在哪个 scope，和监听的下游(viewModel) 在哪个 scope 也没关系—— StateFlow 是线程安全的热状态容器，
@@ -72,10 +73,13 @@ class UserRepositoryImpl(
         }
       }
 
-  override fun observeUserAppInitDataOrNull(userId: UserId): Flow<AppInitData?> =
+  override fun observeUserAppInitDataOrNull(userId: UserId): Flow<UserInitData?> =
       safeObserveFlowOrNull({ "Failed to observe AppInit data" }) {
-        database.appInitDataQueries
-            .selectByUserId(userId)
+        database.userInitDataQueries
+            .getUserInitState(
+                userId = userId,
+                storageRootKey = appStateRepository.sharedStorageRootUriKey,
+            )
             .asFlow()
             .mapToOneOrNull(dbRunner.readDbDispatcher)
             .map { row -> row?.toDomain() }
@@ -84,13 +88,13 @@ class UserRepositoryImpl(
 
   /** SYNC fun. expected to be used in withContext(IO) */
   override fun syncMarkAppInitFirstTopicCreated(userId: UserId): Boolean {
-    val affectedLine = database.appInitDataQueries.markFirstTopicCreated(userId).value
+    val affectedLine = database.userInitDataQueries.markFirstTopicCreated(userId).value
     return affectedLine > 0L
   }
 
   /** SYNC fun. expected to be used in withContext(IO) */
   override fun syncMarkAppInitWelcomeShown(userId: UserId): Boolean {
-    val affectedLine = database.appInitDataQueries.markWelcomeShown(userId).value
+    val affectedLine = database.userInitDataQueries.markWelcomeShown(userId).value
     return affectedLine > 0L
   }
 
@@ -136,13 +140,11 @@ class UserRepositoryImpl(
   private fun UserPreferenceEntity.toDomain(): UserPreference =
       UserPreference(
           userId = user_id,
-          mediaStorageRootUri = shared_storage_root_uri,
           themeMode = theme_mode,
       )
 
-  private fun AppInitDataEntity.toDomain(): AppInitData {
-    return AppInitData(
-        userId = user_id,
+  private fun GetUserInitStateEntity.toDomain(): UserInitData {
+    return UserInitData(
         storageUriSelected = storage_uri_selected,
         firstTopicCreated = first_topic_created,
         welcomeShown = welcome_shown,
@@ -168,10 +170,9 @@ class UserRepositoryImpl(
   }
 
   private fun syncInsertNewUserIntoAppInitDataTable(userId: UserId) {
-    database.appInitDataQueries.insert(
-        AppInitDataEntity(
+    database.userInitDataQueries.insert(
+        UserInitDataEntity(
             user_id = userId,
-            storage_uri_selected = false,
             first_topic_created = false,
             welcome_shown = false,
         ),

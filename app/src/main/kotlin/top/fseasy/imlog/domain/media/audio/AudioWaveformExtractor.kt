@@ -1,7 +1,8 @@
 package top.fseasy.imlog.domain.media.audio
 
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.UriStr
 
 data class AudioWaveformResult(
     val waveform: Waveform,
@@ -19,7 +20,19 @@ interface AudioWaveformExtractor {
    * extraction.
    */
   suspend fun extractOrNull(
-      path: StoragePathModel,
-      knownDuration: Duration? = null,
+    path: AppManagedPathModel,
+    knownDuration: Duration? = null,
+  ): AudioWaveformResult?
+
+  /**
+   * Safe for main-thread.
+   *
+   * @throws kotlinx.coroutines.CancellationException any other exceptions will lead to null result.
+   *
+   * same as [extractOrNull] on [AppManagedPathModel]
+   */
+  suspend fun extractOrNull(
+    uriStr: UriStr,
+    knownDuration: Duration? = null,
   ): AudioWaveformResult?
 }

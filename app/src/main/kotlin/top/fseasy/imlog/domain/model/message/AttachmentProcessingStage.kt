@@ -1,6 +1,6 @@
 package top.fseasy.imlog.domain.model.message
 
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import kotlin.time.Instant
@@ -34,9 +34,9 @@ data class AttachmentProcessingTask(
   val messageType: MessageType.Attachment,
   val fileMetadata: AttachmentMetadata,
   /** 外部挑选源文件（如 content://）；Voice 草稿为 null */
-  val srcPath: StoragePathModel?,
+  val srcPath: AppManagedPathModel?,
   /** 已落盘的内部缓存相对路径；尚未拷贝完成时为 null */
-  val internalCachePath: StoragePathModel.Internal?,
+  val internalCachePath: AppManagedPathModel.Internal?,
   /** 检查点：已生成缩略图文件名（用于重试时幂等跳过） */
   val thumbnailFilename: String?,
   /** 检查点：已拷贝到共享存储的文件名（用于重试时幂等跳过） */

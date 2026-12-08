@@ -5,23 +5,23 @@ import kotlin.time.Duration
 import top.fseasy.imlog.domain.media.audio.Waveform
 
 data class VoiceDraftDetail(
-    val filePath: StoragePathModel.Internal,
-    val duration: Duration,
-    val waveform: Waveform, // 直接是规范化的浮点波形对象
+  val filePath: AppManagedPathModel.Internal,
+  val duration: Duration,
+  val waveform: Waveform, // 直接是规范化的浮点波形对象
 )
 
 sealed interface VoiceDraft {
   /** Still in Recording, not committed. */
   sealed interface ActiveRecording : VoiceDraft {
-    val recordingFilePath: StoragePathModel.Internal
+    val recordingFilePath: AppManagedPathModel.Internal
 
     /** 尚未产出定稿基线：未开始 / 录制中 / 等待定稿 */
-    data class Base(override val recordingFilePath: StoragePathModel.Internal) : ActiveRecording
+    data class Base(override val recordingFilePath: AppManagedPathModel.Internal) : ActiveRecording
 
     /** 在已提交基线之上，有待合并的新片段 */
     data class Appending(
-        val base: VoiceDraftDetail,
-        override val recordingFilePath: StoragePathModel.Internal,
+      val base: VoiceDraftDetail,
+      override val recordingFilePath: AppManagedPathModel.Internal,
     ) : ActiveRecording
   }
 
@@ -40,9 +40,9 @@ sealed interface LoadedVoiceDraft {
 
     // waveform unpack only occurs when base exists
     data class WaveformUnpack(
-        val baseFilePath: StoragePathModel.Internal,
-        val baseDuration: kotlin.time.Duration,
-        val recordingFilePath: StoragePathModel.Internal?,
+      val baseFilePath: AppManagedPathModel.Internal,
+      val baseDuration: kotlin.time.Duration,
+      val recordingFilePath: AppManagedPathModel.Internal?,
     ) : Corrupted
   }
 }

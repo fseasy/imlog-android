@@ -1,10 +1,8 @@
 package top.fseasy.imlog.appentry
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -19,7 +17,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import timber.log.Timber
-import top.fseasy.imlog.domain.model.AppInitData
+import top.fseasy.imlog.domain.model.UserInitData
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.repository.UserRepository
 
@@ -66,7 +64,7 @@ constructor(
     retryTrigger.tryEmit(true)
   }
 
-  private fun determineEntryStateAfterAuthenticated(initData: AppInitData?): AppEntryUiState =
+  private fun determineEntryStateAfterAuthenticated(initData: UserInitData?): AppEntryUiState =
       when {
         // 已经登录，此刻必然已经创建了用户 init 数据
         initData == null -> AppEntryUiState.Error(AppEntryError.UserNotFoundAfterAuth)

@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.util
+package top.fseasy.imlog.data.media.metaresolver
 
 import android.content.ContentResolver
 import android.content.Context

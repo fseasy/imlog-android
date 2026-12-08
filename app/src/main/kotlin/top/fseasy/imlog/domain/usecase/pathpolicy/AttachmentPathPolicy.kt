@@ -2,7 +2,7 @@ package top.fseasy.imlog.domain.usecase.pathpolicy
 
 import kotlin.time.Instant
 import top.fseasy.imlog.domain.media.AttachmentPathSnapshot
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageType
@@ -30,7 +30,7 @@ class AttachmentPathPolicy(
           filename = cacheFilename,
       )
 
-  fun isPathAlreadyInInternalCache(path: StoragePathModel, userId: UserId): Boolean {
+  fun isPathAlreadyInInternalCache(path: AppManagedPathModel, userId: UserId): Boolean {
     // Trick: we make a dummy path and then compare them.
     // - if no filename, it can't be internal cache
     val filename = path.fullRelativePath.lastOrNull() ?: return false
@@ -85,12 +85,12 @@ class AttachmentPathPolicy(
    *   两种分类，结果其实都是一致的，所以归类为这一种
    */
   fun resolveMessageAttachmentPathSnapshot(
-      signInUserId: UserId,
-      topicId: TopicId,
-      messageTimestamp: Instant,
-      sharedPersistFilename: String?,
-      cacheFilename: String?,
-      fallbackSourcePath: StoragePathModel?,
+    signInUserId: UserId,
+    topicId: TopicId,
+    messageTimestamp: Instant,
+    sharedPersistFilename: String?,
+    cacheFilename: String?,
+    fallbackSourcePath: AppManagedPathModel?,
   ): AttachmentPathSnapshot? {
     val persistedPath = sharedPersistFilename?.let {
       generateSharedPersistPath(
@@ -137,14 +137,14 @@ class AttachmentPathPolicy(
    * 也就是说，无论内部、外部，其实也是一样的处理
    */
   fun resolveMessageThumbnailPathSnapshot(
-      messageType: MessageType,
-      signInUserId: UserId,
-      topicId: TopicId,
-      messageTimestamp: Instant,
-      thumbnailFilename: String?,
-      rawFileSharedPersistedFilename: String?,
-      rawFileCacheFilename: String?,
-      rawFileFallbackSourcePath: StoragePathModel?,
+    messageType: MessageType,
+    signInUserId: UserId,
+    topicId: TopicId,
+    messageTimestamp: Instant,
+    thumbnailFilename: String?,
+    rawFileSharedPersistedFilename: String?,
+    rawFileCacheFilename: String?,
+    rawFileFallbackSourcePath: AppManagedPathModel?,
   ): AttachmentPathSnapshot? {
     val needRawFileFallback =
         when (messageType) {

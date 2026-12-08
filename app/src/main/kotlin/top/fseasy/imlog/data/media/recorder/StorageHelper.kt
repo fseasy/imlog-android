@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.StatFs
 import java.io.File
 import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 fun syncGetAvailableBytes(dir: File): Long {
   return runCatching { StatFs(dir.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE)
@@ -16,12 +16,12 @@ fun syncIsStorageCriticallyLow(dir: File): Boolean {
 }
 
 internal data class ResolvedStoragePath(
-    val path: StoragePathModel.Internal,
-    val file: File,
+  val path: AppManagedPathModel.Internal,
+  val file: File,
 ) {
   companion object {
     /** @throws SecurityException */
-    fun syncCreate(path: StoragePathModel.Internal, context: Context): ResolvedStoragePath {
+    fun syncCreate(path: AppManagedPathModel.Internal, context: Context): ResolvedStoragePath {
       val file = path.toNioPathOrThrow(context).toFile().apply { parentFile?.mkdirs() }
       return ResolvedStoragePath(path = path, file = file)
     }

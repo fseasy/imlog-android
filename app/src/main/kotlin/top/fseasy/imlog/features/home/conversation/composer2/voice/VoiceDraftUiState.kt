@@ -2,7 +2,7 @@ package top.fseasy.imlog.features.home.conversation.composer2.voice
 
 import androidx.compose.runtime.Immutable
 import top.fseasy.imlog.domain.media.audio.RecordingOsEvent
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.VoiceDraft
 import top.fseasy.imlog.domain.usecase.composer.CommitDraftOnRecordingFailureResult
 import top.fseasy.imlog.domain.usecase.composer.VoiceDraftUseCase
@@ -261,22 +261,22 @@ internal fun VoiceDraftUiState.ActiveRecording.nextOnStop(
 
 internal sealed interface AbortActiveRecordingAction {
   val state: VoiceDraftUiState
-  val filesToDelete: List<StoragePathModel.Internal>
+  val filesToDelete: List<AppManagedPathModel.Internal>
 
   data class DiscardAll(
-      override val state: VoiceDraftUiState,
-      override val filesToDelete: List<StoragePathModel.Internal>,
+    override val state: VoiceDraftUiState,
+    override val filesToDelete: List<AppManagedPathModel.Internal>,
   ) : AbortActiveRecordingAction
 
   data class SendBaseDraft(
-      override val state: VoiceDraftUiState,
-      override val filesToDelete: List<StoragePathModel.Internal>,
-      val draftToSend: VoiceDraft.Committed,
+    override val state: VoiceDraftUiState,
+    override val filesToDelete: List<AppManagedPathModel.Internal>,
+    val draftToSend: VoiceDraft.Committed,
   ) : AbortActiveRecordingAction
 
   data class Rollback(
-      override val state: VoiceDraftUiState,
-      override val filesToDelete: List<StoragePathModel.Internal>,
+    override val state: VoiceDraftUiState,
+    override val filesToDelete: List<AppManagedPathModel.Internal>,
   ) : AbortActiveRecordingAction
 }
 

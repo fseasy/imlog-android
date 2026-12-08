@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.media.audio.WaveformCodec5Bit
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
 import top.fseasy.imlog.domain.model.VoiceDraftDetail
@@ -97,8 +97,8 @@ fun VoiceDraftEntity.toLoadedVoiceDraft(
 }
 
 private fun buildVoiceDraftWithBase(
-    baseDetail: VoiceDraftDetail,
-    recordingFilePath: StoragePathModel.Internal?,
+  baseDetail: VoiceDraftDetail,
+  recordingFilePath: AppManagedPathModel.Internal?,
 ): VoiceDraft =
     if (recordingFilePath != null) {
       VoiceDraft.ActiveRecording.Appending(

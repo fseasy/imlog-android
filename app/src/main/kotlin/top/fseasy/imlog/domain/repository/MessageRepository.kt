@@ -6,11 +6,12 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import top.fseasy.imlog.domain.media.AttachmentFile
 import top.fseasy.imlog.domain.model.Statistics
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.AttachmentMetadata
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
+import top.fseasy.imlog.domain.model.message.FileIndexMetadata
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.message.MessageType
@@ -43,7 +44,7 @@ interface MessageRepository {
       messageId: MessageId,
       topicId: TopicId,
       signInUserId: UserId,
-  ): StoragePathModel.Shared?
+  ): AppManagedPathModel.Shared?
 
   // === getAttachmentXXXMetaSnapshot serials ===
   /**
@@ -92,7 +93,7 @@ interface MessageRepository {
       type: MessageType,
       quotedMessageId: MessageId?,
       createdAt: Instant,
-      metadata: AttachmentMetadata,
+      metadata: FileIndexMetadata,
   ): MessageId
 
   /**
@@ -101,10 +102,10 @@ interface MessageRepository {
    * Not main-thread safe. wrap it in IO threads
    */
   fun syncInsertInitialAttachmentProcessingTaskState(
-      messageId: MessageId,
-      externalPickedPath: StoragePathModel.Shared?,
-      internalCachePath: StoragePathModel.Internal?,
-      taskStartTime: Instant,
+    messageId: MessageId,
+    externalPickedUriStr: UriStr?,
+    internalCachePath: AppManagedPathModel.Internal?,
+    taskStartTime: Instant,
   )
 
   /**
@@ -120,16 +121,16 @@ interface MessageRepository {
   ): Boolean
 
   suspend fun setAttachmentProcessingInternalCachePath(
-      messageId: MessageId,
-      cachePath: StoragePathModel.Internal,
+    messageId: MessageId,
+    cachePath: AppManagedPathModel.Internal,
   ): Boolean
 
   /** Voice ADTS -> M4A 后原子更新缓存路径与文件元数据（mimeType / displayName） */
   suspend fun updateVoiceRemuxedMetadataAndCachePath(
-      messageId: MessageId,
-      newCachePath: StoragePathModel.Internal,
-      newMimeType: String,
-      newDisplayName: String,
+    messageId: MessageId,
+    newCachePath: AppManagedPathModel.Internal,
+    newMimeType: String,
+    newDisplayName: String,
   ): Boolean
 
   /**

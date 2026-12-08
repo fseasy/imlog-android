@@ -5,7 +5,7 @@ import kotlin.time.Instant
 import top.fseasy.imlog.data.media.metaresolver.MimeTypeUtils
 import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.AvatarModel
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.LoadedDisplayName
@@ -88,8 +88,8 @@ private fun buildThumbnailPath(
   thumbnailFilename: String?,
   rawFileSharedPersistedFilename: String? = null,
   rawFileCacheFilename: String? = null,
-  rawFileFallbackSourcePath: StoragePathModel? = null,
-): StoragePathModel? {
+  rawFileFallbackSourcePath: AppManagedPathModel? = null,
+): AppManagedPathModel? {
 
   val snapshot =
       pathPolicy.resolveMessageThumbnailPathSnapshot(

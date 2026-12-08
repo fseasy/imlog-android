@@ -27,8 +27,8 @@ SELECT
     quoted_users.username AS quoted_sender_name,
     -- attachment infos
     m.display_filename AS attachment_display_filename,
-    processing.src_path AS attachment_src_temporary_path,
-    processing.internal_cached_filename AS attachment_internal_cache_filename,
+    processing.external_picked_uristr AS attachment_external_uristr,
+    processing.internal_cached_filepath AS attachment_internal_cache_filepath,
     m.raw_filename AS attachment_stored_filename,
     m.thumbnail_filename AS attachment_thumbnail_filename,
     processing.error_stage AS attachment_processing_error_stage,

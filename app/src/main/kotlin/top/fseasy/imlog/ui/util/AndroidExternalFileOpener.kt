@@ -20,7 +20,7 @@ import top.fseasy.imlog.data.mapper.toUri
 import top.fseasy.imlog.data.media.metaresolver.FileMetadataResolver
 import top.fseasy.imlog.data.media.metaresolver.MimeTypeUtils
 import top.fseasy.imlog.data.util.io.toFileProviderUriOrThrow
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.ui.commonmain.ExternalFileActions
 import top.fseasy.imlog.ui.commonmain.ExternalFileResult
@@ -33,9 +33,9 @@ constructor(
 ) : ExternalFileActions {
 
   override suspend fun openFile(
-      path: StoragePathModel,
-      mimeType: String?,
-      displayName: String?,
+    path: AppManagedPathModel,
+    mimeType: String?,
+    displayName: String?,
   ): ExternalFileResult {
     val uri = resolveShareableUriOrNull(path) ?: return ExternalFileResult.FileNotFound
     val metadata = resolveMetadata(uri, mimeType, displayName)
@@ -55,9 +55,9 @@ constructor(
   }
 
   override suspend fun shareFile(
-      path: StoragePathModel,
-      mimeType: String?,
-      displayName: String?,
+    path: AppManagedPathModel,
+    mimeType: String?,
+    displayName: String?,
   ): ExternalFileResult {
     val uri = resolveShareableUriOrNull(path) ?: return ExternalFileResult.FileNotFound
     val metadata = resolveMetadata(uri, mimeType, displayName)
@@ -110,18 +110,18 @@ constructor(
     }
   }
 
-  private suspend fun resolveShareableUriOrNull(path: StoragePathModel): Uri? {
+  private suspend fun resolveShareableUriOrNull(path: AppManagedPathModel): Uri? {
     return try {
       when (path) {
-        is StoragePathModel.Dual ->
+        is AppManagedPathModel.Dual ->
             resolveShareableUriOrNull(path.toShared())
                 ?: resolveShareableUriOrNull(path.toInternal())
-        is StoragePathModel.Internal ->
+        is AppManagedPathModel.Internal ->
             withContext(Dispatchers.IO) {
               val file = path.toJavaIoFile(context)
               if (file.isFile) file.toFileProviderUriOrThrow(context) else null
             }
-        is StoragePathModel.Shared ->
+        is AppManagedPathModel.Shared ->
             withContext(Dispatchers.IO) {
               path
                   .toAbsolutePathOrThrow(

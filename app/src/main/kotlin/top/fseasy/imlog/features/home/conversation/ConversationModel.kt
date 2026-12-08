@@ -5,7 +5,7 @@ import kotlin.time.Duration
 import top.fseasy.imlog.domain.media.player.MediaPlaybackState
 import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.media.player.VideoSurfaceSource
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.Topic
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
@@ -50,7 +50,7 @@ sealed interface ConversationUiEvent {
 
   data class ShowGeneralNotice(val notice: GeneralNotice) : ConversationUiEvent
 
-  data class OpenFileWithChooser(val path: StoragePathModel) : ConversationUiEvent
+  data class OpenFileWithChooser(val path: AppManagedPathModel) : ConversationUiEvent
 
   data object PopBackStack : ConversationUiEvent
 

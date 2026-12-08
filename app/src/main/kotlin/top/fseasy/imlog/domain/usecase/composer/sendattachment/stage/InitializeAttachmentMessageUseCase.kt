@@ -2,10 +2,11 @@ package top.fseasy.imlog.domain.usecase.composer.sendattachment.stage
 
 import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.DbRetryModel
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.AttachmentMetadata
+import top.fseasy.imlog.domain.model.message.FileIndexMetadata
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.repository.DbRunner
@@ -13,20 +14,18 @@ import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 
 sealed interface AttachmentInitialSourcePath {
-  val path: StoragePathModel?
 
-  data class ExternalPicked(override val path: StoragePathModel.Shared) :
-      AttachmentInitialSourcePath
+  data class ExternalPicked(val uriStr: UriStr) : AttachmentInitialSourcePath
 
-  data class InternalCache(override val path: StoragePathModel.Internal) :
-      AttachmentInitialSourcePath
+  data class InternalCache(val path: AppManagedPathModel.Internal) : AttachmentInitialSourcePath
 }
 
+/** @param indexMetadata only need the necessary metadata to speed up the db-insert */
 data class PendingAttachmentInitItem(
     val sourcePath: AttachmentInitialSourcePath,
     val messageTimestamp: Instant,
     val messageType: MessageType.Attachment,
-    val fileMetadata: AttachmentMetadata,
+    val indexMetadata: FileIndexMetadata,
 )
 
 data class InitializedAttachmentRecord(
@@ -71,16 +70,16 @@ class InitializeAttachmentMessagesUseCase(
                 senderId = senderId,
                 type = item.messageType,
                 createdAt = item.messageTimestamp,
-                metadata = item.fileMetadata,
+                metadata = item.indexMetadata,
                 quotedMessageId = null,
             )
         messageRepository.syncInsertInitialAttachmentProcessingTaskState(
-            messageId = messageId,
-            externalPickedPath =
-                (item.sourcePath as? AttachmentInitialSourcePath.ExternalPicked)?.path,
-            internalCachePath =
+          messageId = messageId,
+          externalPickedUriStr =
+                (item.sourcePath as? AttachmentInitialSourcePath.ExternalPicked)?.uriStr,
+          internalCachePath =
                 (item.sourcePath as? AttachmentInitialSourcePath.InternalCache)?.path,
-            taskStartTime = item.messageTimestamp,
+          taskStartTime = item.messageTimestamp,
         )
         results += InitializedAttachmentRecord(messageId = messageId, item = item)
         lastMessageId = messageId

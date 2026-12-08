@@ -1,24 +1,24 @@
 package top.fseasy.imlog.domain.media.audio
 
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.VoiceDraftDetail
 
 interface VoiceDraftAudioProcessor {
 
   /** 快速校验已定稿音频（Committed / Appending 的 base） */
-  suspend fun validateCommitted(path: StoragePathModel.Internal): CommittedAudioCheckResult
+  suspend fun validateCommitted(path: AppManagedPathModel.Internal): CommittedAudioCheckResult
 
   /** 校验、修复（如裁掉末尾残帧）并提取单个待定稿录音的时长与波形 */
-  suspend fun recoverPending(path: StoragePathModel.Internal): PendingAudioRecoveryResult
+  suspend fun recoverPending(path: AppManagedPathModel.Internal): PendingAudioRecoveryResult
 
   /** 校验并将 pending 合并到 base，输出到 [destPath]（建议先写临时文件再原子替换）， 返回合并后的新时长与波形。 */
   suspend fun mergeWithRecovery(
-      basePath: StoragePathModel.Internal,
-      baseWaveform: Waveform?,
-      baseDuration: Duration,
-      pendingPath: StoragePathModel.Internal,
-      destPath: StoragePathModel.Internal,
+    basePath: AppManagedPathModel.Internal,
+    baseWaveform: Waveform?,
+    baseDuration: Duration,
+    pendingPath: AppManagedPathModel.Internal,
+    destPath: AppManagedPathModel.Internal,
   ): AppendMergeResult
 
   /**
@@ -30,9 +30,9 @@ interface VoiceDraftAudioProcessor {
    * 2. 基于已有的 waveform 合并 waveform (不必读音频); 合并 duration，返回
    */
   suspend fun mergeAudioRecording(
-      base: VoiceDraftDetail,
-      recordingResult: AudioRecordResult.Success,
-      destPath: StoragePathModel.Internal,
+    base: VoiceDraftDetail,
+    recordingResult: AudioRecordResult.Success,
+    destPath: AppManagedPathModel.Internal,
   ): MergeAudioRecordingResult
 
   /**
@@ -41,8 +41,8 @@ interface VoiceDraftAudioProcessor {
    * Safe for main-thread. No exception
    */
   suspend fun quarantineOrDelete(
-      path: StoragePathModel.Internal,
-      quarantinePath: StoragePathModel.Shared,
+    path: AppManagedPathModel.Internal,
+    quarantinePath: AppManagedPathModel.Shared,
   ): Boolean
 }
 

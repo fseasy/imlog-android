@@ -30,7 +30,7 @@ import top.fseasy.imlog.domain.media.audio.MergeFailureReason
 import top.fseasy.imlog.domain.media.audio.RecordingPrompt
 import top.fseasy.imlog.domain.media.audio.VoiceDraftAudioProcessor
 import top.fseasy.imlog.domain.media.audio.VoiceRecordingCoordinator
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
@@ -295,8 +295,8 @@ class VoiceComposerStateHolder(
   }
 
   private suspend fun executeDirectLockRecording(
-      destinationPath: StoragePathModel.Internal,
-      sessionToken: RecordingSessionToken,
+    destinationPath: AppManagedPathModel.Internal,
+    sessionToken: RecordingSessionToken,
   ) =
       coordinator.startAndGuarding(
           prompt = RecordingPrompt.Default,
@@ -321,8 +321,8 @@ class VoiceComposerStateHolder(
           (userId: UserId, currentState: VoiceDraftUiState) -> VoiceDraftUiState.ActiveRecording,
       startRecordingExecutor:
           suspend (
-              destinationPath: StoragePathModel.Internal,
-              sessionToken: RecordingSessionToken,
+            destinationPath: AppManagedPathModel.Internal,
+            sessionToken: RecordingSessionToken,
           ) -> Result<Unit>,
   ) {
     // Avoid transit if viewModel was already cleared.

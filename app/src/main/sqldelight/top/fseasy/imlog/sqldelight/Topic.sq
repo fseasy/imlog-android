@@ -1,7 +1,6 @@
 import kotlin.Boolean;
 import top.fseasy.imlog.data.model.VoiceDraftEntity;
 import top.fseasy.imlog.domain.model.AvatarModel;
-import top.fseasy.imlog.domain.model.MessageDraft;
 import top.fseasy.imlog.domain.model.message.MessageId;
 import top.fseasy.imlog.domain.model.TopicId;
 import top.fseasy.imlog.domain.model.TopicMemberRole;

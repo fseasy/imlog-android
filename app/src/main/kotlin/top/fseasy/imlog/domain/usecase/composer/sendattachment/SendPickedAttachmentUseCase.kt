@@ -11,10 +11,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import timber.log.Timber
-import top.fseasy.imlog.domain.model.StoragePathModel
 import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.AttachmentMetadata
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
@@ -30,7 +29,7 @@ private const val RESOLVE_METADATA_CONCURRENCY = 4
 private const val COPY_TO_CACHE_CONCURRENCY = 2
 
 data class PickedAttachmentInput(
-    val path: StoragePathModel.Shared,
+    val uriStr: UriStr,
     /** 如果明确知道来自某种特定选择器（如仅图片）可传入；传 null 或 GenericFile 会自动嗅探实际类型 */
     val hintMessageType: MessageType.Attachment? = null,
 )
@@ -125,33 +124,26 @@ class SendPickedAttachmentsUseCase(
       input: PickedAttachmentInput,
       messageTimestamp: Instant,
   ): PendingAttachmentInitItem? {
+    val metadata =
+        storageRepository.queryIndexMetadataOrNull(input.uriStr)
+            ?: run {
+              Timber.w("Failed to resolve metadata for ${input.uriStr}")
+              return null
+            }
+
     val renderType =
         when (val hint = input.hintMessageType) {
           null,
           MessageType.GenericFile,
-          -> {
-            storageRepository.getMimetypeOrNull(input.path)?.let(::fileMimeTypeToMessageType)
-                ?: MessageType.GenericFile
-          }
+          -> fileMimeTypeToMessageType(metadata.mimeType)
           else -> hint
         }
 
-    val metadata =
-        getMetadataOrNullBasedOnMessageType(
-            repository = storageRepository,
-            path = input.path,
-            messageType = renderType,
-        )
-            ?: run {
-              Timber.w("Failed to resolve metadata for ${input.path}, type=$renderType")
-              return null
-            }
-
     return PendingAttachmentInitItem(
-        sourcePath = AttachmentInitialSourcePath.ExternalPicked(input.path),
+        sourcePath = AttachmentInitialSourcePath.ExternalPicked(input.uriStr),
         messageTimestamp = messageTimestamp,
         messageType = renderType,
-        fileMetadata = metadata,
+        indexMetadata = metadata,
     )
   }
 
@@ -159,8 +151,8 @@ class SendPickedAttachmentsUseCase(
       record: InitializedAttachmentRecord,
       userId: UserId,
   ) {
-    val srcPath = (record.item.sourcePath as? AttachmentInitialSourcePath.ExternalPicked)?.path
-    if (srcPath == null) {
+    val srcUriStr = (record.item.sourcePath as? AttachmentInitialSourcePath.ExternalPicked)?.uriStr
+    if (srcUriStr == null) {
       Timber.w(
           "In SendPickedAttachment, src path isn't a valid external-picked value: ${record.item.sourcePath}",
       )
@@ -168,12 +160,12 @@ class SendPickedAttachmentsUseCase(
     }
     val result =
         copyFileAndUpdateDbUseCase.copySrcToInternalCache(
-            messageId = record.messageId,
-            userId = userId,
-            srcPath = srcPath,
-            messageTimestamp = record.item.messageTimestamp,
-            originalDisplayName = record.item.fileMetadata.displayName,
-            srcMimeType = record.item.fileMetadata.mimeType,
+          messageId = record.messageId,
+          userId = userId,
+          srcUriStr = srcUriStr,
+          messageTimestamp = record.item.messageTimestamp,
+          originalDisplayName = record.item.indexMetadata.displayName,
+          srcMimeType = record.item.indexMetadata.mimeType,
         )
 
     when (result) {
@@ -190,17 +182,3 @@ class SendPickedAttachmentsUseCase(
     }
   }
 }
-
-private suspend fun getMetadataOrNullBasedOnMessageType(
-    repository: StorageRepository,
-    path: StoragePathModel,
-    messageType: MessageType.Attachment,
-): AttachmentMetadata? =
-    when (messageType) {
-      MessageType.Image -> repository.getImageMetadataOrNull(path)
-      MessageType.Video -> repository.getVideoMetadataOrNull(path)
-      MessageType.Audio,
-      MessageType.Voice,
-      -> repository.getAudioMetadataOrNull(path)
-      MessageType.GenericFile -> repository.getGenericFileMetadataOrNull(path)
-    }

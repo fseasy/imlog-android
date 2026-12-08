@@ -22,6 +22,20 @@ fun MessageType.toMessageAttachmentType() =
       MessageType.GenericFile -> MessageAttachmentType.GenericFile
     }
 
+/**
+ * 对外部选择的文件，需要先快速查一下本地 db 索引来获取基础信息。
+ *
+ * 做成 MessageType agnostic, 因为只查 db (Android SAF 走 context.contentResolver)
+ */
+data class FileIndexMetadata(
+    val displayName: String,
+    val fileSize: Long,
+    val mimeType: String,
+    val width: Int? = null,
+    val height: Int? = null,
+    val duration: Duration? = null,
+)
+
 sealed interface AttachmentMetadata {
   val displayName: String
   val fileSize: Long

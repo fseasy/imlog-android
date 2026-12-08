@@ -33,7 +33,7 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import top.fseasy.imlog.domain.model.InternalStorageRootSource
 import top.fseasy.imlog.domain.model.SharedStorageRootSource
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.ResourceProvider
@@ -93,26 +93,15 @@ class StoragePathPolicy(
     resourceProvider: ResourceProvider,
 ) {
   private val appStaticName = resourceProvider.getConstString(StringConstantId.AppStaticName)
-  val defaultSharedStorageRootDirName = "${appStaticName}-storage"
   private val sharedStorageRootMarkerFilename = "${appStaticName}.txt"
-
-  /**
-   * To determine the root dir of shared storage root. Here we can't provide the final result, We
-   * can only provide the kernel path-judge logic.
-   *
-   * @see top.fseasy.imlog.domain.usecase.InitializeUserStorageUseCase.determineSharedStorageRootUri
-   */
-  fun needsSubDirForActualSharedStorageRoot(userSelectedRootDirName: String): Boolean {
-    return userSelectedRootDirName.contains(appStaticName, ignoreCase = true)
-  }
 
   /**
    * Marker location.
    *
    * = `$SHARED-STORAGE-ROOT / $user / $markername`
    */
-  fun buildSharedStorageRootMarkerFilePath(userId: UserId): StoragePathModel.Shared =
-      StoragePathModel.Shared(
+  fun buildSharedStorageRootMarkerFilePath(userId: UserId): AppManagedPathModel.Shared =
+      AppManagedPathModel.Shared(
           listOf(getUserRootDirName(userId), sharedStorageRootMarkerFilename),
           root = SharedStorageRootSource.LookupByUser(userId),
       )
@@ -124,8 +113,8 @@ class StoragePathPolicy(
    */
   fun getUserRootDirName(userId: UserId): String = userId.value
 
-  fun buildQuarantinePath(signInUserId: UserId, filename: String): StoragePathModel.Shared {
-    return StoragePathModel.Shared(
+  fun buildQuarantinePath(signInUserId: UserId, filename: String): AppManagedPathModel.Shared {
+    return AppManagedPathModel.Shared(
         buildResourceRootRelativePath(signInUserId, ResourceName.Quarantine) + listOf(filename),
         root = SharedStorageRootSource.LookupByUser(signInUserId),
     )
@@ -135,8 +124,8 @@ class StoragePathPolicy(
   fun buildUserAvatarStoragePath(
       signInUserId: UserId,
       filename: String,
-  ): StoragePathModel.Dual {
-    return StoragePathModel.Dual(
+  ): AppManagedPathModel.Dual {
+    return AppManagedPathModel.Dual(
         fullRelativePath =
             buildAvatarRelativePath(
                 signInUserId,
@@ -152,8 +141,8 @@ class StoragePathPolicy(
   fun buildTopicAvatarStoragePath(
       signInUserId: UserId,
       filename: String,
-  ): StoragePathModel.Dual {
-    return StoragePathModel.Dual(
+  ): AppManagedPathModel.Dual {
+    return AppManagedPathModel.Dual(
         fullRelativePath =
             buildAvatarRelativePath(
                 signInUserId,
@@ -201,7 +190,7 @@ class StoragePathPolicy(
       userId: UserId,
       filename: String,
   ) =
-      StoragePathModel.Internal(
+      AppManagedPathModel.Internal(
           buildList {
             addAll(buildResourceRootRelativePath(userId, ResourceName.Draft))
             add(filename)
@@ -225,8 +214,8 @@ class StoragePathPolicy(
       topicId: TopicId,
       timestamp: Instant,
       filename: String,
-  ): StoragePathModel.Shared =
-      StoragePathModel.Shared(
+  ): AppManagedPathModel.Shared =
+      AppManagedPathModel.Shared(
           buildMessageFileFullRelativePath(
               userId = userId,
               resourceName = ResourceName.MessageFileRaw,
@@ -243,8 +232,8 @@ class StoragePathPolicy(
       topicId: TopicId,
       timestamp: Instant,
       filename: String,
-  ): StoragePathModel.Internal =
-      StoragePathModel.Internal(
+  ): AppManagedPathModel.Internal =
+      AppManagedPathModel.Internal(
           buildMessageFileFullRelativePath(
               userId = userId,
               resourceName = ResourceName.MessageThumbnail,
@@ -260,8 +249,8 @@ class StoragePathPolicy(
       userId: UserId,
       resourceName: ResourceName,
       filename: String,
-  ): StoragePathModel.Internal =
-      StoragePathModel.Internal(
+  ): AppManagedPathModel.Internal =
+      AppManagedPathModel.Internal(
           buildList {
             addAll(buildResourceRootRelativePath(userId, resourceName = resourceName))
             add(filename)

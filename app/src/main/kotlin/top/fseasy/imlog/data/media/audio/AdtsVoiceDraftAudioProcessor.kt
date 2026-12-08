@@ -14,7 +14,6 @@ import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.media.audio.AdtsDraftScanner
 import top.fseasy.imlog.data.commonmain.media.audio.AdtsPendingScanResult
 import top.fseasy.imlog.data.commonmain.media.audio.AdtsQuickCheckResult
-import top.fseasy.imlog.data.mapper.pathmodel.toFile
 import top.fseasy.imlog.domain.PathResolveException
 import top.fseasy.imlog.domain.media.audio.AppendMergeResult
 import top.fseasy.imlog.domain.media.audio.AudioRecordResult
@@ -26,7 +25,7 @@ import top.fseasy.imlog.domain.media.audio.PendingAudioRecoveryResult
 import top.fseasy.imlog.domain.media.audio.VoiceDraftAudioProcessor
 import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.FileCopyResult
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.VoiceDraftDetail
 import top.fseasy.imlog.domain.repository.StorageRepository
 
@@ -43,7 +42,7 @@ constructor(
    * @throws kotlinx.coroutines.CancellationException
    */
   override suspend fun validateCommitted(
-      path: StoragePathModel.Internal,
+    path: AppManagedPathModel.Internal,
   ): CommittedAudioCheckResult {
     val file =
         try {
@@ -64,7 +63,7 @@ constructor(
    * @throws kotlinx.coroutines.CancellationException
    */
   override suspend fun recoverPending(
-      path: StoragePathModel.Internal,
+    path: AppManagedPathModel.Internal,
   ): PendingAudioRecoveryResult {
     val file =
         try {
@@ -88,11 +87,11 @@ constructor(
    * @throws kotlinx.coroutines.CancellationException
    */
   override suspend fun mergeWithRecovery(
-      basePath: StoragePathModel.Internal,
-      baseWaveform: Waveform?,
-      baseDuration: Duration,
-      pendingPath: StoragePathModel.Internal,
-      destPath: StoragePathModel.Internal,
+    basePath: AppManagedPathModel.Internal,
+    baseWaveform: Waveform?,
+    baseDuration: Duration,
+    pendingPath: AppManagedPathModel.Internal,
+    destPath: AppManagedPathModel.Internal,
   ): AppendMergeResult {
     val baseFile =
         try {
@@ -166,9 +165,9 @@ constructor(
    * @throws
    */
   override suspend fun mergeAudioRecording(
-      base: VoiceDraftDetail,
-      recordingResult: AudioRecordResult.Success,
-      destPath: StoragePathModel.Internal,
+    base: VoiceDraftDetail,
+    recordingResult: AudioRecordResult.Success,
+    destPath: AppManagedPathModel.Internal,
   ): MergeAudioRecordingResult {
     val (baseFile, pendingFile, destFile) =
         try {
@@ -266,8 +265,8 @@ constructor(
    * No exception.
    */
   override suspend fun quarantineOrDelete(
-      path: StoragePathModel.Internal,
-      quarantinePath: StoragePathModel.Shared,
+    path: AppManagedPathModel.Internal,
+    quarantinePath: AppManagedPathModel.Shared,
   ): Boolean =
       withContext(Dispatchers.IO + NonCancellable) {
         try {
@@ -353,11 +352,11 @@ constructor(
   }
 
   /** @throws top.fseasy.imlog.domain.PathResolveException */
-  private fun resolvePathOrThrow(path: StoragePathModel.Internal) =
+  private fun resolvePathOrThrow(path: AppManagedPathModel.Internal) =
       storageRepository.resolveInternalPathOrThrow(path).value.toFile()
 
   /** Main-thread safe. */
-  private suspend fun extractWaveform(path: StoragePathModel.Internal, duration: Duration) =
+  private suspend fun extractWaveform(path: AppManagedPathModel.Internal, duration: Duration) =
       waveformExtractor.extractOrNull(path, duration)?.waveform
           ?: Waveform.getSilencePlaceholder(duration)
 

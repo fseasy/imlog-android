@@ -7,7 +7,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 /** 平台文件基础操作（由各端 Storage 实现提供） */
 interface StagingFileOperator {
@@ -16,19 +16,19 @@ interface StagingFileOperator {
    *
    * @throws CancellationException
    */
-  suspend fun exists(path: StoragePathModel): Boolean
+  suspend fun exists(path: AppManagedPathModel): Boolean
 
   /**
    * Rule: main-thread safe
    *
    * @throws CancellationException
    */
-  suspend fun delete(path: StoragePathModel): Boolean
+  suspend fun delete(path: AppManagedPathModel): Boolean
 }
 
 /** 租约句柄：谁申请谁释放，重复调用 release() 安全无副作用 */
 interface MediaFileLease {
-  val path: StoragePathModel
+  val path: AppManagedPathModel
 
   suspend fun release()
 }
@@ -43,15 +43,15 @@ class MediaFileLeaseManager(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
   private val mutex = Mutex()
-  private val activeCounts = mutableMapOf<StoragePathModel, Int>()
-  private val pendingDeletes = mutableSetOf<StoragePathModel>()
+  private val activeCounts = mutableMapOf<AppManagedPathModel, Int>()
+  private val pendingDeletes = mutableSetOf<AppManagedPathModel>()
 
   /**
    * 播放器打开 internal 文件前调用：
    * - 文件还在：加租约并返回句柄，保证后续播放期间不会被后台删除
    * - 文件已被删：返回 null（说明后台刚刚转完并删掉了它，调用方重查 DB 的 sharedPath 即可）
    */
-  suspend fun acquireIfExists(path: StoragePathModel): MediaFileLease? = mutex.withLock {
+  suspend fun acquireIfExists(path: AppManagedPathModel): MediaFileLease? = mutex.withLock {
     val exists = withContext(ioDispatcher) { fileOperator.exists(path) }
     if (!exists) return@withLock null
 
@@ -64,7 +64,7 @@ class MediaFileLeaseManager(
    * - 无人使用：立即删除
    * - 正在播放：记入待删集合，等最后一个播放器 release() 时自动删除
    */
-  suspend fun requestDelete(path: StoragePathModel) {
+  suspend fun requestDelete(path: AppManagedPathModel) {
     withContext(NonCancellable) {
       mutex.withLock {
         val count = activeCounts[path] ?: 0
@@ -78,7 +78,7 @@ class MediaFileLeaseManager(
     }
   }
 
-  private suspend fun safeDelete(path: StoragePathModel) {
+  private suspend fun safeDelete(path: AppManagedPathModel) {
     withContext(ioDispatcher) {
       try {
         fileOperator.delete(path)
@@ -91,7 +91,7 @@ class MediaFileLeaseManager(
   }
 
   private inner class LeaseImpl(
-      override val path: StoragePathModel,
+    override val path: AppManagedPathModel,
   ) : MediaFileLease {
     private var released = false
 

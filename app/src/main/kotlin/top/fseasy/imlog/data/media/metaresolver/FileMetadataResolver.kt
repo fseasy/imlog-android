@@ -3,24 +3,79 @@ package top.fseasy.imlog.data.media.metaresolver
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import top.fseasy.imlog.data.util.MediaDurationUtils
+import top.fseasy.imlog.R
+import top.fseasy.imlog.data.media.audio.AndroidAudioWaveformExtractor
 import top.fseasy.imlog.domain.model.message.AudioMetadata
+import top.fseasy.imlog.domain.model.message.FileIndexMetadata
 import top.fseasy.imlog.domain.model.message.GenericFileMetadata
 import top.fseasy.imlog.domain.model.message.ImageMetadata
 import top.fseasy.imlog.domain.model.message.VideoMetadata
-import kotlin.time.Duration
 
-/** 文件元数据解析工具类。 支持 `content://`（SAF / MediaStore）与 `file://` URI 以及本地 [File]，解析失败时自动降级到文件内容读取。 */
-object FileMetadataResolver {
+/**
+ * Android 侧的文件元数据解析工具类。 支持 `content://`（SAF / MediaStore）与 `file://` URI 以及本地
+ * [File]，解析失败时自动降级到文件内容读取。
+ */
+@Singleton
+class FileMetadataResolver
+@Inject
+constructor(
+    private val waveformExtractor: AndroidAudioWaveformExtractor,
+    @ApplicationContext private val context: Context,
+) {
+
+  /** 仅从本地 db 种快速查询出 Metadata 字段，不会触发文件读取。 */
+  suspend fun queryIndexOnly(uri: Uri): FileIndexMetadata? =
+      withContext(Dispatchers.IO) {
+        if (uri.scheme == ContentResolver.SCHEME_FILE) {
+          val file = uri.path?.let(::File) ?: return@withContext null
+          if (!file.exists()) return@withContext null
+          return@withContext FileIndexMetadata(
+              displayName = file.name,
+              fileSize = file.length(),
+              mimeType =
+                  MimeTypeUtils.getMimeTypeOrNull(file) ?: MimeTypeUtils.getErrorDefaultMimeType(),
+          )
+        }
+
+        val fields =
+            setOf(
+                MetaDataField.DISPLAY_NAME,
+                MetaDataField.FILE_SIZE,
+                MetaDataField.MIME_TYPE,
+                MetaDataField.WIDTH,
+                MetaDataField.HEIGHT,
+                MetaDataField.DURATION,
+            )
+        val result =
+            ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
+
+        val displayName = result.getDisplayNameOrExecuteFallback(uri, ::defaultDisplayNameProvider)
+        // 注意：连 openAssetFileDescriptor 兜底查大小也不要在这里调，避免部分云盘 Provider 拉流
+        val fileSize = result.fileSize ?: 0L
+        val mimeType = result.mimeType ?: MimeTypeUtils.getErrorDefaultMimeType()
+
+        FileIndexMetadata(
+            displayName = displayName,
+            fileSize = fileSize,
+            mimeType = mimeType,
+            width = result.width,
+            height = result.height,
+            duration = result.duration,
+        )
+      }
 
   /**
-   * 获取 [uri] 对应的展示文件名；若无法查询到或解析失败，则返回 [defaultName]。
+   * 获取 [uri] 对应的展示文件名；若无法查询到或解析失败，则返回 [defaultNameProvider]。
    * - `file://`：直接提取本地文件名，不走 `ContentResolver`。
    * - `content://`：优先查询 `DISPLAY_NAME`，缺失时回退到 URI 末段名称。
    *
@@ -28,19 +83,18 @@ object FileMetadataResolver {
    *
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  suspend fun getDisplayNameOrDefault(
+  suspend fun getDisplayNameOrNull(
       context: Context,
       uri: Uri,
-      defaultName: String,
-  ): String =
+  ): String? =
       withContext(Dispatchers.IO) {
         if (uri.scheme == ContentResolver.SCHEME_FILE) {
           return@withContext uri.path?.let { File(it).name.takeIf(String::isNotEmpty) }
-              ?: defaultName
         }
         val fields = setOf(MetaDataField.DISPLAY_NAME)
-        val result = ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
-        result.getDisplayNameOrExecuteFallback(uri, defaultName)
+        val result =
+            ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
+        result.getDisplayNameOrExecuteFallback(uri)
       }
 
   /**
@@ -65,21 +119,21 @@ object FileMetadataResolver {
 
         val fields =
             setOf(
-              MetaDataField.DISPLAY_NAME,
-              MetaDataField.FILE_SIZE,
-              MetaDataField.MIME_TYPE,
-              MetaDataField.DURATION,
+                MetaDataField.DISPLAY_NAME,
+                MetaDataField.FILE_SIZE,
+                MetaDataField.MIME_TYPE,
+                MetaDataField.DURATION,
             )
-        val result = ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
+        val result =
+            ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
 
-        val displayName = result.getDisplayNameOrExecuteFallback(uri, "unknown_audio")
+        val displayName = result.getDisplayNameOrExecuteFallback(uri, ::defaultDisplayNameProvider)
         val fileSize = result.getFileSizeOrExecuteFallback(context, uri)
         val mimeType = result.getMimeTypeOrExecuteFallback(context, uri = uri, default = "audio/*")
         val duration =
             result.duration
                 ?: MediaDurationUtils.getDurationWithReadingFileOrNull(context, uri)
                 ?: Duration.ZERO
-
 
         AudioMetadata(
             displayName = displayName,
@@ -134,14 +188,15 @@ object FileMetadataResolver {
 
         val fields =
             setOf(
-              MetaDataField.DISPLAY_NAME,
-              MetaDataField.FILE_SIZE,
-              MetaDataField.MIME_TYPE,
-              MetaDataField.DURATION,
-              MetaDataField.WIDTH,
-              MetaDataField.HEIGHT,
+                MetaDataField.DISPLAY_NAME,
+                MetaDataField.FILE_SIZE,
+                MetaDataField.MIME_TYPE,
+                MetaDataField.DURATION,
+                MetaDataField.WIDTH,
+                MetaDataField.HEIGHT,
             )
-        val result = ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
+        val result =
+            ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
 
         val displayName = result.getDisplayNameOrExecuteFallback(uri, "unknown_video.mp4")
         val fileSize = result.getFileSizeOrExecuteFallback(context, uri)
@@ -216,15 +271,16 @@ object FileMetadataResolver {
 
         val fields =
             setOf(
-              MetaDataField.DISPLAY_NAME,
-              MetaDataField.FILE_SIZE,
-              MetaDataField.MIME_TYPE,
-              MetaDataField.WIDTH,
-              MetaDataField.HEIGHT,
+                MetaDataField.DISPLAY_NAME,
+                MetaDataField.FILE_SIZE,
+                MetaDataField.MIME_TYPE,
+                MetaDataField.WIDTH,
+                MetaDataField.HEIGHT,
             )
-        val result = ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
+        val result =
+            ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
 
-        val displayName = result.getDisplayNameOrExecuteFallback(uri, "unknown_img.jpg")
+        val displayName = result.getDisplayNameOrExecuteFallback(uri, ::defaultDisplayNameProvider)
         val fileSize = result.getFileSizeOrExecuteFallback(context, uri)
         val mimeType = result.getMimeTypeOrExecuteFallback(context, uri, default = "image/*")
         val (qWidth, qHeight) = result.width to result.height
@@ -293,19 +349,20 @@ object FileMetadataResolver {
 
         val fields =
             setOf(
-              MetaDataField.DISPLAY_NAME,
-              MetaDataField.FILE_SIZE,
-              MetaDataField.MIME_TYPE,
+                MetaDataField.DISPLAY_NAME,
+                MetaDataField.FILE_SIZE,
+                MetaDataField.MIME_TYPE,
             )
-        val result = ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
+        val result =
+            ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
 
-        val displayName = result.getDisplayNameOrExecuteFallback(uri, "unknown_file")
+        val displayName = result.getDisplayNameOrExecuteFallback(uri, ::defaultDisplayNameProvider)
         val fileSize = result.getFileSizeOrExecuteFallback(context, uri)
         val mimeType =
             result.getMimeTypeOrExecuteFallback(
-              context,
-              uri,
-              default = MimeTypeUtils.getErrorDefaultMimeType(),
+                context,
+                uri,
+                default = MimeTypeUtils.getErrorDefaultMimeType(),
             )
 
         GenericFileMetadata(
@@ -323,8 +380,8 @@ object FileMetadataResolver {
    * @throws CancellationException 协程被取消时原样抛出。
    */
   suspend fun resolveGenericFile(
-    file: File,
-    defaultMimeTypeWhenError: String = MimeTypeUtils.getErrorDefaultMimeType(),
+      file: File,
+      defaultMimeTypeWhenError: String = MimeTypeUtils.getErrorDefaultMimeType(),
   ): GenericFileMetadata? =
       withContext(Dispatchers.IO) {
         val exists =
@@ -355,5 +412,6 @@ object FileMetadataResolver {
             mimeType = mimeType,
         )
       }
-}
 
+  private fun defaultDisplayNameProvider() = context.getString(R.string.term_unknown_filename)
+}

@@ -235,7 +235,7 @@ object SafTreePathUtil {
   }
 
   /**
-   * Find or create uri for given sub-directories. Runs on IO dispatcher.
+   * Find or create uri for given subdirectories. Runs on IO dispatcher.
    *
    * @param relativePathSegments directory path segments.
    */

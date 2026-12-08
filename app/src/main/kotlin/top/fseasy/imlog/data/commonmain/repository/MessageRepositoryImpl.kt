@@ -11,15 +11,15 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
-import top.fseasy.imlog.data.commonmain.mapper.toDto
 import top.fseasy.imlog.data.commonmain.repository.entitymapper.toDomain
 import top.fseasy.imlog.domain.media.AttachmentFile
 import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.Statistics
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.AttachmentMetadata
+import top.fseasy.imlog.domain.model.message.FileIndexMetadata
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
@@ -83,7 +83,7 @@ class MessageRepositoryImpl(
       messageId: MessageId,
       topicId: TopicId,
       signInUserId: UserId,
-  ): StoragePathModel.Shared? = dbRunner.read {
+  ): AppManagedPathModel.Shared? = dbRunner.read {
     val entity =
         database.messageQueries.getMessageRawFileStorageKey(messageId).executeAsOneOrNull()
             ?: return@read null
@@ -161,7 +161,7 @@ class MessageRepositoryImpl(
       type: MessageType,
       quotedMessageId: MessageId?,
       createdAt: Instant,
-      metadata: AttachmentMetadata,
+      metadata: FileIndexMetadata,
   ): MessageId {
     val initialMessage =
         createInitialAttachmentMessageEntity(
@@ -177,15 +177,15 @@ class MessageRepositoryImpl(
   }
 
   override fun syncInsertInitialAttachmentProcessingTaskState(
-      messageId: MessageId,
-      externalPickedPath: StoragePathModel.Shared?,
-      internalCachePath: StoragePathModel.Internal?,
-      taskStartTime: Instant,
+    messageId: MessageId,
+    externalPickedUriStr: UriStr?,
+    internalCachePath: AppManagedPathModel.Internal?,
+    taskStartTime: Instant,
   ) {
     val initialStateEntity =
         AttachmentProcessingTaskStateEntity(
             message_id = messageId,
-            external_picked_filepath = externalPickedPath,
+            external_picked_uristr = externalPickedUriStr,
             internal_cached_filepath = internalCachePath,
             task_tart_time = taskStartTime,
             error_stage = null,
@@ -290,9 +290,8 @@ class MessageRepositoryImpl(
       messageType: MessageType,
       quotedMessageId: MessageId?,
       createdAt: Instant,
-      metadata: AttachmentMetadata,
+      metadata: FileIndexMetadata,
   ): MessageEntity {
-    val metadataDto = metadata.toDto()
     return MessageEntity(
         id = MessageId.random(),
         topic_id = topicId,
@@ -301,17 +300,17 @@ class MessageRepositoryImpl(
         quoted_message_id = quotedMessageId,
         text = null,
         created_at = createdAt,
-        mime_type = metadataDto.mimeType,
-        width = metadataDto.width,
-        height = metadataDto.height,
-        duration = metadataDto.duration,
-        file_size = metadataDto.fileSize,
-        display_filename = metadataDto.displayName,
+        mime_type = metadata.mimeType,
+        width = metadata.width,
+        height = metadata.height,
+        duration = metadata.duration,
+        file_size = metadata.fileSize,
+        display_filename = metadata.displayName,
         raw_filename = null,
         thumbnail_filename = null,
         attributes_updated_at = createdAt,
         is_deleted = false,
-        waveform = metadataDto.waveform,
+        waveform = null,
     )
   }
 

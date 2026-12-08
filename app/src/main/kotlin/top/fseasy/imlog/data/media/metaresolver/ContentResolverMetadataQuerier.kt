@@ -9,6 +9,8 @@ import java.util.EnumMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
@@ -141,8 +143,8 @@ internal typealias MetaDataField = ContentResolverMetadataQuerier.MetaDataField
  * 当 `DISPLAY_NAME` 查询失败时的兜底策略：取 [Uri.getLastPathSegment]（该属性在 Android 中已自动解码， 不可再次调用
  * `Uri.decode`，否则文件名含 `%` 时会抛出异常）。
  */
-internal fun getDisplayNameFallbackOrDefault(uri: Uri, default: String): String =
-    uri.lastPathSegment?.substringAfterLast('/')?.takeIf(String::isNotBlank) ?: default
+internal fun getDisplayNameFallbackBySubstring(uri: Uri): String? =
+    uri.lastPathSegment?.substringAfterLast('/')?.takeIf(String::isNotBlank)
 
 internal fun syncGetFileSizeFallback(context: Context, uri: Uri): Long =
     try {
@@ -156,16 +158,17 @@ internal fun syncGetFileSizeFallback(context: Context, uri: Uri): Long =
       0L
     }
 
+/** 若为空，则尝试从 Uri 里提取出 display name */
 internal fun ContentResolverMetadataQuerier.MetadataResult.getDisplayNameOrExecuteFallback(
-    uri: Uri,
-    default: String,
-): String = this.displayName ?: getDisplayNameFallbackOrDefault(uri, default)
+    uri: Uri): String? = this.displayName ?: getDisplayNameFallbackBySubstring(uri)
 
-internal fun ContentResolverMetadataQuerier.MetadataResult.getFileSizeOrExecuteFallback(
+/** NOTE: may open file stream! */
+internal suspend fun ContentResolverMetadataQuerier.MetadataResult.getFileSizeOrExecuteFallback(
     context: Context,
     uri: Uri,
-): Long = this.fileSize ?: syncGetFileSizeFallback(context, uri)
+): Long = this.fileSize ?: withContext(Dispatchers.IO) { syncGetFileSizeFallback(context, uri) }
 
+/** NOTE: may open file stream! */
 internal suspend fun ContentResolverMetadataQuerier.MetadataResult.getMimeTypeOrExecuteFallback(
     context: Context,
     uri: Uri,

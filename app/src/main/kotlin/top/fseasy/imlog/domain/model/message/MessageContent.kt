@@ -2,7 +2,7 @@ package top.fseasy.imlog.domain.model.message
 
 import kotlin.time.Duration
 import top.fseasy.imlog.domain.media.audio.Waveform
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 sealed interface MessageContent {
 
@@ -24,7 +24,7 @@ sealed interface MessageContent {
      *
      * Keep it be null and do fallback in UI component
      */
-    val thumbnailPath: StoragePathModel?
+    val thumbnailPath: AppManagedPathModel?
     val width: Int
     val height: Int
   }
@@ -37,17 +37,17 @@ sealed interface MessageContent {
   data class Text(val text: String) : MessageContent
 
   data class Image(
-      override val thumbnailPath: StoragePathModel?,
-      override val width: Int,
-      override val height: Int,
+    override val thumbnailPath: AppManagedPathModel?,
+    override val width: Int,
+    override val height: Int,
   ) : WithThumbnail
 
   data class Video(
-      override val thumbnailPath: StoragePathModel?,
-      override val width: Int,
-      override val height: Int,
-      override val duration: Duration,
-      override val waveform: Waveform,
+    override val thumbnailPath: AppManagedPathModel?,
+    override val width: Int,
+    override val height: Int,
+    override val duration: Duration,
+    override val waveform: Waveform,
   ) : WithThumbnail, Playable
 
   data class Voice(

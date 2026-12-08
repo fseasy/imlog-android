@@ -134,7 +134,7 @@ constructor(
     applicationDefaultScope.launchCatching {
       val inputs = uris.map { uri ->
         PickedAttachmentInput(
-          path = uri.toStoragePathModel(),
+          uriStr = uri.toStoragePathModel(),
           hintMessageType = unifiedMessageType,
         )
       }

@@ -35,7 +35,6 @@ fun File.resolve(
 ): File = paths.fold(this) { acc, path -> File(acc, path) }
 
 
-
 /** Add content to current file */
 fun File.appendContent(newSegment: File): Boolean {
   if (!newSegment.exists() || newSegment.length() == 0L) return false

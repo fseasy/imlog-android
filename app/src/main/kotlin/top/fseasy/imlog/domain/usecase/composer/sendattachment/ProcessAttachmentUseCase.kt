@@ -2,7 +2,7 @@ package top.fseasy.imlog.domain.usecase.composer.sendattachment
 
 import javax.inject.Inject
 import timber.log.Timber
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.MessageId
@@ -109,7 +109,7 @@ constructor(
     if (task.thumbnailFilename != null) return StageResult.Success
     val cachePath = task.internalCachePath ?: return missingCacheFailure()
 
-    val srcUriStr = (task.srcPath as? StoragePathModel.ExternalUri)?.uriStr // 按你实际的 Uri 子类调整
+    val srcUriStr = (task.srcPath as? AppManagedPathModel.ExternalUri)?.uriStr // 按你实际的 Uri 子类调整
     return generateThumbnailUseCase(
         messageId = task.messageId,
         userId = task.userId,

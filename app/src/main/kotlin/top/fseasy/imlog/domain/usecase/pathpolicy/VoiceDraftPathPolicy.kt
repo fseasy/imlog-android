@@ -1,7 +1,7 @@
 package top.fseasy.imlog.domain.usecase.pathpolicy
 
 import kotlin.time.Instant
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UserId
 
 /**
@@ -22,7 +22,7 @@ class VoiceDraftPathPolicy(
       userId: UserId,
       messageTimestamp: Instant,
       audioFileExtension: String,
-  ): StoragePathModel.Internal {
+  ): AppManagedPathModel.Internal {
     val filename =
         attachmentPathPolicy.generateInternalFilename(
             messageTimestamp,
@@ -37,12 +37,12 @@ class VoiceDraftPathPolicy(
   /**
    * We just copy(move) the broken audio to the shared storage, so user can keep it by themselves.
    */
-  fun newQuarantinePath(userId: UserId, filename: String): StoragePathModel.Shared {
+  fun newQuarantinePath(userId: UserId, filename: String): AppManagedPathModel.Shared {
     return storagePathPolicy.buildQuarantinePath(userId, filename)
   }
 
   companion object {
-    fun getRestorableDraftFilename(draftPath: StoragePathModel.Internal): String =
+    fun getRestorableDraftFilename(draftPath: AppManagedPathModel.Internal): String =
         draftPath.fullRelativePath.last() // assert it's valid
   }
 }

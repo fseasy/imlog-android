@@ -1,7 +1,6 @@
 package top.fseasy.imlog.domain.media
 
-import top.fseasy.imlog.domain.model.StoragePathModel
-import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.message.MessageId
 
 /**
@@ -15,9 +14,9 @@ import top.fseasy.imlog.domain.model.message.MessageId
  * 纯粹描述某一份附件在三个生命周期槽位上的路径（与它是图还是音视频无关）
  */
 data class AttachmentPathSnapshot(
-    val persistedPath: StoragePathModel?,
-    val cachePath: StoragePathModel?,
-    val fallbackSourcePath: StoragePathModel?,
+  val persistedPath: AppManagedPathModel?,
+  val cachePath: AppManagedPathModel?,
+  val fallbackSourcePath: AppManagedPathModel?,
 )
 
 /**
@@ -42,10 +41,10 @@ fun interface MessageAttachmentResolver<Meta> {
 
 /** Lease 返回的结果; acquired 后，它不会被删除；使用后，需要调用 release 标记是用完成 */
 class AcquiredAttachmentMeta<out Meta>(
-    val path: StoragePathModel,
-    val metadata: Meta,
-    val isPersisted: Boolean,
-    private val onRelease: () -> Unit,
+  val path: AppManagedPathModel,
+  val metadata: Meta,
+  val isPersisted: Boolean,
+  private val onRelease: () -> Unit,
 ) {
   fun release() = onRelease()
 }
@@ -91,7 +90,7 @@ interface LeasedAttachmentFileResolver {
    * @throws kotlinx.coroutines.CancellationException
    */
   suspend fun <Meta> acquireLocalCache(
-      path: StoragePathModel,
-      metadata: Meta,
+    path: AppManagedPathModel,
+    metadata: Meta,
   ): AcquiredAttachmentMeta<Meta>?
 }

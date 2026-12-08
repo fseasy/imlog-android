@@ -5,7 +5,7 @@ import kotlinx.coroutines.launch
 import top.fseasy.imlog.domain.media.AcquiredAttachmentMeta
 import top.fseasy.imlog.domain.media.LeasedAttachmentFileResolver
 import top.fseasy.imlog.domain.media.MessageAttachmentResolver
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.message.MessageId
 
 /** 在 commonMain data 上对 LeasedAttachmentFileResolver 的实现 */
@@ -87,8 +87,8 @@ class DefaultLeasedAttachmentFileResolver(
 
   /** 直接对已知的本地受控临时文件抢租约（如草稿录音/刚拍完还没入库的相机临时文件） */
   override suspend fun <Meta> acquireLocalCache(
-      path: StoragePathModel,
-      metadata: Meta,
+    path: AppManagedPathModel,
+    metadata: Meta,
   ): AcquiredAttachmentMeta<Meta>? {
     val lease = leaseManager.acquireIfExists(path) ?: return null
     return AcquiredAttachmentMeta(

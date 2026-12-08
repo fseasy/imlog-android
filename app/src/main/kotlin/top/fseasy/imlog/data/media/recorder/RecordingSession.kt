@@ -31,7 +31,7 @@ import top.fseasy.imlog.domain.media.audio.AudioRecordError
 import top.fseasy.imlog.domain.media.audio.AudioRecordException
 import top.fseasy.imlog.domain.media.audio.AudioRecordResult
 import top.fseasy.imlog.domain.media.audio.RecordingOsEvent
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 private class OsErrorState
 @OptIn(ExperimentalAtomicApi::class)
@@ -189,12 +189,12 @@ private constructor(
 
     /** @throws AudioRecordException */
     suspend fun start(
-        context: Context,
-        scope: CoroutineScope,
-        destinationPath: StoragePathModel.Internal,
-        sampleInterval: Duration,
-        onSnapshot: (duration: Duration, pulse: Float) -> Unit,
-        onOsEvent: (event: RecordingOsEvent) -> Unit,
+      context: Context,
+      scope: CoroutineScope,
+      destinationPath: AppManagedPathModel.Internal,
+      sampleInterval: Duration,
+      onSnapshot: (duration: Duration, pulse: Float) -> Unit,
+      onOsEvent: (event: RecordingOsEvent) -> Unit,
     ): RecordingSession {
 
       /**

@@ -3,9 +3,12 @@ package top.fseasy.imlog.domain.usecase.composer.sendattachment.stage
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
+import top.fseasy.imlog.common.runSuspendCatching
+import top.fseasy.imlog.domain.StorageException
 import top.fseasy.imlog.domain.model.FileCopyResult
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.MessageId
@@ -16,17 +19,17 @@ import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 
 class CopyFileAndUpdateDbUseCase(
-  private val storagePathPolicy: StoragePathPolicy,
-  private val attachmentPathPolicy: AttachmentPathPolicy,
-  private val storageRepository: StorageRepository,
-  private val messageRepository: MessageRepository,
+    private val storagePathPolicy: StoragePathPolicy,
+    private val attachmentPathPolicy: AttachmentPathPolicy,
+    private val storageRepository: StorageRepository,
+    private val messageRepository: MessageRepository,
 ) {
 
   /** 阶段 A（仅 Picked 外部文件调用）：把 srcPath 拷贝进 internal cache 并落库 */
   suspend fun copySrcToInternalCache(
       messageId: MessageId,
       userId: UserId,
-      srcPath: StoragePathModel.Shared,
+      srcUriStr: UriStr,
       messageTimestamp: Instant,
       originalDisplayName: String,
       srcMimeType: String?,
@@ -36,26 +39,23 @@ class CopyFileAndUpdateDbUseCase(
     val cachePath = attachmentPathPolicy.generateInternalCachePath(userId, cacheFilename)
 
     val copyResult =
-        storageRepository.copyFile(
-            srcPath = srcPath,
+        runSuspendCatching {
+          storageRepository.copyFromUri(
+            srcUriStr = srcUriStr,
             targetPath = cachePath,
             srcMimeType = srcMimeType,
-        )
-    if (copyResult is FileCopyResult.Error) {
-      return StageResult.Failure(
-          stage = AttachmentProcessingStage.CopySrcToCache,
-          retryable = isSrcToInternalCopyErrorRetriable(copyResult),
-      )
-    }
-    when (copyResult) {
-      is FileCopyResult.Success -> TODO()
-    }
-
+          )
+        }.getOrElse { e ->
+          return StageResult.Failure(
+            stage = AttachmentProcessingStage.CopySrcToCache,
+            retryable = (e as? StorageException)?.let(::isSrcToInternalCopyErrorRetriable) ?: false,
+          )
+        }
     val isSetSuccess =
         try {
           messageRepository.setAttachmentProcessingInternalCachePath(
               messageId = messageId,
-              cachePath = cachePath,
+              cachePath = cachePath, // NOTE: here we
           )
         } catch (e: CancellationException) {
           throw e
@@ -80,13 +80,13 @@ class CopyFileAndUpdateDbUseCase(
 
   /** 阶段 B（后台 Worker 调用）：把 internal cache 拷贝进共享存储，回读真实文件名并落库 */
   suspend fun copyInternalToSharedStorage(
-      messageId: MessageId,
-      userId: UserId,
-      topicId: TopicId,
-      messageTimestamp: Instant,
-      originalDisplayName: String,
-      internalCachePath: StoragePathModel.Internal,
-      mimeType: String,
+    messageId: MessageId,
+    userId: UserId,
+    topicId: TopicId,
+    messageTimestamp: Instant,
+    originalDisplayName: String,
+    internalCachePath: AppManagedPathModel.Internal,
+    mimeType: String,
   ): StageResult {
     val requestedFilename =
         storagePathPolicy.buildUserFriendlyTimestampedFilename(
@@ -145,18 +145,13 @@ class CopyFileAndUpdateDbUseCase(
   }
 }
 
-fun isSrcToInternalCopyErrorRetriable(error: FileCopyResult.Error): Boolean =
-    when (error) {
-      is FileCopyResult.Error.CopyIOError,
-      is FileCopyResult.Error.CopyUnexpected,
-      is FileCopyResult.Error.TgtNotFound,
-      is FileCopyResult.Error.TgtOpenUnexpected,
-      is FileCopyResult.Error.TgtPermissionDenied,
-      -> true
-      is FileCopyResult.Error.SrcNotFound,
-      is FileCopyResult.Error.SrcOpenUnexpected,
-      is FileCopyResult.Error.SrcPermissionDenied,
-      -> false
+fun isSrcToInternalCopyErrorRetriable(cause: StorageException): Boolean =
+    when (cause) {
+      is StorageException.RootUnavailable -> false
+      is StorageException.InvalidPath -> false
+      is StorageException.NotFound -> false
+      is StorageException.PermissionDenied -> false
+      is StorageException.IoFailed -> true
     }
 
 fun isInternalToSharedStorageCopyErrorRetriable(error: FileCopyResult.Error): Boolean =

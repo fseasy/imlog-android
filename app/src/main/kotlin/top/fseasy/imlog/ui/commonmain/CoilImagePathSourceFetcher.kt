@@ -6,11 +6,11 @@ import coil3.fetch.Fetcher
 import coil3.request.Options
 import top.fseasy.imlog.domain.PathResolveException
 import top.fseasy.imlog.domain.media.MediaUriResolver
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 
-/** show image based on [top.fseasy.imlog.domain.model.StoragePathModel] */
+/** show image based on [top.fseasy.imlog.domain.model.AppManagedPathModel] */
 class CoilImagePathSourceFetcher(
-  private val data: StoragePathModel,
+  private val data: AppManagedPathModel,
   private val options: Options,
   private val imageLoader: ImageLoader,
   private val resolver: MediaUriResolver,
@@ -30,9 +30,9 @@ class CoilImagePathSourceFetcher(
 
   class Factory(
     private val resolver: MediaUriResolver,
-  ) : Fetcher.Factory<StoragePathModel> {
+  ) : Fetcher.Factory<AppManagedPathModel> {
     override fun create(
-      data: StoragePathModel,
+      data: AppManagedPathModel,
       options: Options,
       imageLoader: ImageLoader,
     ): Fetcher = CoilImagePathSourceFetcher(data, options, imageLoader, resolver)

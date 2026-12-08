@@ -26,7 +26,7 @@ import top.fseasy.imlog.domain.media.MediaUriResolver
 import top.fseasy.imlog.domain.media.audio.VoiceRecordingCoordinator
 import top.fseasy.imlog.domain.media.player.MediaPlaybackController
 import top.fseasy.imlog.domain.model.DeleteFileResult
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.ui.commonmain.CoilImageMessageIdSourceFetcher
 import top.fseasy.imlog.ui.commonmain.CoilImagePathSourceFetcher
@@ -58,11 +58,11 @@ abstract class MediaModule {
     // 局部 object 实现 StagingFileOperator
     val fileOperator =
         object : StagingFileOperator {
-          override suspend fun exists(path: StoragePathModel): Boolean {
+          override suspend fun exists(path: AppManagedPathModel): Boolean {
             return androidStorage.fileExists(path)
           }
 
-          override suspend fun delete(path: StoragePathModel): Boolean {
+          override suspend fun delete(path: AppManagedPathModel): Boolean {
             return androidStorage.deleteFile(path) is DeleteFileResult.Success
           }
         }

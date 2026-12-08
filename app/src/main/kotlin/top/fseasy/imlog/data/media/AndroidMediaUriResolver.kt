@@ -12,7 +12,7 @@ import top.fseasy.imlog.domain.media.MediaUriResolver
 import top.fseasy.imlog.data.mapper.pathmodel.createUserRootUriProviderWithStorageRepository
 import top.fseasy.imlog.data.mapper.pathmodel.toUnexposedUri
 import top.fseasy.imlog.data.mapper.pathmodel.toUriOrThrow
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.repository.StorageRepository
 
 @Singleton
@@ -26,14 +26,14 @@ constructor(
   private val userRootProvider = createUserRootUriProviderWithStorageRepository(storageRepository)
 
   /** @throws kotlin.coroutines.cancellation.CancellationException */
-  override suspend fun resolve(path: StoragePathModel): MediaUri? =
+  override suspend fun resolve(path: AppManagedPathModel): MediaUri? =
       resolveUri(path)?.let { MediaUri(it.toString()) }
 
-  private suspend fun resolveUri(path: StoragePathModel): Uri? =
+  private suspend fun resolveUri(path: AppManagedPathModel): Uri? =
       when (path) {
-        is StoragePathModel.Dual -> resolveUri(path.toInternal())
-        is StoragePathModel.Internal -> path.toUnexposedUri(context)
-        is StoragePathModel.Shared ->
+        is AppManagedPathModel.Dual -> resolveUri(path.toInternal())
+        is AppManagedPathModel.Internal -> path.toUnexposedUri(context)
+        is AppManagedPathModel.Shared ->
             runSuspendCatching { path.toUriOrThrow(userRootProvider, context) }
                 .onFailure { e -> Timber.w(e, "resolve path $path to uri failed") }
                 .getOrNull()

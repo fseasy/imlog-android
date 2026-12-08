@@ -2,7 +2,7 @@ package top.fseasy.imlog.domain.media.audio
 
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.StateFlow
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 /**
  * 录音状态快照（纯 Kotlin，支持 Compose 跨平台）
@@ -56,12 +56,12 @@ class AudioRecordException(
 }
 
 sealed interface AudioRecordResult {
-  val filePath: StoragePathModel.Internal
+  val filePath: AppManagedPathModel.Internal
 
   data class Success(
-      override val filePath: StoragePathModel.Internal,
-      val duration: Duration,
-      val amplitudes: FloatArray,
+    override val filePath: AppManagedPathModel.Internal,
+    val duration: Duration,
+    val amplitudes: FloatArray,
   ) : AudioRecordResult {
     override fun equals(other: Any?): Boolean {
       if (this === other) return true
@@ -85,12 +85,12 @@ sealed interface AudioRecordResult {
   }
 
   data class Failure(
-      override val filePath: StoragePathModel.Internal,
-      val error: AudioRecordError,
+    override val filePath: AppManagedPathModel.Internal,
+    val error: AudioRecordError,
   ) : AudioRecordResult
 }
 
-data class AudioRecordCancelResult(val filePath: StoragePathModel.Internal)
+data class AudioRecordCancelResult(val filePath: AppManagedPathModel.Internal)
 
 sealed interface RecordingOsEvent {
   /** 音频焦点丢失（如来电, 内部已自动停止并结算） */
@@ -118,8 +118,8 @@ interface AudioRecorder : AutoCloseable {
    * @throws AudioRecordException
    */
   suspend fun start(
-      destinationPath: StoragePathModel.Internal,
-      onOsEvent: (RecordingOsEvent) -> Unit,
+    destinationPath: AppManagedPathModel.Internal,
+    onOsEvent: (RecordingOsEvent) -> Unit,
   )
 
   /**

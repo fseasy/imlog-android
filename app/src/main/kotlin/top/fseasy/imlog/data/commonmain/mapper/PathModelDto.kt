@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import top.fseasy.imlog.domain.model.InternalStorageRootSource
 import top.fseasy.imlog.domain.model.SharedStorageRootSource
-import top.fseasy.imlog.domain.model.StoragePathModel
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
 
@@ -50,21 +50,21 @@ enum class InternalRootDto {
   @SerialName("cache") Cache,
 }
 
-// ==================== Domain <-> DTO Mappers ====================
+// ==================== StoragePathModel Domain <-> DTO Mappers ====================
 
-fun StoragePathModel.toDto(): StoragePathDto =
+fun AppManagedPathModel.toDto(): StoragePathDto =
     when (this) {
-      is StoragePathModel.Shared ->
+      is AppManagedPathModel.Shared ->
           StoragePathDto.Shared(
               path = fullRelativePath,
               root = root.toDto(),
           )
-      is StoragePathModel.Internal ->
+      is AppManagedPathModel.Internal ->
           StoragePathDto.Internal(
               path = fullRelativePath,
               root = root.toDto(),
           )
-      is StoragePathModel.Dual ->
+      is AppManagedPathModel.Dual ->
           StoragePathDto.Dual(
               path = fullRelativePath,
               sharedRoot = sharedRoot.toDto(),
@@ -72,25 +72,55 @@ fun StoragePathModel.toDto(): StoragePathDto =
           )
     }
 
-fun StoragePathDto.toDomain(): StoragePathModel =
+fun StoragePathDto.toDomain(): AppManagedPathModel =
     when (this) {
       is StoragePathDto.Shared ->
-          StoragePathModel.Shared(
+          AppManagedPathModel.Shared(
               fullRelativePath = path,
               root = root.toDomain(),
           )
       is StoragePathDto.Internal ->
-          StoragePathModel.Internal(
+          AppManagedPathModel.Internal(
               fullRelativePath = path,
               root = root.toDomain(),
           )
       is StoragePathDto.Dual ->
-          StoragePathModel.Dual(
+          AppManagedPathModel.Dual(
               fullRelativePath = path,
               sharedRoot = sharedRoot.toDomain(),
               internalRoot = internalRoot.toDomain(),
           )
     }
+
+// ==================== StoragePathModel.Shared <-> StoragePathDto.Shared ====================
+
+fun AppManagedPathModel.Shared.toDto(): StoragePathDto.Shared =
+    StoragePathDto.Shared(
+        path = fullRelativePath,
+        root = root.toDto(),
+    )
+
+fun StoragePathDto.Shared.toDomain(): AppManagedPathModel.Shared =
+    AppManagedPathModel.Shared(
+        fullRelativePath = path,
+        root = root.toDomain(),
+    )
+
+// ==================== StoragePathModel.Internal <-> StoragePathDto.Internal ====================
+
+fun AppManagedPathModel.Internal.toDto(): StoragePathDto.Internal =
+    StoragePathDto.Internal(
+        path = fullRelativePath,
+        root = root.toDto(),
+    )
+
+fun StoragePathDto.Internal.toDomain(): AppManagedPathModel.Internal =
+    AppManagedPathModel.Internal(
+        fullRelativePath = path,
+        root = root.toDomain(),
+    )
+
+// ============= Fine-grained level ==========
 
 fun SharedStorageRootSource.toDto(): SharedRootDto =
     when (this) {

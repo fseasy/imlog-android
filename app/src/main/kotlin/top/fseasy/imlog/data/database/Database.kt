@@ -8,7 +8,7 @@ import top.fseasy.imlog.data.commonmain.database.instantAdapter
 import top.fseasy.imlog.data.commonmain.database.intAdapter
 import top.fseasy.imlog.data.commonmain.database.messageIdAdapter
 import top.fseasy.imlog.data.commonmain.database.messageTypeAdapter
-import top.fseasy.imlog.data.commonmain.database.storagePathAdapter
+import top.fseasy.imlog.data.commonmain.database.storageInternalPathAdapter
 import top.fseasy.imlog.data.commonmain.database.topicAvatarModelAdapter
 import top.fseasy.imlog.data.commonmain.database.topicIdAdapter
 import top.fseasy.imlog.data.commonmain.database.topicMemberRoleAdapter
@@ -17,7 +17,6 @@ import top.fseasy.imlog.data.commonmain.database.userAvatarModelAdapter
 import top.fseasy.imlog.data.commonmain.database.userIdAdapter
 import top.fseasy.imlog.data.commonmain.database.voiceDraftEntityAdapter
 import top.fseasy.imlog.data.commonmain.database.waveformAdapter
-import top.fseasy.imlog.sqldelight.App_init_data.Adapter as AppInitDataAdapter
 import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states.Adapter as AttachmentProcessingTaskStatesAdapter
 import top.fseasy.imlog.sqldelight.Messages.Adapter as MessageAdapter
 import top.fseasy.imlog.sqldelight.SqlDelightDb
@@ -25,6 +24,7 @@ import top.fseasy.imlog.sqldelight.Topic_members.Adapter as TopicMembersAdapter
 import top.fseasy.imlog.sqldelight.Topic_message_state.Adapter as TopicMessageStateAdapter
 import top.fseasy.imlog.sqldelight.Topic_preference.Adapter as TopicPreferenceAdapter
 import top.fseasy.imlog.sqldelight.Topics.Adapter as TopicsAdapter
+import top.fseasy.imlog.sqldelight.User_init_data.Adapter as UserInitDataAdapter
 import top.fseasy.imlog.sqldelight.User_preference.Adapter as UserPreferenceAdapter
 import top.fseasy.imlog.sqldelight.Users.Adapter as UsersAdapter
 
@@ -64,58 +64,56 @@ fun createSqlDelightDb(context: Context): SqlDelightDb {
               },
       )
   return SqlDelightDb(
-    driver = driver,
-    messagesAdapter =
+      driver = driver,
+      messagesAdapter =
           MessageAdapter(
-            idAdapter = messageIdAdapter,
-            topic_idAdapter = topicIdAdapter,
-            sender_idAdapter = userIdAdapter,
-            typeAdapter = messageTypeAdapter,
-            quoted_message_idAdapter = messageIdAdapter,
-            widthAdapter = intAdapter,
-            heightAdapter = intAdapter,
-            waveformAdapter = waveformAdapter,
-            created_atAdapter = instantAdapter,
-            durationAdapter = durationAdapter,
-            attributes_updated_atAdapter = instantAdapter,
+              idAdapter = messageIdAdapter,
+              topic_idAdapter = topicIdAdapter,
+              sender_idAdapter = userIdAdapter,
+              typeAdapter = messageTypeAdapter,
+              quoted_message_idAdapter = messageIdAdapter,
+              widthAdapter = intAdapter,
+              heightAdapter = intAdapter,
+              waveformAdapter = waveformAdapter,
+              created_atAdapter = instantAdapter,
+              durationAdapter = durationAdapter,
+              attributes_updated_atAdapter = instantAdapter,
           ),
-    topic_message_stateAdapter =
+      topic_message_stateAdapter =
           TopicMessageStateAdapter(
-            topic_idAdapter = topicIdAdapter,
-            user_idAdapter = userIdAdapter,
-            last_read_message_idAdapter = messageIdAdapter,
-            draft_quoted_message_idAdapter = messageIdAdapter,
-            draft_voice_contentAdapter = voiceDraftEntityAdapter,
+              topic_idAdapter = topicIdAdapter,
+              user_idAdapter = userIdAdapter,
+              last_read_message_idAdapter = messageIdAdapter,
+              draft_quoted_message_idAdapter = messageIdAdapter,
+              draft_voice_contentAdapter = voiceDraftEntityAdapter,
           ),
-    topic_membersAdapter =
+      topic_membersAdapter =
           TopicMembersAdapter(
-            topic_idAdapter = topicIdAdapter,
-            user_idAdapter = userIdAdapter,
-            roleAdapter = topicMemberRoleAdapter,
+              topic_idAdapter = topicIdAdapter,
+              user_idAdapter = userIdAdapter,
+              roleAdapter = topicMemberRoleAdapter,
           ),
-    topic_preferenceAdapter =
+      topic_preferenceAdapter =
           TopicPreferenceAdapter(
-            topic_idAdapter = topicIdAdapter,
-            user_idAdapter = userIdAdapter,
+              topic_idAdapter = topicIdAdapter,
+              user_idAdapter = userIdAdapter,
           ),
-    topicsAdapter =
+      topicsAdapter =
           TopicsAdapter(
-            idAdapter = topicIdAdapter,
-            creator_idAdapter = userIdAdapter,
-            avatar_modelAdapter = topicAvatarModelAdapter,
+              idAdapter = topicIdAdapter,
+              creator_idAdapter = userIdAdapter,
+              avatar_modelAdapter = topicAvatarModelAdapter,
           ),
-    app_init_dataAdapter = AppInitDataAdapter(user_idAdapter = userIdAdapter),
-    message_attachment_processing_task_statesAdapter =
+      user_init_dataAdapter = UserInitDataAdapter(user_idAdapter = userIdAdapter),
+      message_attachment_processing_task_statesAdapter =
           AttachmentProcessingTaskStatesAdapter(
-            message_idAdapter = messageIdAdapter,
-            src_pathAdapter = storagePathAdapter,
+              message_idAdapter = messageIdAdapter,
+              external_picked_uristrAdapter = uriStrAdapter,
+              internal_cached_filepathAdapter = storageInternalPathAdapter,
+              task_tart_timeAdapter = instantAdapter,
           ),
-    user_preferenceAdapter =
-          UserPreferenceAdapter(
-            user_idAdapter = userIdAdapter,
-            shared_storage_root_uriAdapter = uriStrAdapter,
-          ),
-    usersAdapter =
+      user_preferenceAdapter = UserPreferenceAdapter(user_idAdapter = userIdAdapter),
+      usersAdapter =
           UsersAdapter(idAdapter = userIdAdapter, avatar_modelAdapter = userAvatarModelAdapter),
   )
 }
