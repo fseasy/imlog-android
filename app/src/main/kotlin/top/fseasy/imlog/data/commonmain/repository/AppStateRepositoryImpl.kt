@@ -1,11 +1,14 @@
 package top.fseasy.imlog.data.commonmain.repository
 
 import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToOne
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
+import top.fseasy.imlog.data.commonmain.util.ObserveResult
+import top.fseasy.imlog.data.commonmain.util.safeObserveFlow
 import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
 import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.UriStr
@@ -30,32 +33,45 @@ class AppStateRepositoryImpl(
 
   override suspend fun setCurrentId(userId: UserId) =
       dbRunner.write(DbRetryModel.TransientError) {
-        put(StateKey.CURRENT_USER_ID, userId.value)
+        syncSetCurrentId(userId)
       }
 
   /** A blocking version to set current id, typically used in transaction. */
   override fun syncSetCurrentId(userId: UserId) {
-    put(StateKey.CURRENT_USER_ID, userId.value)
+    putStringOrDelete(StateKey.CURRENT_USER_ID, userId.value)
   }
 
-  override fun syncSetSharedStorageRootUri(uriStr: UriStr) = put(StateKey.SHARED_STORAGE_ROOT_URI, uriStr.value)
+  override fun observeHasSetSharedStorageRoot(): Flow<ObserveResult<Boolean>> =
+      safeObserveFlow({ "observe hasSetSharedStorageRoot failed" }) {
+        database.appStateQueries
+            .hasKeySet(StateKey.SHARED_STORAGE_ROOT_URI.rawKey)
+            .asFlow()
+            .mapToOne(dbRunner.readDbDispatcher)
+            .distinctUntilChanged()
+      }
+
+  override fun syncSetSharedStorageRootUri(uriStr: UriStr?) =
+      putStringOrDelete(StateKey.SHARED_STORAGE_ROOT_URI, uriStr?.value)
+
+  override fun syncGetSharedStorageRootUri(): UriStr? =
+      getString(StateKey.SHARED_STORAGE_ROOT_URI)?.let(::UriStr)
 
   override val sharedStorageRootUriKey
     get() = StateKey.SHARED_STORAGE_ROOT_URI.rawKey
 
-  private fun getString(key: StateKey, default: String = ""): String =
-      database.appStateQueries.getByKey(key.rawKey).executeAsOneOrNull()?.value_ ?: default
+  private fun getString(key: StateKey): String? =
+      database.appStateQueries.getByKey(key.rawKey).executeAsOneOrNull()?.value_
 
-  private fun getBoolean(key: StateKey, default: Boolean = false): Boolean =
-      getString(key).toBooleanStrictOrNull() ?: default
+  //  private fun getBoolean(key: StateKey): Boolean? = getString(key)?.toBooleanStrictOrNull()
+  //
+  //  private fun getInt(key: StateKey): Int? = getString(key)?.toIntOrNull()
 
-  private fun getInt(key: StateKey, default: Int = 0): Int = getString(key).toIntOrNull() ?: default
-
-  private fun <T> put(key: StateKey, value: T?) {
+  /** if value is null, remove the key */
+  private fun putStringOrDelete(key: StateKey, value: String?) {
     if (value == null) {
       database.appStateQueries.removeByKey(key.rawKey)
     } else {
-      database.appStateQueries.upsert(key.rawKey, value.toString())
+      database.appStateQueries.upsert(key.rawKey, value)
     }
   }
 }

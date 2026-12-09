@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.net.Uri
 import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.nio.ByteBuffer
@@ -23,8 +24,8 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.media.audio.WaveformStreamingAccumulator
-import top.fseasy.imlog.data.mapper.ResolveUriResult
-import top.fseasy.imlog.data.mapper.StoragePathToUriResolver
+import top.fseasy.imlog.data.repository.ResolveUriResult
+import top.fseasy.imlog.data.repository.StoragePathToUriResolver
 import top.fseasy.imlog.data.mapper.toSupportedUriOrNull
 import top.fseasy.imlog.domain.media.audio.AudioWaveformExtractor
 import top.fseasy.imlog.domain.media.audio.AudioWaveformResult
@@ -57,7 +58,7 @@ constructor(
             Timber.w(sourceUriResolveResult.error.cause, "Failed to resolve path $path to uri")
             null
           }
-          is ResolveUriResult.Success<android.net.Uri> ->
+          is ResolveUriResult.Success<Uri> ->
               doExtractOrNull(sourceUriResolveResult.data, knownDuration)
         }
       }

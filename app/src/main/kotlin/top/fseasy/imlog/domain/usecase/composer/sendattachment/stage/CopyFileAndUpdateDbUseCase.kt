@@ -5,8 +5,8 @@ import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.StorageException
-import top.fseasy.imlog.domain.model.FileCopyResult
 import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.FileCopyResult
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
@@ -25,41 +25,38 @@ class CopyFileAndUpdateDbUseCase(
     private val messageRepository: MessageRepository,
 ) {
 
-  /** 阶段 A（仅 Picked 外部文件调用）：把 srcPath 拷贝进 internal cache 并落库 */
-  suspend fun copySrcToInternalCache(
+  /** 阶段 A（仅 Picked 外部文件调用）：把 [srcUriStr] 拷贝进 internal cache 并落库 */
+  suspend fun copyExternalToInternalCache(
       messageId: MessageId,
       userId: UserId,
       srcUriStr: UriStr,
       messageTimestamp: Instant,
       originalDisplayName: String,
-      srcMimeType: String?,
   ): StageResult {
     val cacheFilename =
         attachmentPathPolicy.generateInternalFilename(messageTimestamp, originalDisplayName)
     val cachePath = attachmentPathPolicy.generateInternalCachePath(userId, cacheFilename)
 
-    val copyResult =
-        runSuspendCatching {
-          storageRepository.copyFromUri(
-            srcUriStr = srcUriStr,
-            targetPath = cachePath,
-            srcMimeType = srcMimeType,
-          )
-        }.getOrElse { e ->
+    val copyResult = runSuspendCatching {
+      storageRepository.copyFromUri(
+          srcUriStr = srcUriStr,
+          targetPath = cachePath,
+      )
+    }
+        .getOrElse { e ->
           return StageResult.Failure(
-            stage = AttachmentProcessingStage.CopySrcToCache,
-            retryable = (e as? StorageException)?.let(::isSrcToInternalCopyErrorRetriable) ?: false,
+              stage = AttachmentProcessingStage.CopyExternalToInternalCache,
+              retryable =
+                  (e as? StorageException)?.let(::isSrcToInternalCopyErrorRetriable) ?: false,
           )
         }
-    val isSetSuccess =
-        try {
-          messageRepository.setAttachmentProcessingInternalCachePath(
-              messageId = messageId,
-              cachePath = cachePath, // NOTE: here we
-          )
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
+    val isSetSuccess = runSuspendCatching {
+      messageRepository.setAttachmentProcessingInternalCachePath(
+          messageId = messageId,
+          cachePath = copyResult.actualPath,
+      )
+    }
+        .getOrElse { e ->
           Timber.w(e, "Save internal cache path failed for $messageId")
           return StageResult.Failure(
               stage = AttachmentProcessingStage.PersistState,
@@ -74,19 +71,20 @@ class CopyFileAndUpdateDbUseCase(
       StageResult.Failure(
           stage = AttachmentProcessingStage.PersistState,
           retryable = false,
+          cause = IllegalStateException("Save InternalCachePath db run ok, while no affected rows"),
       )
     }
   }
 
   /** 阶段 B（后台 Worker 调用）：把 internal cache 拷贝进共享存储，回读真实文件名并落库 */
   suspend fun copyInternalToSharedStorage(
-    messageId: MessageId,
-    userId: UserId,
-    topicId: TopicId,
-    messageTimestamp: Instant,
-    originalDisplayName: String,
-    internalCachePath: AppManagedPathModel.Internal,
-    mimeType: String,
+      messageId: MessageId,
+      userId: UserId,
+      topicId: TopicId,
+      messageTimestamp: Instant,
+      originalDisplayName: String,
+      internalCachePath: AppManagedPathModel.Internal,
+      mimeType: String,
   ): StageResult {
     val requestedFilename =
         storagePathPolicy.buildUserFriendlyTimestampedFilename(

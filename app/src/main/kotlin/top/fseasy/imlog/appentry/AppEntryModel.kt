@@ -9,11 +9,11 @@ sealed interface AppEntryUiState {
 
   data object Unauthenticated : AppEntryUiState
 
-  data class SelectMediaStorage(val userId: UserId) : AppEntryUiState
+  data object SelectMediaStorage : AppEntryUiState
 
   data class Welcome(
-    val userId: UserId,
-    val needCreateFirstTopic: Boolean,
+      val userId: UserId,
+      val needCreateFirstTopic: Boolean,
   ) : AppEntryUiState
 
   data class Ready(val userId: UserId) : AppEntryUiState
@@ -23,5 +23,5 @@ sealed interface AppEntryUiState {
 
 enum class AppEntryError {
   UserNotFoundAfterAuth,
-  LoadStateError
+  LoadStateError,
 }

@@ -7,11 +7,12 @@ import timber.log.Timber
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
-import top.fseasy.imlog.domain.model.message.AttachmentMetadata
+import top.fseasy.imlog.domain.model.message.FileIndexMetadata
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.InitializeAttachmentMessagesUseCase
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.PendingAttachmentInitItem
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.AttachmentInitialSourcePath
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.InitializeAttachmentMessagesUseCase
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.PendingAttachmentInitItem
 
 private const val MIME_TYPE_AAC_ADTS = "audio/aac"
 
@@ -28,13 +29,12 @@ constructor(
       messageTimestamp: Instant,
   ): Boolean {
     val detail = draft.detail
-    // 请核对你项目中 AttachmentMetadata 对应 Voice 的具体构造器字段
-    val metadata =
-        AttachmentMetadata.Voice(
+    val indexMetadata =
+        FileIndexMetadata(
             displayName = "voice_${messageTimestamp.toEpochMilliseconds()}.aac",
+            fileSize = null,
             mimeType = MIME_TYPE_AAC_ADTS,
             duration = detail.duration,
-            waveform = detail.waveform,
         )
 
     val messageId =
@@ -44,11 +44,11 @@ constructor(
               topicId = topicId,
               item =
                   PendingAttachmentInitItem(
-                    externalPickedPath = null, // 语音草稿直接位于 internal cache，无外部 srcPath
-                    internalCachePath = detail.filePath,
-                    messageTimestamp = messageTimestamp,
-                    messageType = MessageType.Voice,
-                    indexMetadata = metadata,
+                      sourcePath = AttachmentInitialSourcePath.InternalCache(detail.filePath),
+                      messageTimestamp = messageTimestamp,
+                      messageType = MessageType.Voice,
+                      indexMetadata = indexMetadata,
+                      waveform = detail.waveform,
                   ),
           )
         } catch (e: CancellationException) {

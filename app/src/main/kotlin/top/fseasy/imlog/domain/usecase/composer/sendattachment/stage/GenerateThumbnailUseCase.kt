@@ -47,7 +47,7 @@ class GenerateThumbnailUseCase(
     messageTimestamp: Instant,
     srcUriStr: UriStr?,
     cacheFilePath: AppManagedPathModel.Internal,
-    metadata: AttachmentMetadata.WithThumbnail,
+    metadata: AttachmentMetadata.WithDimension,
   ): StageResult {
 
     val thumbnailBytes = runSuspendCatching {
@@ -101,8 +101,8 @@ class GenerateThumbnailUseCase(
 
   /** Currently the request is the same */
   private fun buildThumbnailRequest(
-      input: AbsolutePathModel,
-      fileMetadata: AttachmentMetadata.WithThumbnail,
+    input: AbsolutePathModel,
+    fileMetadata: AttachmentMetadata.WithDimension,
   ): ThumbnailGenerateRequest {
     val inputWidth = requireNotNull(fileMetadata.width) { "width in metadata is null" }
     val inputHeight = requireNotNull(fileMetadata.height) { "height in metadata is null" }
@@ -126,8 +126,8 @@ class GenerateThumbnailUseCase(
 
   /** @throws Exception */
   private suspend fun generateThumbnail(
-      input: AbsolutePathModel,
-      metadata: AttachmentMetadata.WithThumbnail,
+    input: AbsolutePathModel,
+    metadata: AttachmentMetadata.WithDimension,
   ): ByteArray {
     val request = buildThumbnailRequest(input, metadata)
     return when (metadata) {
@@ -143,7 +143,7 @@ class GenerateThumbnailUseCase(
   private suspend fun generateThumbnailOnTowSources(
     srcUriStr: UriStr?,
     cacheFilePath: AppManagedPathModel.Internal,
-    metadata: AttachmentMetadata.WithThumbnail,
+    metadata: AttachmentMetadata.WithDimension,
   ): ByteArray {
     // First try source, continue if none or fail
     if (srcUriStr != null) {

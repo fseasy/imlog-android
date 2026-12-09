@@ -15,8 +15,10 @@ sealed interface MessageContent {
    * 2. 为什么要在 db 层面就解析出 thumbnail path, 而不是延迟到 UI 渲染的时刻？
    *     1. UI 渲染（coil fetch） 是一次性的，当 thumbnail 一开始是空时，它就永远是空了；而 db 是 flow，更新后 ui 层可以立刻更新
    *     2. UI 渲染再去查 DB，相当于是并发查 DB，开销远大于批量查询
+   *
+   * 3. 除了 displayName, 所有的 metadata 都是 nullable —— 和 db 对齐，让 ui 层去决定渲染逻辑，而不要在中间层拦截！
    */
-  sealed interface WithThumbnail : MessageContent {
+  sealed interface WithDimension : MessageContent {
     /**
      * It can be null in following condition:
      * 1. thumbnail generate failed
@@ -25,50 +27,53 @@ sealed interface MessageContent {
      * Keep it be null and do fallback in UI component
      */
     val thumbnailPath: AppManagedPathModel?
-    val width: Int
-    val height: Int
+    val width: Int? // nullable, so UI can decide their own strategy
+    val height: Int?
   }
 
   sealed interface Playable : MessageContent {
-    val duration: Duration
-    val waveform: Waveform
+    val duration: Duration?
+    val waveform: Waveform?
   }
 
   data class Text(val text: String) : MessageContent
 
   data class Image(
-    override val thumbnailPath: AppManagedPathModel?,
-    override val width: Int,
-    override val height: Int,
-  ) : WithThumbnail
+      override val thumbnailPath: AppManagedPathModel?,
+      override val width: Int?,
+      override val height: Int?,
+  ) : WithDimension
 
   data class Video(
-    override val thumbnailPath: AppManagedPathModel?,
-    override val width: Int,
-    override val height: Int,
-    override val duration: Duration,
-    override val waveform: Waveform,
-  ) : WithThumbnail, Playable
+      override val thumbnailPath: AppManagedPathModel?,
+      override val width: Int?,
+      override val height: Int?,
+      override val duration: Duration?,
+      override val waveform: Waveform?,
+  ) : WithDimension, Playable
 
   data class Voice(
-      override val duration: Duration,
-      override val waveform: Waveform,
+      override val duration: Duration?,
+      override val waveform: Waveform?,
   ) : Playable
 
   data class Audio(
       val displayFilename: LoadedDisplayName,
-      val mimeType: String,
-      override val duration: Duration,
-      override val waveform: Waveform,
+      val mimeType: String?,
+      override val duration: Duration?,
+      override val waveform: Waveform?,
   ) : Playable
 
   data class GenericFile(
       val displayFilename: LoadedDisplayName,
-      val mimeType: String,
-      val fileByteSize: Long,
+      val mimeType: String?,
+      val fileByteSize: Long?,
   ) : MessageContent
 }
 
-fun MessageContent.WithThumbnail.aspectRatio() =
-    if (width > 0 && height > 0) width.toFloat() / height else 1f
-
+fun MessageContent.WithDimension.aspectRatioOrNull(): Float? {
+  val w = width ?: return null
+  val h = height ?: return null
+  if (w <= 0 || h <= 0) return null
+  return w.toFloat() / h
+}

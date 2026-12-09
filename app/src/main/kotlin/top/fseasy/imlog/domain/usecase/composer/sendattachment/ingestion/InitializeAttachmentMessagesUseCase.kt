@@ -1,0 +1,95 @@
+package top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion
+
+import javax.inject.Inject
+import kotlin.time.Instant
+import top.fseasy.imlog.domain.media.audio.Waveform
+import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.DbRetryModel
+import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UriStr
+import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.message.MessageType
+import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
+import top.fseasy.imlog.domain.repository.DbRunner
+import top.fseasy.imlog.domain.repository.MessageRepository
+import top.fseasy.imlog.domain.repository.TopicRepository
+
+sealed interface AttachmentInitialSourcePath {
+  data class ExternalPicked(val uriStr: UriStr) : AttachmentInitialSourcePath
+
+  data class InternalCache(val path: AppManagedPathModel.Internal) : AttachmentInitialSourcePath
+}
+
+data class PendingAttachmentInitItem(
+  val sourcePath: AttachmentInitialSourcePath,
+  val messageTimestamp: Instant,
+  val messageType: MessageType.Attachment,
+  val indexMetadata: PartialAttachmentMetadata,
+  val waveform: Waveform? = null,
+)
+
+data class InitializedAttachmentRecord(
+  val messageId: MessageId,
+  val item: PendingAttachmentInitItem,
+)
+
+class InitializeAttachmentMessagesUseCase
+@Inject
+constructor(
+  private val messageRepository: MessageRepository,
+  private val topicRepository: TopicRepository,
+  private val dbRunner: DbRunner,
+) {
+
+  suspend fun insertSingle(
+    senderId: UserId,
+    topicId: TopicId,
+    item: PendingAttachmentInitItem,
+  ): MessageId = insertBatch(senderId, topicId, listOf(item)).single().messageId
+
+  suspend fun insertBatch(
+    senderId: UserId,
+    topicId: TopicId,
+    items: List<PendingAttachmentInitItem>,
+  ): List<InitializedAttachmentRecord> {
+    if (items.isEmpty()) return emptyList()
+
+    return dbRunner.writeTransaction(DbRetryModel.AllRetriable) {
+      val results = ArrayList<InitializedAttachmentRecord>(items.size)
+      var lastMessageId: MessageId? = null
+
+      for (item in items) {
+        val messageId =
+          messageRepository.syncInsertInitialAttachmentMessage(
+            topicId = topicId,
+            senderId = senderId,
+            type = item.messageType,
+            createdAt = item.messageTimestamp,
+            metadata = item.indexMetadata,
+            waveform = item.waveform,
+            quotedMessageId = null,
+          )
+        messageRepository.syncInsertInitialAttachmentProcessingTaskState(
+          messageId = messageId,
+          externalPickedUriStr =
+            (item.sourcePath as? AttachmentInitialSourcePath.ExternalPicked)?.uriStr,
+          internalCachePath =
+            (item.sourcePath as? AttachmentInitialSourcePath.InternalCache)?.path,
+          taskStartTime = item.messageTimestamp,
+        )
+        results += InitializedAttachmentRecord(messageId = messageId, item = item)
+        lastMessageId = messageId
+      }
+
+      if (lastMessageId != null) {
+        topicRepository.syncUpdateTopicLastReadMessageId(
+          userId = senderId,
+          topicId = topicId,
+          messageId = lastMessageId,
+        )
+      }
+      results
+    }
+  }
+}

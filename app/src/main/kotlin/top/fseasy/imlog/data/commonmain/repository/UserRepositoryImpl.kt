@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
+import top.fseasy.imlog.data.commonmain.util.ObserveResult
+import top.fseasy.imlog.data.commonmain.util.safeObserveFlow
 import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.User
@@ -22,7 +24,6 @@ import top.fseasy.imlog.domain.model.UserInitData
 import top.fseasy.imlog.domain.model.UserPreference
 import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.sqldelight.GetUserInitState as GetUserInitStateEntity
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 import top.fseasy.imlog.sqldelight.User_init_data as UserInitDataEntity
 import top.fseasy.imlog.sqldelight.User_preference as UserPreferenceEntity
@@ -73,13 +74,10 @@ class UserRepositoryImpl(
         }
       }
 
-  override fun observeUserAppInitDataOrNull(userId: UserId): Flow<UserInitData?> =
-      safeObserveFlowOrNull({ "Failed to observe AppInit data" }) {
+  override fun observeUserInitData(userId: UserId): Flow<ObserveResult<UserInitData?>> =
+      safeObserveFlow({ "Failed to observe AppInit data" }) {
         database.userInitDataQueries
-            .getUserInitState(
-                userId = userId,
-                storageRootKey = appStateRepository.sharedStorageRootUriKey,
-            )
+            .getUserInitData(userId = userId)
             .asFlow()
             .mapToOneOrNull(dbRunner.readDbDispatcher)
             .map { row -> row?.toDomain() }
@@ -87,13 +85,13 @@ class UserRepositoryImpl(
       }
 
   /** SYNC fun. expected to be used in withContext(IO) */
-  override fun syncMarkAppInitFirstTopicCreated(userId: UserId): Boolean {
+  override fun syncMarkUserInitFirstTopicCreated(userId: UserId): Boolean {
     val affectedLine = database.userInitDataQueries.markFirstTopicCreated(userId).value
     return affectedLine > 0L
   }
 
   /** SYNC fun. expected to be used in withContext(IO) */
-  override fun syncMarkAppInitWelcomeShown(userId: UserId): Boolean {
+  override fun syncMarkUserInitWelcomeShown(userId: UserId): Boolean {
     val affectedLine = database.userInitDataQueries.markWelcomeShown(userId).value
     return affectedLine > 0L
   }
@@ -143,9 +141,9 @@ class UserRepositoryImpl(
           themeMode = theme_mode,
       )
 
-  private fun GetUserInitStateEntity.toDomain(): UserInitData {
+  private fun UserInitDataEntity.toDomain(): UserInitData {
     return UserInitData(
-        storageUriSelected = storage_uri_selected,
+        userId = user_id,
         firstTopicCreated = first_topic_created,
         welcomeShown = welcome_shown,
     )

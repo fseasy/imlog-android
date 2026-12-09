@@ -80,11 +80,11 @@ fun calculateIMMediaSize(
 /** NOTE: there is no click function, please put click function to the upper level */
 @Composable
 fun MediaThumbnailBubble(
-    content: MessageContent.WithThumbnail,
-    coilCacheKey: String,
-    overlayItemKey: String,
-    modifier: Modifier = Modifier,
-    overlayContent: (@Composable BoxScope.() -> Unit)? = null,
+  content: MessageContent.WithDimension,
+  coilCacheKey: String,
+  overlayItemKey: String,
+  modifier: Modifier = Modifier,
+  overlayContent: (@Composable BoxScope.() -> Unit)? = null,
 ) {
   val context = LocalContext.current
   val density = LocalDensity.current

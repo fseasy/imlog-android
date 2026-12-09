@@ -16,7 +16,7 @@ import timber.log.Timber
 import top.fseasy.imlog.R
 import top.fseasy.imlog.data.media.audio.AndroidAudioWaveformExtractor
 import top.fseasy.imlog.domain.model.message.AudioMetadata
-import top.fseasy.imlog.domain.model.message.FileIndexMetadata
+import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
 import top.fseasy.imlog.domain.model.message.GenericFileMetadata
 import top.fseasy.imlog.domain.model.message.ImageMetadata
 import top.fseasy.imlog.domain.model.message.VideoMetadata
@@ -33,20 +33,24 @@ constructor(
     @ApplicationContext private val context: Context,
 ) {
 
-  /** 仅从本地 db 种快速查询出 Metadata 字段，不会触发文件读取。 */
-  suspend fun queryIndexOnly(uri: Uri): FileIndexMetadata? =
+  /**
+   * 对 content Uri (可能是云端文件）, 仅从本地 db 种快速查询出 Metadata 字段，不会触发文件读取；
+   *
+   * 对本地 File，有可能会读取文件头部来获取 mimetype.
+   */
+  suspend fun queryIndexOnly(uri: Uri): PartialAttachmentMetadata? =
       withContext(Dispatchers.IO) {
         if (uri.scheme == ContentResolver.SCHEME_FILE) {
           val file = uri.path?.let(::File) ?: return@withContext null
           if (!file.exists()) return@withContext null
-          return@withContext FileIndexMetadata(
+          return@withContext PartialAttachmentMetadata(
               displayName = file.name,
               fileSize = file.length(),
-              mimeType =
-                  MimeTypeUtils.getMimeTypeOrNull(file) ?: MimeTypeUtils.getErrorDefaultMimeType(),
+              mimeType = MimeTypeUtils.getMimeTypeOrNull(file),
           )
         }
 
+        // `content://`
         val fields =
             setOf(
                 MetaDataField.DISPLAY_NAME,
@@ -56,17 +60,22 @@ constructor(
                 MetaDataField.HEIGHT,
                 MetaDataField.DURATION,
             )
+
         val result =
             ContentResolverMetadataQuerier.syncQueryMultipleFieldsOrNull(context, uri, fields)
+        val displayName =
+            result.getDisplayNameOrExecuteFallback(uri) ?: defaultDisplayNameProvider()
+        val mimeType =
+            MimeTypeUtils.getMimeTypeIndexOnlyOrNull(
+                context = context,
+                uri = uri,
+                queriedMimeType = result.mimeType,
+                displayName = displayName,
+            )
 
-        val displayName = result.getDisplayNameOrExecuteFallback(uri, ::defaultDisplayNameProvider)
-        // 注意：连 openAssetFileDescriptor 兜底查大小也不要在这里调，避免部分云盘 Provider 拉流
-        val fileSize = result.fileSize ?: 0L
-        val mimeType = result.mimeType ?: MimeTypeUtils.getErrorDefaultMimeType()
-
-        FileIndexMetadata(
+        PartialAttachmentMetadata(
             displayName = displayName,
-            fileSize = fileSize,
+            fileSize = result.fileSize,
             mimeType = mimeType,
             width = result.width,
             height = result.height,
@@ -75,7 +84,7 @@ constructor(
       }
 
   /**
-   * 获取 [uri] 对应的展示文件名；若无法查询到或解析失败，则返回 [defaultNameProvider]。
+   * 获取 [uri] 对应的展示文件名；若无法查询到或解析失败，则返回 null
    * - `file://`：直接提取本地文件名，不走 `ContentResolver`。
    * - `content://`：优先查询 `DISPLAY_NAME`，缺失时回退到 URI 末段名称。
    *

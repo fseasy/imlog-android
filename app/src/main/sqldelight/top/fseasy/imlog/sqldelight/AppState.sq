@@ -13,3 +13,9 @@ SELECT value FROM app_state WHERE key = ?;
 
 removeByKey:
 DELETE FROM app_state WHERE key = ?;
+
+hasKeySet:
+SELECT EXISTS (
+    SELECT 1 FROM app_state
+    WHERE key = :key AND value IS NOT NULL
+);

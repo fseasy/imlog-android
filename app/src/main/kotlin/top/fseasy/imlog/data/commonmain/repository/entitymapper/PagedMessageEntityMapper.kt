@@ -199,28 +199,28 @@ private fun PagedMessageEntity.buildMessageContent(
                     thumbnailFilename = quoted_attachment_thumbnail_filename,
                     // Disable raw files in video condition
                 ),
-            width = attachment_width ?: 0,
-            height = attachment_height ?: 0,
-            duration = attachment_duration ?: Duration.ZERO,
-            waveform = attachment_waveform ?: Waveform.EMPTY,
+            width = attachment_width,
+            height = attachment_height,
+            duration = attachment_duration,
+            waveform = attachment_waveform,
         )
     MessageType.Audio ->
         MessageContent.Audio(
             displayFilename = getAttachmentDisplayFilename(),
-            duration = attachment_duration ?: Duration.ZERO,
-            mimeType = attachment_mime_type ?: "audio/*",
-            waveform = attachment_waveform ?: Waveform.EMPTY,
+            duration = attachment_duration,
+            mimeType = attachment_mime_type,
+            waveform = attachment_waveform,
         )
     MessageType.Voice ->
         MessageContent.Voice(
-            duration = attachment_duration ?: Duration.ZERO,
-            waveform = attachment_waveform ?: Waveform.EMPTY,
+            duration = attachment_duration,
+            waveform = attachment_waveform,
         )
     MessageType.GenericFile ->
         MessageContent.GenericFile(
             displayFilename = getAttachmentDisplayFilename(),
-            mimeType = attachment_mime_type ?: MimeTypeUtils.getErrorDefaultMimeType(),
-            fileByteSize = attachment_file_bytes_size ?: 0L,
+            mimeType = attachment_mime_type,
+            fileByteSize = attachment_file_bytes_size,
         )
   }
 }

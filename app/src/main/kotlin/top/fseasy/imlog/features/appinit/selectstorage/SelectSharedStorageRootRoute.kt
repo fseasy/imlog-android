@@ -15,7 +15,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,22 +27,20 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import timber.log.Timber
 import top.fseasy.imlog.R
-import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.data.mapper.toUriStr
 import top.fseasy.imlog.ui.components.AppInternalErrorContent
 import top.fseasy.imlog.ui.components.AppOutlinedButton
 import top.fseasy.imlog.ui.components.HighlightConfig
 import top.fseasy.imlog.ui.components.HighlightedText
 
 @Composable
-fun SharedStorageSelectScreen(
-    currentUserId: UserId,
-    onSuccessNavigate: () -> Unit,
+fun SharedStorageSelectRoute(
     viewModel: SelectSharedStorageViewModel = hiltViewModel(),
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
 
-  SharedStorageSelectContent(uiState, onSuccessNavigate = onSuccessNavigate) { uri ->
+  SharedStorageSelectContent(uiState) { uri ->
     try {
       // persist permission.
       // This logic should STAY in ui as it need the context while
@@ -51,7 +48,7 @@ fun SharedStorageSelectScreen(
       val takeFlags =
           Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
       context.contentResolver.takePersistableUriPermission(uri, takeFlags)
-      viewModel.onSelectUriPermissionGrantSuccess(currentUserId, uri)
+      viewModel.onSelectUriPermissionGrantSuccess(uri.toUriStr())
     } catch (e: Exception) {
       Timber.e(e, "Select and take permission failed")
       viewModel.onSelectUriFailure(e)
@@ -62,12 +59,8 @@ fun SharedStorageSelectScreen(
 @Composable
 fun SharedStorageSelectContent(
     uiState: SelectSharedStorageUiState,
-    onSuccessNavigate: () -> Unit,
     onSelect: (uri: Uri) -> Unit,
 ) {
-  LaunchedEffect(uiState.selectState) {
-    if (uiState.selectState is UriSelectState.Success) onSuccessNavigate()
-  }
 
   // register folder picker to launch system picker
   val folderPickerLauncher =

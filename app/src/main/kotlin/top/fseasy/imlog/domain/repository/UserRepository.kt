@@ -2,6 +2,7 @@ package top.fseasy.imlog.domain.repository
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import top.fseasy.imlog.data.commonmain.util.ObserveResult
 import top.fseasy.imlog.domain.model.UserInitData
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.User
@@ -27,13 +28,13 @@ interface UserRepository {
 
   suspend fun getUserPreference(userId: UserId): UserPreference?
 
-  // ---- AppInitData Group
-  fun observeUserAppInitDataOrNull(userId: UserId): Flow<UserInitData?>
+  // ---- UserInitData Group
+  fun observeUserInitData(userId: UserId): Flow<ObserveResult<UserInitData?>>
 
   /** Needs to run in withContext(IO) */
-  fun syncMarkAppInitFirstTopicCreated(userId: UserId): Boolean
+  fun syncMarkUserInitFirstTopicCreated(userId: UserId): Boolean
 
   /** Needs to run in withContext(IO) */
-  fun syncMarkAppInitWelcomeShown(userId: UserId): Boolean
+  fun syncMarkUserInitWelcomeShown(userId: UserId): Boolean
   // ---- ENd of AppInitData Group
 }

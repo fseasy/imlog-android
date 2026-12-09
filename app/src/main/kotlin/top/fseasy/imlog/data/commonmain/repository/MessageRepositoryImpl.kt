@@ -13,13 +13,13 @@ import kotlinx.coroutines.flow.map
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.repository.entitymapper.toDomain
 import top.fseasy.imlog.domain.media.AttachmentFile
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.Statistics
-import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.FileIndexMetadata
+import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
@@ -156,12 +156,12 @@ class MessageRepositoryImpl(
   }
 
   override fun syncInsertInitialAttachmentMessage(
-      topicId: TopicId,
-      senderId: UserId,
-      type: MessageType,
-      quotedMessageId: MessageId?,
-      createdAt: Instant,
-      metadata: FileIndexMetadata,
+    topicId: TopicId,
+    senderId: UserId,
+    type: MessageType,
+    quotedMessageId: MessageId?,
+    createdAt: Instant,
+    metadata: PartialAttachmentMetadata,
   ): MessageId {
     val initialMessage =
         createInitialAttachmentMessageEntity(
@@ -177,10 +177,10 @@ class MessageRepositoryImpl(
   }
 
   override fun syncInsertInitialAttachmentProcessingTaskState(
-    messageId: MessageId,
-    externalPickedUriStr: UriStr?,
-    internalCachePath: AppManagedPathModel.Internal?,
-    taskStartTime: Instant,
+      messageId: MessageId,
+      externalPickedUriStr: UriStr?,
+      internalCachePath: AppManagedPathModel.Internal?,
+      taskStartTime: Instant,
   ) {
     val initialStateEntity =
         AttachmentProcessingTaskStateEntity(
@@ -221,14 +221,14 @@ class MessageRepositoryImpl(
         database.messageQueries.deleteMessageLogical(id = messageId).value > 0L
       }
 
-  override suspend fun setAttachmentProcessingInternalCacheFilename(
+  override suspend fun setAttachmentProcessingInternalCachePath(
       messageId: MessageId,
-      filename: String?,
+      cachePath: AppManagedPathModel.Internal,
   ): Boolean =
       dbRunner.write(DbRetryModel.TransientError) {
         database.messageAttachmentProcessingQueries
-            .setInternalCacheFilename(
-                internalCachedFilename = filename,
+            .setInternalCacheFilepath(
+                internalCachedFilepath = cachePath,
                 messageId = messageId,
             )
             .value > 0L
@@ -285,12 +285,12 @@ class MessageRepositoryImpl(
       }
 
   private fun createInitialAttachmentMessageEntity(
-      topicId: TopicId,
-      senderId: UserId,
-      messageType: MessageType,
-      quotedMessageId: MessageId?,
-      createdAt: Instant,
-      metadata: FileIndexMetadata,
+    topicId: TopicId,
+    senderId: UserId,
+    messageType: MessageType,
+    quotedMessageId: MessageId?,
+    createdAt: Instant,
+    metadata: PartialAttachmentMetadata,
   ): MessageEntity {
     return MessageEntity(
         id = MessageId.random(),

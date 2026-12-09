@@ -6,8 +6,8 @@ import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.TopicAvatarModel
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.DbRunner
-import top.fseasy.imlog.domain.repository.ResourceProvider
-import top.fseasy.imlog.domain.repository.StringResId
+import top.fseasy.imlog.domain.port.ResourceProvider
+import top.fseasy.imlog.domain.port.StringResId
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
 import javax.inject.Inject
@@ -47,7 +47,7 @@ constructor(
               avatarModel = avatar,
               description = description,
             )
-            val markSuccess = userRepository.syncMarkAppInitFirstTopicCreated(userId)
+            val markSuccess = userRepository.syncMarkUserInitFirstTopicCreated(userId)
             if (!markSuccess) {
               throw IllegalStateException("mark first-topic-created didn't find any records")
             }
@@ -67,7 +67,7 @@ constructor(
    */
   suspend fun markWelcomeShown(userId: UserId): Result<Unit> = runCatching {
     dbRunner.runInIoThread(retry = DbRetryModel.OnAnyException) {
-      val markSuccess = userRepository.syncMarkAppInitWelcomeShown(userId)
+      val markSuccess = userRepository.syncMarkUserInitWelcomeShown(userId)
       if (!markSuccess) {
         throw IllegalStateException("mark welcome-shown didn't find any records")
       }

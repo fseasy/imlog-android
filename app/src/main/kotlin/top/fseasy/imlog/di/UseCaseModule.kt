@@ -5,7 +5,10 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
-import top.fseasy.imlog.domain.repository.ResourceProvider
+import top.fseasy.imlog.domain.port.LocalizedTimeFormatter
+import top.fseasy.imlog.domain.port.ResourceProvider
+import top.fseasy.imlog.domain.repository.StorageRepository
+import top.fseasy.imlog.domain.usecase.InitializeSharedStorageRootUseCase
 import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathPolicy
@@ -38,4 +41,19 @@ class UseCaseModule {
           attachmentPathPolicy = attachmentPathPolicy,
           storagePathPolicy = storagePathPolicy,
       )
+
+  @Provides
+  fun provideInitializeSharedStorageRootUsecase(
+      resourceProvider: ResourceProvider,
+      pathPolicy: StoragePathPolicy,
+      storageRepository: StorageRepository,
+      localizedTimeFormatter: LocalizedTimeFormatter,
+  ): InitializeSharedStorageRootUseCase {
+    return InitializeSharedStorageRootUseCase(
+        resourceProvider = resourceProvider,
+        storagePathPolicy = pathPolicy,
+        storageRepository = storageRepository,
+        localizedTimeFormatter = localizedTimeFormatter,
+    )
+  }
 }

@@ -7,14 +7,11 @@ CREATE TABLE user_init_data (
     welcome_shown INTEGER AS Boolean NOT NULL
 );
 
-getUserInitState:
+getUserInitData:
 SELECT
+    user_id,
     first_topic_created,
-    welcome_shown,
-    EXISTS (
-        SELECT 1 FROM app_state
-        WHERE key = :storageRootKey AND value IS NOT NULL AND value != ''
-    ) AS storage_uri_selected
+    welcome_shown
 FROM user_init_data
 WHERE user_id = :userId;
 

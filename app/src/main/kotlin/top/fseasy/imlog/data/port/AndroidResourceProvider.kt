@@ -1,17 +1,17 @@
-package top.fseasy.imlog.data.repository
+package top.fseasy.imlog.data.port
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import top.fseasy.imlog.R
 import top.fseasy.imlog.data.constants.APP_STATIC_NAME
-import top.fseasy.imlog.domain.repository.ResourceProvider
-import top.fseasy.imlog.domain.repository.StringArrayResId
-import top.fseasy.imlog.domain.repository.StringConstantId
-import top.fseasy.imlog.domain.repository.StringResId
+import top.fseasy.imlog.domain.port.ResourceProvider
+import top.fseasy.imlog.domain.port.StringArrayResId
+import top.fseasy.imlog.domain.port.StringConstantId
+import top.fseasy.imlog.domain.port.StringResId
 
 /** Platform independent. Used only in init flow, no need to be a Singleton */
-class ResourceProviderImpl
+class AndroidResourceProvider
 @Inject
 constructor(
     @param:ApplicationContext private val context: Context,

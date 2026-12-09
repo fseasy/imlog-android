@@ -11,8 +11,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
-import top.fseasy.imlog.data.media.recorder.AndroidRecordingGuardian
-import top.fseasy.imlog.data.media.recorder.AndroidAudioRecorder
 import top.fseasy.imlog.data.commonmain.media.DefaultLeasedAttachmentFileResolver
 import top.fseasy.imlog.data.commonmain.media.MediaFileLeaseManager
 import top.fseasy.imlog.data.commonmain.media.StagingFileOperator
@@ -20,13 +18,15 @@ import top.fseasy.imlog.data.commonmain.media.player.DefaultMediaPlaybackControl
 import top.fseasy.imlog.data.commonmain.media.player.PlayerStateHolderFactory
 import top.fseasy.imlog.data.media.AndroidMediaUriResolver
 import top.fseasy.imlog.data.media.player.ExoPlayerStateHolder
+import top.fseasy.imlog.data.media.recorder.AndroidAudioRecorder
+import top.fseasy.imlog.data.media.recorder.AndroidRecordingGuardian
 import top.fseasy.imlog.data.repository.StorageRepositoryImpl
 import top.fseasy.imlog.domain.media.LeasedAttachmentFileResolver
 import top.fseasy.imlog.domain.media.MediaUriResolver
 import top.fseasy.imlog.domain.media.audio.VoiceRecordingCoordinator
 import top.fseasy.imlog.domain.media.player.MediaPlaybackController
-import top.fseasy.imlog.domain.model.DeleteFileResult
 import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.DeleteFileResult
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.ui.commonmain.CoilImageMessageIdSourceFetcher
 import top.fseasy.imlog.ui.commonmain.CoilImagePathSourceFetcher

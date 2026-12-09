@@ -15,129 +15,97 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
-import top.fseasy.imlog.data.mapper.ResolveUriError
-import top.fseasy.imlog.data.mapper.ResolveUriResult
-import top.fseasy.imlog.data.mapper.StoragePathToUriResolver
-import top.fseasy.imlog.data.mapper.getOrThrow
 import top.fseasy.imlog.data.mapper.toFile
-import top.fseasy.imlog.data.mapper.toStorageException
 import top.fseasy.imlog.data.mapper.toSupportedUriOrNull
 import top.fseasy.imlog.data.mapper.toUriStr
 import top.fseasy.imlog.data.media.metaresolver.FileMetadataResolver
 import top.fseasy.imlog.data.media.metaresolver.MediaDurationUtils
 import top.fseasy.imlog.data.media.metaresolver.MimeTypeUtils
+import top.fseasy.imlog.data.repository.saf.EnsureUriResult
+import top.fseasy.imlog.data.repository.saf.FindUriResult
+import top.fseasy.imlog.data.repository.saf.SafTreeUriResolver
+import top.fseasy.imlog.data.repository.saf.toStorageException
 import top.fseasy.imlog.data.util.io.DeleteFileResult
-import top.fseasy.imlog.data.util.io.EnsureUriResult
 import top.fseasy.imlog.data.util.io.FileCopyResult
 import top.fseasy.imlog.data.util.io.FileWriteMode
-import top.fseasy.imlog.data.util.io.FindUriResult
-import top.fseasy.imlog.data.util.io.SafTreePathUtil
 import top.fseasy.imlog.data.util.io.WriteDataResult
 import top.fseasy.imlog.data.util.io.copyOnUri
 import top.fseasy.imlog.data.util.io.deleteUri
 import top.fseasy.imlog.data.util.io.writeData2Uri
 import top.fseasy.imlog.domain.StorageException
-import top.fseasy.imlog.domain.model.CopiedStorageFile
-import top.fseasy.imlog.domain.model.SharedStorageRootSource
 import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.CopiedStorageFile
 import top.fseasy.imlog.domain.model.UriStr
-import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AudioMetadata
-import top.fseasy.imlog.domain.model.message.FileIndexMetadata
+import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
 import top.fseasy.imlog.domain.model.message.GenericFileMetadata
 import top.fseasy.imlog.domain.model.message.ImageMetadata
 import top.fseasy.imlog.domain.model.message.VideoMetadata
+import top.fseasy.imlog.domain.repository.SetupSharedStorageRootResult
 import top.fseasy.imlog.domain.repository.StorageRepository
+
+private data class WriteExecutionResult<out T : AppManagedPathModel, out R>(
+    val actualPath: T,
+    val result: R,
+)
 
 @Singleton
 class StorageRepositoryImpl
 @Inject
 internal constructor(
     @param:ApplicationContext private val context: Context,
-    private val uriRootStore: SharedStorageUserRootStore,
+    private val sharedStorageRootStore: SharedStorageRootStore,
     private val uriResolver: StoragePathToUriResolver,
     private val metadataResolver: FileMetadataResolver,
+    private val safTreeUriResolver: SafTreeUriResolver,
 ) : StorageRepository {
 
-  private data class WriteExecutionResult<out T : AppManagedPathModel, out R>(
-      val actualPath: T,
-      val result: R,
-  )
-
-  override suspend fun setSharedStorageRoot(
-      userId: UserId,
-      baseRoot: SharedStorageRootSource.Direct,
+  /**
+   * 1. verify picked root uri valid, and check it exists and available in storage
+   * 2. create subdirectories
+   * 3. save uri to [sharedStorageRootStore].
+   * 4. return actual subDir
+   */
+  override suspend fun setupSharedStorageRoot(
+      pickedRoot: UriStr,
       subDirSegments: List<String>,
-  ): String =
+  ): SetupSharedStorageRootResult =
       withContext(Dispatchers.IO) {
         val baseUri =
-            baseRoot.uriStr.toSupportedUriOrNull()?.takeIf { DocumentsContract.isTreeUri(it) }
-                ?: throw StorageException.RootUnavailable(
-                    "Invalid SAF tree URI: ${baseRoot.uriStr}",
-                )
+            pickedRoot.toSupportedUriOrNull()?.takeIf { DocumentsContract.isTreeUri(it) }
+                ?: throw StorageException.RootUnavailable("Invalid SAF tree URI: $pickedRoot")
 
-        when (val check = SafTreePathUtil.findSAFUri(context, baseUri, emptyList())) {
-          is FindUriResult.Success -> Unit
-          is FindUriResult.NotFound ->
-              throw StorageException.RootUnavailable("Root URI doesn't exist: $baseUri")
-          is FindUriResult.Error.PermissionDenied ->
-              throw StorageException.PermissionDenied(
-                  "Root URI permission denied: $baseUri",
-                  check.cause,
-              )
-          is FindUriResult.Error.Unexpected ->
-              throw StorageException.RootUnavailable(
-                  "Root URI inaccessible: $baseUri",
-                  check.cause,
-              )
-        }
+        safTreeUriResolver.findUri(baseUri, emptyList()).ensureRootAccessibleOrThrow(baseUri)
 
         val finalUri: Uri
-        val fallbackDisplayName: String
+        val actualSubDirSegments: List<String>
         if (subDirSegments.isEmpty()) {
           finalUri = baseUri
-          fallbackDisplayName = ""
+          actualSubDirSegments = emptyList()
         } else {
           when (
               val ensured =
-                  SafTreePathUtil.ensureSAFDirectoryUri(
-                      context = context,
+                  safTreeUriResolver.ensureDirectoryUri(
                       rootTreeUri = baseUri,
                       relativePathSegments = subDirSegments,
                   )
           ) {
             is EnsureUriResult.Success -> {
               finalUri = ensured.uri
-              fallbackDisplayName =
-                  ensured.actualRelativeSegments.lastOrNull() ?: subDirSegments.last()
+              actualSubDirSegments = ensured.actualRelativeSegments
             }
-            is EnsureUriResult.Error.PermissionDenied ->
-                throw StorageException.PermissionDenied(
-                    ensured.cause.message ?: "Create root subdir permission denied",
-                    ensured.cause,
+            is EnsureUriResult.Error ->
+                throw ensured.toStorageException(
+                    permissionMessage = "Create root subdir permission denied",
+                    ioMessage = "Create root subdir failed",
                 )
-            is EnsureUriResult.Error.Unexpected ->
-                when (val cause = ensured.cause) {
-                  is IllegalArgumentException ->
-                      throw StorageException.InvalidPath(
-                          cause.message ?: "Invalid root subdir segments: $subDirSegments",
-                          cause,
-                      )
-                  else ->
-                      throw StorageException.IoFailed(
-                          cause.message ?: "Create root subdir failed",
-                          cause,
-                      )
-                }
           }
         }
-
-        uriRootStore.saveRootUriAndUpdateInitData(
-            userId = userId,
+        sharedStorageRootStore.save(
             uriStr = finalUri.toUriStr(),
             verifiedUri = finalUri,
         )
-        metadataResolver.getDisplayNameOrDefault(context, finalUri, fallbackDisplayName)
+        SetupSharedStorageRootResult(actualSubDirSegments = actualSubDirSegments)
       }
 
   /**
@@ -146,8 +114,9 @@ internal constructor(
    * Main-thread safe: 内部已切至 [Dispatchers.IO]。
    *
    * @throws CancellationException 协程被取消时原样抛出。
+   * @return Uri 无效则返回 null, 否则返回 [PartialAttachmentMetadata]
    */
-  override suspend fun queryIndexMetadataOrNull(uriStr: UriStr): FileIndexMetadata? {
+  override suspend fun queryIndexMetadataOrNull(uriStr: UriStr): PartialAttachmentMetadata? {
     val uri = uriStr.toSupportedUriOrNull() ?: return null
     return metadataResolver.queryIndexOnly(uri)
   }
@@ -215,7 +184,9 @@ internal constructor(
    *
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  override suspend fun getGenericFileMetadataOrNull(path: AppManagedPathModel): GenericFileMetadata? =
+  override suspend fun getGenericFileMetadataOrNull(
+      path: AppManagedPathModel,
+  ): GenericFileMetadata? =
       withContext(Dispatchers.IO) {
         uriResolver.resolveExistingOrNull(path)?.let {
           metadataResolver.resolveGenericFile(context, it)
@@ -251,15 +222,12 @@ internal constructor(
               uriResolver.resolveExistingOrNull(path)?.let {
                 MediaDurationUtils.getDurationOrNull(context, uri = it)
               }
-          is AppManagedPathModel.Dual ->
-              getInternalMediaDurationOrNull(path.toInternal())
-                  ?: uriResolver.resolveExistingOrNull(path.toShared())?.let {
-                    MediaDurationUtils.getDurationOrNull(context, uri = it)
-                  }
         }
       }
 
-  private suspend fun getInternalMediaDurationOrNull(path: AppManagedPathModel.Internal): Duration? =
+  private suspend fun getInternalMediaDurationOrNull(
+      path: AppManagedPathModel.Internal,
+  ): Duration? =
       withContext(Dispatchers.IO) {
         try {
           val file = path.toFile(context)
@@ -281,7 +249,7 @@ internal constructor(
    * @throws CancellationException 协程被取消时原样抛出。
    */
   override suspend fun <T : AppManagedPathModel> mkdirs(dirPath: T): T =
-      uriResolver.ensureDirectory(dirPath).getOrThrow()
+      uriResolver.ensureDirectory(dirPath).getOrThrow().actualPath
 
   /**
    * 检查目标文件或目录是否存在。 若为 [AppManagedPathModel.Dual]，需 Internal 与 Shared 两端均存在才返回 `true`。
@@ -299,7 +267,6 @@ internal constructor(
                 .getOrDefault(false)
           }
           is AppManagedPathModel.Shared -> uriResolver.resolveExistingOrNull(path) != null
-          is AppManagedPathModel.Dual -> fileExists(path.toInternal()) && fileExists(path.toShared())
         }
       }
 
@@ -333,8 +300,8 @@ internal constructor(
    * @throws CancellationException 协程被取消时原样抛出。
    */
   override suspend fun fileAppendContent(
-    base: AppManagedPathModel,
-    append: AppManagedPathModel,
+      base: AppManagedPathModel,
+      append: AppManagedPathModel,
   ) {
     withContext(Dispatchers.IO) {
       val appendUri = uriResolver.resolveExisting(append).getOrThrow()
@@ -353,10 +320,6 @@ internal constructor(
       when (base) {
         is AppManagedPathModel.Internal,
         is AppManagedPathModel.Shared -> appendToSingleTarget(base)
-        is AppManagedPathModel.Dual -> {
-          appendToSingleTarget(base.toInternal())
-          appendToSingleTarget(base.toShared())
-        }
       }
     }
   }
@@ -412,9 +375,9 @@ internal constructor(
    * @throws CancellationException 协程被取消时原样抛出。
    */
   override suspend fun <T : AppManagedPathModel> copyFile(
-    srcPath: AppManagedPathModel,
-    targetPath: T,
-    srcMimeType: String?,
+      srcPath: AppManagedPathModel,
+      targetPath: T,
+      srcMimeType: String?,
   ): CopiedStorageFile<T> =
       withContext(Dispatchers.IO) {
         val srcUri = uriResolver.resolveExisting(srcPath).getOrThrow()
@@ -490,22 +453,6 @@ internal constructor(
             blockResult = block(prepared.uri, null)
             actualPath = prepared.actualPath
           }
-
-          is AppManagedPathModel.Dual -> {
-            val mimeType = mimeTypeProvider()
-            val sharedPrepared =
-                uriResolver.prepareSharedFileForWrite(targetPath.toShared(), mimeType).getOrThrow()
-            block(sharedPrepared.uri, null)
-
-            val alignedInternal =
-                targetPath
-                    .toInternal()
-                    .copy(fullRelativePath = sharedPrepared.actualPath.fullRelativePath)
-            val internalUri = uriResolver.prepareInternalFileForWrite(alignedInternal).getOrThrow()
-            blockResult = block(internalUri, sharedPrepared.uri)
-            actualPath =
-                targetPath.copy(fullRelativePath = sharedPrepared.actualPath.fullRelativePath)
-          }
         }
 
         // 因为 Internal/Shared/Dual 均为 final data class 且 when 覆盖了全部分支，此处强转绝对安全
@@ -531,26 +478,6 @@ internal constructor(
         when (filePath) {
           is AppManagedPathModel.Internal -> deleteInternal(filePath)
           is AppManagedPathModel.Shared -> deleteShared(filePath)
-          is AppManagedPathModel.Dual -> {
-            var internalDeleted = false
-            var firstError: StorageException? = null
-            try {
-              internalDeleted = deleteInternal(filePath.toInternal())
-            } catch (e: StorageException) {
-              firstError = e
-            }
-
-            val sharedDeleted =
-                try {
-                  deleteShared(filePath.toShared())
-                } catch (e: StorageException) {
-                  if (firstError == null) firstError = e else firstError.addSuppressed(e)
-                  false
-                }
-
-            firstError?.let { throw it }
-            internalDeleted || sharedDeleted
-          }
         }
       }
 
@@ -629,3 +556,16 @@ private fun FileCopyResult.getOrThrowStorageException(): Long =
       is FileCopyResult.Error.CopyUnexpected ->
           throw StorageException.IoFailed(cause.message ?: "File copy I/O failed", cause)
     }
+
+// 3. FindUriResult 专用于 Root 校验的扩展
+internal fun FindUriResult.ensureRootAccessibleOrThrow(baseUri: Uri) {
+  when (this) {
+    is FindUriResult.Success -> Unit
+    is FindUriResult.NotFound ->
+        throw StorageException.RootUnavailable("Root URI doesn't exist: $baseUri")
+    is FindUriResult.Error.PermissionDenied ->
+        throw StorageException.PermissionDenied("Root URI permission denied: $baseUri", cause)
+    is FindUriResult.Error.Unexpected ->
+        throw StorageException.RootUnavailable("Root URI inaccessible: $baseUri", cause)
+  }
+}

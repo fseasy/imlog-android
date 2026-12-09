@@ -31,13 +31,13 @@ import kotlinx.datetime.format.DateTimeComponents
 import kotlinx.datetime.format.char
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.InternalStorageRootSource
 import top.fseasy.imlog.domain.model.SharedStorageRootSource
-import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.repository.ResourceProvider
-import top.fseasy.imlog.domain.repository.StringConstantId
+import top.fseasy.imlog.domain.port.ResourceProvider
+import top.fseasy.imlog.domain.port.StringConstantId
 import top.fseasy.imlog.domain.util.FilenameUtil
 
 /**
@@ -98,12 +98,11 @@ class StoragePathPolicy(
   /**
    * Marker location.
    *
-   * = `$SHARED-STORAGE-ROOT / $user / $markername`
+   * = `$SHARED-STORAGE-ROOT / $markername` (it's the same level as user data)
    */
-  fun buildSharedStorageRootMarkerFilePath(userId: UserId): AppManagedPathModel.Shared =
+  fun buildSharedStorageRootMarkerFilePath(): AppManagedPathModel.Shared =
       AppManagedPathModel.Shared(
-          listOf(getUserRootDirName(userId), sharedStorageRootMarkerFilename),
-          root = SharedStorageRootSource.LookupByUser(userId),
+          listOf(sharedStorageRootMarkerFilename),
       )
 
   /**
@@ -115,8 +114,7 @@ class StoragePathPolicy(
 
   fun buildQuarantinePath(signInUserId: UserId, filename: String): AppManagedPathModel.Shared {
     return AppManagedPathModel.Shared(
-        buildResourceRootRelativePath(signInUserId, ResourceName.Quarantine) + listOf(filename),
-        root = SharedStorageRootSource.LookupByUser(signInUserId),
+        buildResourceRootRelativePath(signInUserId, ResourceName.Quarantine) + listOf(filename)
     )
   }
 
@@ -223,7 +221,6 @@ class StoragePathPolicy(
               timestamp = timestamp,
               filename = filename,
           ),
-          root = SharedStorageRootSource.LookupByUser(userId),
       )
 
   /** rule: `$user_root_name / thumbnail / $topic_id / $date-hierarchy / $filename` */
@@ -358,4 +355,8 @@ private enum class AvatarTargetName(val value: String) {
   TOPIC(value = "topic"),
 }
 
-private const val KEEP_ORIGINAL_FILENAME_MAX_CHARS = 60
+
+/**
+ * A semantic that it has the main location in Internal, while has a backup
+ */
+data class InternalPathWithSharedBackup(val internalPath: AppManagedPathModel.Internal)

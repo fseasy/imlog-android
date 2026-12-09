@@ -4,39 +4,43 @@ import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import top.fseasy.imlog.domain.StorageException
-import top.fseasy.imlog.domain.model.CopiedStorageFile
-import top.fseasy.imlog.domain.model.SharedStorageRootSource
 import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.CopiedStorageFile
 import top.fseasy.imlog.domain.model.UriStr
-import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AudioMetadata
-import top.fseasy.imlog.domain.model.message.FileIndexMetadata
+import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
 import top.fseasy.imlog.domain.model.message.GenericFileMetadata
 import top.fseasy.imlog.domain.model.message.ImageMetadata
 import top.fseasy.imlog.domain.model.message.VideoMetadata
 
+/**
+ * 设置成功后返回最终的显示名称（列表，因为可能有子目录）.
+ *
+ * 最终生效根目录的展示名称(创建名字可能和给定名字不同，所以使用返回结果和实际最一致)
+ */
+data class SetupSharedStorageRootResult(
+    val actualSubDirSegments: List<String>,
+)
+
 interface StorageRepository {
   /**
-   * 校验并设置用户的 SAF 共享存储根目录。 若 [subDirSegments] 非空，会自动在 [baseRoot] 下创建对应子目录并以其作为最终根目录。
+   * 校验并设置用户的 SAF 共享存储根目录。 若 [subDirSegments] 非空，会自动在 [pickedRoot] 下创建对应子目录并以其作为最终根目录。
    *
-   * @return 最终生效根目录的展示名称。
-   * @throws StorageException.RootUnavailable 当 [baseRoot] 非有效 SAF Tree URI 或不可访问时抛出。
+   * @throws StorageException.RootUnavailable 当 [pickedRoot] 非有效 SAF Tree URI 或不可访问时抛出。
    */
-  suspend fun setSharedStorageRoot(
-      userId: UserId,
-      baseRoot: SharedStorageRootSource.Direct,
-      subDirSegments: List<String> = emptyList(),
-  ): String
-
-  /** 清除用户的 SAF 共享存储根目录配置 */
-  suspend fun clearSharedStorageRoot(userId: UserId)
+  suspend fun setupSharedStorageRoot(
+      pickedRoot: UriStr,
+      subDirSegments: List<String>,
+  ): SetupSharedStorageRootResult
 
   /**
    * 仅查询文件索引/轻量属性（严格不打开文件内容流，不会触发云端文件下载）。 适用于系统选文件后快速入库；未在索引中提供的宽高或时长将返回 null，待后续本地解码补全。
    *
    * Main-thread safe.
+   *
+   * @return Uri 无效则返回 null, 否则返回 [PartialAttachmentMetadata]
    */
-  suspend fun queryIndexMetadataOrNull(uriStr: UriStr): FileIndexMetadata?
+  suspend fun queryIndexMetadataOrNull(uriStr: UriStr): PartialAttachmentMetadata?
 
   /**
    * 解析 URI 的显示名称，解析失败或 URI 无效时返回 null。
@@ -45,7 +49,7 @@ interface StorageRepository {
    *
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  suspend fun queryDisplayName(path: AppManagedPathModel): String?
+  suspend fun queryDisplayName(uriStr: UriStr): String?
 
   suspend fun getAudioMetadataOrNull(path: AppManagedPathModel): AudioMetadata?
 
@@ -64,8 +68,8 @@ interface StorageRepository {
   suspend fun fileSizeOrNull(path: AppManagedPathModel.Internal): Long?
 
   /**
-   * 递归创建目录（若已存在则直接复用），并返回实际落盘后的 [AppManagedPathModel]。 若为 [AppManagedPathModel.Dual]，先确保 Shared（同步 SAF
-   * 实际目录名），再创建对应的 Internal 目录。
+   * 递归创建目录（若已存在则直接复用），并返回实际落盘后的 [AppManagedPathModel]。 若为 [AppManagedPathModel.Dual]，先确保 Shared（同步
+   * SAF 实际目录名），再创建对应的 Internal 目录。
    *
    * 之所以要返回实际的路径，是因为 Android SAF 在写/创建文件时，可能在文件名非法、重复等情况下自动改名！
    *
@@ -77,8 +81,8 @@ interface StorageRepository {
   suspend fun <T : AppManagedPathModel> mkdirs(filePath: T): T
 
   /**
-   * 将字节数组覆盖写入目标路径（若父目录或文件不存在会自动创建），并返回实际落盘后的 [AppManagedPathModel]。 若为 [AppManagedPathModel.Dual]，先写
-   * Shared 拿到实际文件名，再写入对齐路径的 Internal。
+   * 将字节数组覆盖写入目标路径（若父目录或文件不存在会自动创建），并返回实际落盘后的 [AppManagedPathModel]。 若为
+   * [AppManagedPathModel.Dual]，先写 Shared 拿到实际文件名，再写入对齐路径的 Internal。
    *
    * 之所以要返回实际的路径，是因为 Android SAF 在写/创建文件时，可能在文件名非法、重复等情况下自动改名！
    *
@@ -105,14 +109,16 @@ interface StorageRepository {
    * @throws CancellationException 协程被取消时原样抛出。
    */
   suspend fun <T : AppManagedPathModel> copyFile(
-    srcPath: AppManagedPathModel,
-    targetPath: T,
-    srcMimeType: String? = null,
+      srcPath: AppManagedPathModel,
+      targetPath: T,
+      srcMimeType: String? = null,
   ): CopiedStorageFile<T>
 
   /**
    * Rule: Main-thread safe
    *
+   * @param srcMimeType 如果 targetPath 是 [AppManagedPathModel.Internal], 则 [srcMimeType]
+   *   不必传——无意义；否则，也可以为空，但内部会触发查询
    * @throws StorageException URI 非法、文件不可读、目标不可写或拷贝 I/O 失败时抛出。
    * @throws CancellationException 协程被取消时原样抛出。
    */

@@ -12,11 +12,9 @@ import top.fseasy.imlog.data.commonmain.repository.AppStateRepositoryImpl
 import top.fseasy.imlog.data.commonmain.repository.MessageRepositoryImpl
 import top.fseasy.imlog.data.commonmain.repository.TopicRepositoryImpl
 import top.fseasy.imlog.data.commonmain.repository.UserRepositoryImpl
-import top.fseasy.imlog.data.repository.ResourceProviderImpl
 import top.fseasy.imlog.data.repository.StorageRepositoryImpl
 import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.domain.repository.ResourceProvider
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
@@ -92,9 +90,4 @@ abstract class RepositoryModule {
   abstract fun bindStorageRepository(
       storageRepositoryImpl: StorageRepositoryImpl,
   ): StorageRepository
-
-  @Binds
-  abstract fun bindResourceProvider(
-      resourceProviderImpl: ResourceProviderImpl,
-  ): ResourceProvider
 }

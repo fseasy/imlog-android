@@ -1,7 +1,7 @@
 package top.fseasy.imlog.domain.model
 
 data class UserInitData(
-    val storageUriSelected: Boolean,
+    val userId: UserId,
     val firstTopicCreated: Boolean,
     val welcomeShown: Boolean,
 )

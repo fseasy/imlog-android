@@ -1,26 +1,23 @@
-package top.fseasy.imlog.data.mapper
+package top.fseasy.imlog.data.repository
 
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import top.fseasy.imlog.data.repository.SharedStorageUserRootStore
-import top.fseasy.imlog.data.util.io.EnsureUriResult
-import top.fseasy.imlog.data.util.io.FindUriResult
-import top.fseasy.imlog.data.util.io.SafTreePathUtil
-import top.fseasy.imlog.domain.PathResolveException
-import top.fseasy.imlog.domain.StorageException
-import top.fseasy.imlog.domain.model.AppManagedPathModel
-import top.fseasy.imlog.domain.model.SharedStorageRootSource
 import java.io.FileNotFoundException
-import java.io.IOException
-import java.nio.file.FileAlreadyExistsException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.io.path.createDirectories
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.fseasy.imlog.data.mapper.toFile
+import top.fseasy.imlog.data.repository.saf.EnsureUriResult
+import top.fseasy.imlog.data.repository.saf.FindUriResult
+import top.fseasy.imlog.data.repository.saf.SafTreeUriResolver
+import top.fseasy.imlog.data.repository.saf.toSafUnexpectedStorageException
+import top.fseasy.imlog.domain.StorageException
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 /** Resolve Uri Error 的密封类 */
 internal sealed interface ResolveUriError {
@@ -73,22 +70,13 @@ internal fun ResolveUriError.toStorageException(): StorageException =
           StorageException.NotFound(cause.message ?: "Target file not found", cause)
       is ResolveUriError.PermissionDenied ->
           StorageException.PermissionDenied(cause.message ?: "Storage permission denied", cause)
-      is ResolveUriError.Unexpected ->
-          when (cause) {
-            is IllegalArgumentException,
-            is PathResolveException,
-            is FileAlreadyExistsException ->
-                StorageException.InvalidPath(cause.message ?: "Invalid storage path", cause)
-            is IOException ->
-                StorageException.IoFailed(cause.message ?: "Storage I/O failed", cause)
-            else -> StorageException.IoFailed(cause.message ?: "Unexpected storage error", cause)
-          }
+      is ResolveUriError.Unexpected -> cause.toSafUnexpectedStorageException()
     }
 
 /**
  * Android 平台专属路径解析器：`[StoragePathModel] -> [android.net.Uri]`
  *
- * 不论是 Shared 还是 Internal，在 Android 上，都可以用 [android.net.Uri] 来统一表示，且大部分 api 都支持自动解析。
+ * 不论是 Shared 还是 Internal，在 Android 上，都可以用 [Uri] 来统一表示，且大部分 api 都支持自动解析。
  *
  * 职责仅限于路径映射与目标节点准备（查找、建目录、建 SAF 文档），不执行具体文件内容读写。 Supports `SAF content://`, `MediaStore
  * content://`, and internal `file://` URIs.
@@ -98,11 +86,11 @@ internal class StoragePathToUriResolver
 @Inject
 constructor(
     @param:ApplicationContext private val context: Context,
-    private val sharedStorageUserRootStore: SharedStorageUserRootStore,
+    private val sharedStorageRootStore: SharedStorageRootStore,
+    private val sarTreeUriResolver: SafTreeUriResolver,
 ) {
   /**
-   * 解析已经存在的源 [Uri]（仅查找，不会创建不存在的文件或目录）。 若 [path] 为 [AppManagedPathModel.Dual]，优先尝试读取
-   * Internal（本地访问更快且权限稳定）， 仅当 Internal 解析失败时才回退尝试 Shared。
+   * 解析已经存在的源 [Uri]（仅查找，不会创建不存在的文件或目录）。
    *
    * Main-thread safe: 内部所有磁盘与 SAF 查询均已切至 [Dispatchers.IO]。 不会抛出业务或 I/O 异常，所有失败均封装在
    * [ResolveUriResult.Error] 中返回。
@@ -113,8 +101,7 @@ constructor(
       when (path) {
         is AppManagedPathModel.Internal -> resolveExistingInternal(path)
         is AppManagedPathModel.Shared -> resolveExistingShared(path)
-
-        }
+      }
 
   /**
    * 快速解析可读的源 [Uri]，失败时静默返回 `null`（适用于 Metadata / Duration 等允许缺失的读取场景）。
@@ -211,8 +198,8 @@ constructor(
           return ResolveUriResult.Error(ResolveUriError.RootUnavailable(e))
         }
 
-    return SafTreePathUtil.ensureSAFFileUri(
-            context = context,
+    return sarTreeUriResolver
+        .ensureFileUri(
             rootTreeUri = rootUri,
             relativePathSegments = path.fullRelativePath,
             fileMimeType = mimeType,
@@ -241,16 +228,12 @@ constructor(
       path: AppManagedPathModel.Shared,
   ): ResolveUriResult<PreparedUri<AppManagedPathModel.Shared>> {
     val rootUri =
-        resolveSharedStorageRootUri(path.root).getOrElse { e ->
+        resolveSharedStorageRootUri().getOrElse { e ->
           return ResolveUriResult.Error(ResolveUriError.RootUnavailable(e))
         }
 
-    if (path.root is SharedStorageRootSource.Direct) {
-      return ResolveUriResult.Success(PreparedUri(rootUri, path))
-    }
-
-    return SafTreePathUtil.ensureSAFDirectoryUri(
-            context = context,
+    return sarTreeUriResolver
+        .ensureDirectoryUri(
             rootTreeUri = rootUri,
             relativePathSegments = path.fullRelativePath,
         )
@@ -277,11 +260,11 @@ constructor(
       path: AppManagedPathModel.Shared,
   ): ResolveUriResult<Uri> {
     val rootUri =
-        resolveSharedStorageRootUri(path.root).getOrElse { e ->
+        resolveSharedStorageRootUri().getOrElse { e ->
           return ResolveUriResult.Error(ResolveUriError.RootUnavailable(e))
         }
 
-    return when (val res = SafTreePathUtil.findSAFUri(context, rootUri, path.fullRelativePath)) {
+    return when (val res = sarTreeUriResolver.findUri(rootUri, path.fullRelativePath)) {
       is FindUriResult.Success -> ResolveUriResult.Success(res.uri)
       is FindUriResult.NotFound ->
           ResolveUriResult.Error(
@@ -297,16 +280,15 @@ constructor(
   }
 
   private suspend fun resolveSharedStorageRootUri(): Result<Uri> =
-
-          try {
-            sharedStorageUserRootStore.getRootUri(root.userId)?.let {
-              Result.success(it)
-            } ?: Result.failure(IllegalStateException("User root uri is null for ${root.userId}"))
-          } catch (e: CancellationException) {
-            throw e
-          } catch (e: Exception) {
-            Result.failure(e)
-          }
+      try {
+        sharedStorageRootStore.get()?.let {
+          Result.success(it)
+        } ?: Result.failure(IllegalStateException("SharedStorageRoot uri is null"))
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Result.failure(e)
+      }
 
   private fun EnsureUriResult.toPreparedResult(
       originalPath: AppManagedPathModel.Shared,

@@ -127,22 +127,21 @@ class SendPickedAttachmentsUseCase(
     val metadata =
         storageRepository.queryIndexMetadataOrNull(input.uriStr)
             ?: run {
-              Timber.w("Failed to resolve metadata for ${input.uriStr}")
+              Timber.w("Failed to resolve metadata as uri is invalid: ${input.uriStr}")
               return null
             }
 
-    val renderType =
+    val finalMessageType =
         when (val hint = input.hintMessageType) {
           null,
-          MessageType.GenericFile,
-          -> fileMimeTypeToMessageType(metadata.mimeType)
+          MessageType.GenericFile -> metadata.mimeType.mimeTypeToMessageType()
           else -> hint
         }
 
     return PendingAttachmentInitItem(
         sourcePath = AttachmentInitialSourcePath.ExternalPicked(input.uriStr),
         messageTimestamp = messageTimestamp,
-        messageType = renderType,
+        messageType = finalMessageType,
         indexMetadata = metadata,
     )
   }
@@ -159,13 +158,12 @@ class SendPickedAttachmentsUseCase(
       return
     }
     val result =
-        copyFileAndUpdateDbUseCase.copySrcToInternalCache(
-          messageId = record.messageId,
-          userId = userId,
-          srcUriStr = srcUriStr,
-          messageTimestamp = record.item.messageTimestamp,
-          originalDisplayName = record.item.indexMetadata.displayName,
-          srcMimeType = record.item.indexMetadata.mimeType,
+        copyFileAndUpdateDbUseCase.copyExternalToInternalCache(
+            messageId = record.messageId,
+            userId = userId,
+            srcUriStr = srcUriStr,
+            messageTimestamp = record.item.messageTimestamp,
+            originalDisplayName = record.item.indexMetadata.displayName,
         )
 
     when (result) {
@@ -182,3 +180,10 @@ class SendPickedAttachmentsUseCase(
     }
   }
 }
+
+/** Helper function to map mimetype to MessageType. Mainly for GenericFile */
+fun String?.mimeTypeToMessageType(): MessageType.Attachment =
+    if (this == null) MessageType.GenericFile
+    else if (startsWith("video")) MessageType.Video
+    else if (startsWith("audio")) MessageType.Audio
+    else if (startsWith("image")) MessageType.Image else MessageType.GenericFile

@@ -26,7 +26,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import top.fseasy.imlog.R
 import top.fseasy.imlog.features.appinit.WelcomeScreen
-import top.fseasy.imlog.features.appinit.selectstorage.SharedStorageSelectScreen
+import top.fseasy.imlog.features.appinit.selectstorage.SharedStorageSelectRoute
 import top.fseasy.imlog.navigation.AuthNavHost
 import top.fseasy.imlog.navigation.MainNavHost
 import top.fseasy.imlog.ui.components.AppOutlinedButton
@@ -57,7 +57,7 @@ fun AppEntryContent(
         when (state) {
           AppEntryUiState.Loading -> "Loading"
           AppEntryUiState.Unauthenticated -> "Unauthenticated"
-          is AppEntryUiState.SelectMediaStorage -> "Storage:${state.userId.value}"
+          is AppEntryUiState.SelectMediaStorage -> "SelectMediaStorage"
           is AppEntryUiState.Welcome -> "Welcome:${state.userId.value}"
           is AppEntryUiState.Ready -> "Ready:${state.userId.value}"
           is AppEntryUiState.Error -> "Error"
@@ -83,10 +83,7 @@ fun AppEntryContent(
 
       is AppEntryUiState.SelectMediaStorage -> {
         // 保存存储目录后会更新 UserRepository，observeUserAppInitDataOrNull 会自动推进到下一步
-        SharedStorageSelectScreen(
-            currentUserId = state.userId,
-            onSuccessNavigate = {},
-        )
+        SharedStorageSelectRoute()
       }
 
       is AppEntryUiState.Welcome -> {

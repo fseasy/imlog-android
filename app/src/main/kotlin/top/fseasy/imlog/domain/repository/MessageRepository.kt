@@ -11,7 +11,7 @@ import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
-import top.fseasy.imlog.domain.model.message.FileIndexMetadata
+import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.message.MessageType
@@ -88,12 +88,12 @@ interface MessageRepository {
    * WRAP it in IO threads!
    */
   fun syncInsertInitialAttachmentMessage(
-      topicId: TopicId,
-      senderId: UserId,
-      type: MessageType,
-      quotedMessageId: MessageId?,
-      createdAt: Instant,
-      metadata: FileIndexMetadata,
+    topicId: TopicId,
+    senderId: UserId,
+    type: MessageType,
+    quotedMessageId: MessageId?,
+    createdAt: Instant,
+    metadata: PartialAttachmentMetadata,
   ): MessageId
 
   /**

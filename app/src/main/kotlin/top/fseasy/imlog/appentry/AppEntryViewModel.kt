@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,14 +18,18 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import timber.log.Timber
-import top.fseasy.imlog.domain.model.UserInitData
+import top.fseasy.imlog.data.commonmain.util.ObserveResult
 import top.fseasy.imlog.domain.model.AuthState
+import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.UserInitData
+import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.domain.repository.UserRepository
 
 @HiltViewModel
 class AppEntryViewModel
 @Inject
 constructor(
+    private val appStateRepository: AppStateRepository,
     private val userRepository: UserRepository,
 ) : ViewModel() {
 
@@ -35,15 +40,19 @@ constructor(
       retryTrigger
           .onStart { emit(false) }
           .flatMapLatest { isRetry ->
-            userRepository.authState
-                .flatMapLatest { auth ->
-                  when (auth) {
-                    AuthState.Loading -> flowOf(AppEntryUiState.Loading)
-                    AuthState.Unauthenticated -> flowOf(AppEntryUiState.Unauthenticated)
-                    is AuthState.Authenticated ->
-                        userRepository.observeUserAppInitDataOrNull(auth.userId).map { initData ->
-                          determineEntryStateAfterAuthenticated(initData)
-                        }
+            appStateRepository
+                .observeHasSetSharedStorageRoot()
+                .distinctUntilChanged()
+                .flatMapLatest { hasSetStorageRootResult ->
+                  when (hasSetStorageRootResult) {
+                    is ObserveResult.Error ->
+                        flowOf(AppEntryUiState.Error(AppEntryError.LoadStateError))
+                    is ObserveResult.Success -> {
+                      val hasSet = hasSetStorageRootResult.data
+                      if (hasSet) {
+                        observeAuthEntryState()
+                      } else flowOf(AppEntryUiState.SelectMediaStorage)
+                    }
                   }
                 }
                 .onStart { if (isRetry) emit(AppEntryUiState.Loading) }
@@ -64,16 +73,34 @@ constructor(
     retryTrigger.tryEmit(true)
   }
 
-  private fun determineEntryStateAfterAuthenticated(initData: UserInitData?): AppEntryUiState =
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private fun observeAuthEntryState(): Flow<AppEntryUiState> =
+      userRepository.authState.flatMapLatest { auth ->
+        when (auth) {
+          AuthState.Loading -> flowOf(AppEntryUiState.Loading)
+          AuthState.Unauthenticated -> flowOf(AppEntryUiState.Unauthenticated)
+          is AuthState.Authenticated ->
+              userRepository.observeUserInitData(auth.userId).map { initDataResult ->
+                when (initDataResult) {
+                  is ObserveResult.Error -> AppEntryUiState.Error(AppEntryError.LoadStateError)
+                  is ObserveResult.Success ->
+                      determineEntryStateAfterAuthenticated(auth.userId, initDataResult.data)
+                }
+              }
+        }
+      }
+
+  private fun determineEntryStateAfterAuthenticated(
+      userId: UserId,
+      initData: UserInitData?,
+  ): AppEntryUiState =
       when {
-        // 已经登录，此刻必然已经创建了用户 init 数据
         initData == null -> AppEntryUiState.Error(AppEntryError.UserNotFoundAfterAuth)
-        !initData.storageUriSelected -> AppEntryUiState.SelectMediaStorage(initData.userId)
         !initData.welcomeShown ->
             AppEntryUiState.Welcome(
-                userId = initData.userId,
+                userId = userId,
                 needCreateFirstTopic = !initData.firstTopicCreated,
             )
-        else -> AppEntryUiState.Ready(initData.userId)
+        else -> AppEntryUiState.Ready(userId)
       }
 }

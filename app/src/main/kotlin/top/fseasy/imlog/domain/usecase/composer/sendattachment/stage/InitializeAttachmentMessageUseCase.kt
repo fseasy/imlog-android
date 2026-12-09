@@ -6,7 +6,7 @@ import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.FileIndexMetadata
+import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.repository.DbRunner
@@ -22,10 +22,10 @@ sealed interface AttachmentInitialSourcePath {
 
 /** @param indexMetadata only need the necessary metadata to speed up the db-insert */
 data class PendingAttachmentInitItem(
-    val sourcePath: AttachmentInitialSourcePath,
-    val messageTimestamp: Instant,
-    val messageType: MessageType.Attachment,
-    val indexMetadata: FileIndexMetadata,
+  val sourcePath: AttachmentInitialSourcePath,
+  val messageTimestamp: Instant,
+  val messageType: MessageType.Attachment,
+  val indexMetadata: PartialAttachmentMetadata,
 )
 
 data class InitializedAttachmentRecord(

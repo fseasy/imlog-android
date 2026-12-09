@@ -4,8 +4,8 @@ import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.UserAvatarModel
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.AppStateRepository
-import top.fseasy.imlog.domain.repository.ResourceProvider
-import top.fseasy.imlog.domain.repository.StringArrayResId
+import top.fseasy.imlog.domain.port.ResourceProvider
+import top.fseasy.imlog.domain.port.StringArrayResId
 import top.fseasy.imlog.domain.repository.UserRepository
 import javax.inject.Inject
 
