@@ -28,7 +28,7 @@ package top.fseasy.imlog.features.home.conversation.timeline
 //import top.fseasy.imlog.domain.model.message.UriAttachmentSource
 //import top.fseasy.imlog.domain.model.UserId
 //import top.fseasy.imlog.domain.repository.StorageRepository
-//import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathUseCase
+//import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathUseCase
 //import top.fseasy.imlog.ui.model.buildUserAvatarNioPath
 //import top.fseasy.imlog.ui.model.toUiModel
 //import top.fseasy.imlog.ui.util.ImTimeUtils

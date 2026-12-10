@@ -1,4 +1,4 @@
-package top.fseasy.imlog.domain.usecase.pathpolicy
+package top.fseasy.imlog.domain.policy.pathpolicy
 
 import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.AppManagedPathModel

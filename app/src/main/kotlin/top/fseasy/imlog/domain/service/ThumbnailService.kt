@@ -1,84 +1,69 @@
 package top.fseasy.imlog.domain.service
 
 import top.fseasy.imlog.domain.model.AppImageFormat
-import kotlin.math.roundToInt
+import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.message.MediaDimension
+import top.fseasy.imlog.domain.policy.TimelineMediaSpec
+import top.fseasy.imlog.domain.policy.toEvenPx
 
 sealed interface ThumbnailScale {
-  fun calculateScaledWidthHeight(inputWidth: Int, inputHeight: Int): Pair<Int, Int>
+  fun calculateScaledDimension(inputWidth: Int, inputHeight: Int): MediaDimension
 
   /**
-   * Obey the input image's aspect and fit to the max-sized boundary without padding. Do nothing if
-   * image's size already fit to the max-size
+   * 按原图比例等比缩入 [maxWidth] x [maxHeight]，小图不放大。 对超长/超宽图通过 [minShortEdge] 保底短边清晰度，并由 [maxLongEdge]
+   * 兜底内存安全。
    */
-  data class ScaleToFit(val maxWidth: Int, val maxHeight: Int) : ThumbnailScale {
+  data class ScaleToFit(
+      val maxWidth: Int,
+      val maxHeight: Int,
+      val minShortEdge: Int = 0,
+      val maxLongEdge: Int = maxOf(maxWidth, maxHeight),
+  ) : ThumbnailScale {
     init {
       require(maxWidth > 0) { "maxWidth must > 0, given $maxWidth" }
       require(maxHeight > 0) { "maxHeight must > 0, given $maxHeight" }
-    }
-
-    /** Scale the relative-longer one to the requested max-size, without stretching. */
-    override fun calculateScaledWidthHeight(inputWidth: Int, inputHeight: Int): Pair<Int, Int> {
-      if (inputWidth <= 0 || inputHeight <= 0) {
-        throw IllegalArgumentException("Input w=$inputWidth, h=$inputHeight are not valid")
+      require(minShortEdge >= 0) { "minShortEdge must >= 0, given $minShortEdge" }
+      require(maxLongEdge >= maxOf(maxWidth, maxHeight)) {
+        "maxLongEdge must >= max(maxWidth, maxHeight)"
       }
-      val wDouble = inputWidth.toDouble()
-      val hDouble = inputHeight.toDouble()
-
-      val scaleW = maxWidth.toDouble() / wDouble
-      val scaleH = maxHeight.toDouble() / hDouble
-      // Avoid stretch if already smaller than max size
-      val scale = minOf(1.0, scaleW, scaleH)
-
-      val targetWidthDouble = wDouble * scale
-      val targetHeightDouble = hDouble * scale
-
-      return toEvenInt(targetWidthDouble) to toEvenInt(targetHeightDouble)
-    }
-  }
-
-  /** Fill to the requested size by scale and cropping the image center. */
-  data class ScaleAndCroppingCenterToFill(val width: Int, val height: Int) : ThumbnailScale {
-    init {
-      require(width > 0) { "width must > 0, given $width" }
-      require(height > 0) { "height must > 0, given $height" }
     }
 
-    /**
-     * If any edge length of original image less than target size, we give up stretching by scale
-     * the target size.
-     *
-     * else, the target size should be just kept the set value, leave the cropping logic do the left
-     * things.
-     */
-    override fun calculateScaledWidthHeight(inputWidth: Int, inputHeight: Int): Pair<Int, Int> {
-      if (inputWidth <= 0 || inputHeight <= 0) {
-        throw IllegalArgumentException("Input w=$inputWidth, h=$inputHeight are not valid")
+    override fun calculateScaledDimension(inputWidth: Int, inputHeight: Int): MediaDimension {
+      require(inputWidth > 0 && inputHeight > 0) {
+        "Input w=$inputWidth, h=$inputHeight are not valid"
       }
-      val targetWidthDouble = width.toDouble()
-      val targetHeightDouble = height.toDouble()
 
-      val scaleW = inputWidth / targetWidthDouble
-      val scaleH = inputHeight / targetHeightDouble
-      // if scale all bigger than 1, use 1 => no need to change the target size
-      // else choose the smaller one to avoid stretching the image
-      val cropScale = minOf(1.0, scaleW, scaleH)
+      val w = inputWidth.toDouble()
+      val h = inputHeight.toDouble()
 
-      // 计算最终输出的尺寸（保持目标比例，且不超出原图尺寸）
-      val widthDouble = targetWidthDouble * cropScale
-      val heightDouble = targetHeightDouble * cropScale
+      // 1. 基础适配：不放大，等比缩入目标框
+      var scale = minOf(1.0, maxWidth / w, maxHeight / h)
 
-      return toEvenInt(widthDouble) to toEvenInt(heightDouble)
+      // 2. 极端长图/宽图短边保底
+      if (minShortEdge > 0) {
+        val inputShortEdge = minOf(w, h)
+        val inputLongEdge = maxOf(w, h)
+        val desiredShortEdge = minOf(minShortEdge.toDouble(), inputShortEdge)
+
+        if (inputShortEdge * scale < desiredShortEdge) {
+          val minScaleForShortEdge = desiredShortEdge / inputShortEdge
+          val maxScaleForLongEdge = maxLongEdge / inputLongEdge
+          scale = minOf(1.0, maxScaleForLongEdge, maxOf(scale, minScaleForShortEdge))
+        }
+      }
+      return MediaDimension(width = (w * scale).toEvenPx(), height = (h * scale).toEvenPx())
     }
   }
 }
 
+/** @param quality Value between 0 - 100 */
 data class ThumbnailGenerateRequest(
-    val input: AbsolutePathModel,
+    val input: AppManagedPathModel.Internal,
     val inputWidth: Int,
     val inputHeight: Int,
     val scale: ThumbnailScale,
-    val quality: Int = 75, // Value between 0 - 100
-    val format: AppImageFormat,
+    val quality: Int = TimelineMediaSpec.THUMBNAIL_COMPRESS_QUALITY,
+    val format: AppImageFormat = TimelineMediaSpec.thumbnailCompressFormat,
 )
 
 interface ThumbnailService {
@@ -87,13 +72,4 @@ interface ThumbnailService {
 
   /** @throws Exception won't catch any exception. */
   suspend fun generateVideoThumbnail(request: ThumbnailGenerateRequest): ByteArray
-}
-
-private fun toEvenInt(i: Int): Int {
-  return if (i % 2 == 0) i else i - 1
-}
-
-private fun toEvenInt(d: Double): Int {
-  val value = d.roundToInt()
-  return toEvenInt(value)
 }

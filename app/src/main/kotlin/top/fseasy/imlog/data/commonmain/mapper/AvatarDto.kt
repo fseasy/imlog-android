@@ -10,7 +10,9 @@ import top.fseasy.imlog.domain.model.PresetAvatar
 
 @Serializable
 sealed interface AvatarDto {
-  @Serializable @SerialName("storage_file") data class StorageFile(val name: String) : AvatarDto
+  @Serializable
+  @SerialName("storage_file")
+  data class StorageFile(val path: AppManagedPathDto) : AvatarDto
 
   @Serializable @SerialName("preset") data class Preset(val value: String) : AvatarDto
 }
@@ -19,7 +21,7 @@ sealed interface AvatarDto {
 
 fun <T> AvatarModel<T>.toDto(): AvatarDto where T : Enum<T>, T : PresetAvatar =
     when (this) {
-      is AvatarModel.StorageFile -> AvatarDto.StorageFile(name = name)
+      is AvatarModel.StorageFile -> AvatarDto.StorageFile(path = path.toDto())
       is AvatarModel.Preset -> AvatarDto.Preset(value = value.name)
     }
 
@@ -28,7 +30,10 @@ inline fun <reified T> AvatarDto.toDomain(
 ): AvatarModel<T> where T : Enum<T>, T : PresetAvatar =
     when (this) {
       is AvatarDto.StorageFile -> {
-        if (name.isBlank()) fallback else AvatarModel.StorageFile(name)
+        if (path.raw.isBlank()) fallback
+        else {
+          path.toDomainInternalOrNull()?.let { AvatarModel.StorageFile(it) } ?: fallback
+        }
       }
       is AvatarDto.Preset -> {
         // 即使未来删除或重命名了某个旧枚举项，也不会反序列化崩溃，而是安全回退到默认头像

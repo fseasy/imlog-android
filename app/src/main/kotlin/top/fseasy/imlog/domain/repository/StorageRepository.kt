@@ -7,11 +7,9 @@ import top.fseasy.imlog.domain.StorageException
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.CopiedStorageFile
 import top.fseasy.imlog.domain.model.UriStr
-import top.fseasy.imlog.domain.model.message.AudioMetadata
-import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
-import top.fseasy.imlog.domain.model.message.GenericFileMetadata
-import top.fseasy.imlog.domain.model.message.ImageMetadata
-import top.fseasy.imlog.domain.model.message.VideoMetadata
+import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
+import top.fseasy.imlog.domain.model.message.MediaDimension
+import top.fseasy.imlog.domain.model.message.VideoStreamInfo
 
 /**
  * 设置成功后返回最终的显示名称（列表，因为可能有子目录）.
@@ -20,6 +18,18 @@ import top.fseasy.imlog.domain.model.message.VideoMetadata
  */
 data class SetupSharedStorageRootResult(
     val actualSubDirSegments: List<String>,
+)
+
+/**
+ * 通过查 db index 里的 file metadata 时返回的结果。和 [AttachmentMetadataSnapshot] 相比， 这里不要求 [displayName] 存在。
+ */
+data class QueriedFileIndexMetadata(
+    val displayName: String? = null,
+    val fileSize: Long? = null,
+    val mimeType: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    val duration: Duration? = null,
 )
 
 interface StorageRepository {
@@ -34,13 +44,15 @@ interface StorageRepository {
   ): SetupSharedStorageRootResult
 
   /**
-   * 仅查询文件索引/轻量属性（严格不打开文件内容流，不会触发云端文件下载）。 适用于系统选文件后快速入库；未在索引中提供的宽高或时长将返回 null，待后续本地解码补全。
+   * 仅查询文件索引/轻量属性（严格不打开文件内容流，不会触发云端文件下载）。
+   *
+   * 适用于系统选文件后快速入库；未在索引中提供的宽高或时长将返回 null，待后续本地解码补全。
    *
    * Main-thread safe.
    *
-   * @return Uri 无效则返回 null, 否则返回 [PartialAttachmentMetadata]
+   * @return Uri 无效则返回 null, 否则返回 [QueriedFileIndexMetadata]
    */
-  suspend fun queryIndexMetadataOrNull(uriStr: UriStr): PartialAttachmentMetadata?
+  suspend fun queryIndexMetadataOrNull(uriStr: UriStr): QueriedFileIndexMetadata?
 
   /**
    * 解析 URI 的显示名称，解析失败或 URI 无效时返回 null。
@@ -51,17 +63,13 @@ interface StorageRepository {
    */
   suspend fun queryDisplayName(uriStr: UriStr): String?
 
-  suspend fun getAudioMetadataOrNull(path: AppManagedPathModel): AudioMetadata?
-
-  suspend fun getImageMetadataOrNull(path: AppManagedPathModel): ImageMetadata?
-
-  suspend fun getVideoMetadataOrNull(path: AppManagedPathModel): VideoMetadata?
-
-  suspend fun getGenericFileMetadataOrNull(path: AppManagedPathModel): GenericFileMetadata?
-
   suspend fun getMimetypeOrNull(path: AppManagedPathModel): String?
 
   suspend fun getMediaDurationOrNull(path: AppManagedPathModel): Duration?
+
+  suspend fun getImageDimensionOrNull(path: AppManagedPathModel): MediaDimension?
+
+  suspend fun getVideoStreamInfoOrNull(path: AppManagedPathModel): VideoStreamInfo?
 
   suspend fun fileExists(path: AppManagedPathModel): Boolean
 

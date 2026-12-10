@@ -2,42 +2,34 @@ package top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.step
 
 import javax.inject.Inject
 import kotlin.time.Instant
-import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
-import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_COMPRESS_FORMAT
-import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_COMPRESS_QUALITY
-import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_MAX_HEIGHT
-import top.fseasy.imlog.data.constants.TIMELINE_THUMBNAIL_MAX_WIDTH
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
-import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.StageResult
+import top.fseasy.imlog.domain.policy.TimelineMediaSpec
+import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.service.ThumbnailGenerateRequest
 import top.fseasy.imlog.domain.service.ThumbnailScale
 import top.fseasy.imlog.domain.service.ThumbnailService
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.AttachmentProcessingStep
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
-
-private val thumbnailFormat = TIMELINE_THUMBNAIL_COMPRESS_FORMAT
 
 class GenerateThumbnailStep
 @Inject
 constructor(
-  private val thumbnailService: ThumbnailService,
-  private val storageRepository: StorageRepository,
-  private val storagePathPolicy: StoragePathPolicy,
-  private val messageRepository: MessageRepository,
+    private val thumbnailService: ThumbnailService,
+    private val storageRepository: StorageRepository,
+    private val storagePathPolicy: StoragePathPolicy,
+    private val messageRepository: MessageRepository,
 ) : AttachmentProcessingStep {
 
   override suspend fun execute(task: AttachmentProcessingTask): StageResult {
-    // 幂等跳过：上次重试前已生成缩略图
     if (task.thumbnailFilename != null) return StageResult.Success
 
     val cacheFilePath = task.internalCachePath ?: return missingCacheFailure()
@@ -45,101 +37,93 @@ constructor(
     val height = task.fileMetadata.height
     if (width == null || width <= 0 || height == null || height <= 0) {
       Timber.w(
-        "Skip/fail thumbnail generation as dimensions invalid (${width}x$height) for ${task.messageId}",
+          "Skip/fail thumbnail generation as dimensions invalid (${width}x$height) for ${task.messageId}",
       )
       return StageResult.Failure(
-        stage = AttachmentProcessingStage.GenerateThumbnail,
-        retryable = false,
-        cause = IllegalStateException("Missing valid dimensions for thumbnail generation"),
+          stage = AttachmentProcessingStage.GenerateThumbnail,
+          retryable = false,
+          cause = IllegalStateException("Missing valid dimensions for thumbnail generation"),
       )
     }
 
-    val thumbnailBytes =
-      runSuspendCatching {
-        generateThumbnailOnTwoSources(
+    val thumbnailBytes = runSuspendCatching {
+      generateThumbnailBytes(
           messageType = task.messageType,
-          srcUriStr = task.externalPickedUriStr,
           cacheFilePath = cacheFilePath,
           width = width,
           height = height,
-        )
-      }
+      )
+    }
         .getOrElse { e ->
           Timber.w(e, "Failed to generate thumbnail on ${task.messageId}")
           return StageResult.Failure(
-            stage = AttachmentProcessingStage.GenerateThumbnail,
-            retryable = true,
-            cause = e,
+              stage = AttachmentProcessingStage.GenerateThumbnail,
+              retryable = true,
+              cause = e,
           )
         }
 
-    val thumbnailFilename =
-      runSuspendCatching {
-        saveThumbnail(
+    val thumbnailPath = runSuspendCatching {
+      saveThumbnail(
           userId = task.userId,
           topicId = task.topicId,
           messageTimestamp = task.messageTimestamp,
           content = thumbnailBytes,
-        )
-      }
+      )
+    }
         .getOrElse { e ->
           Timber.w(e, "Failed to save thumbnail on ${task.messageId}")
           return StageResult.Failure(
-            stage = AttachmentProcessingStage.GenerateThumbnail,
-            retryable = true,
-            cause = e,
+              stage = AttachmentProcessingStage.GenerateThumbnail,
+              retryable = true,
+              cause = e,
           )
         }
 
-    val isSetSuccess =
-      runSuspendCatching {
-        messageRepository.setAttachmentMessageThumbnailFilename(
+    val isSetSuccess = runSuspendCatching {
+      messageRepository.setAttachmentThumbnailPath(
           filename = thumbnailFilename,
           messageId = task.messageId,
-        )
-      }
+      )
+    }
         .getOrElse { e ->
           Timber.w(e, "Failed to set thumbnail file name to db: ${task.messageId}")
           return StageResult.Failure(
-            stage = AttachmentProcessingStage.PersistState,
-            retryable = true,
-            cause = e,
+              stage = AttachmentProcessingStage.PersistState,
+              retryable = true,
+              cause = e,
           )
         }
 
     return if (!isSetSuccess) {
-      Timber.w("Set thumbnail file name to db succeeded run, while affected rows = 0: ${task.messageId}")
+      Timber.w("Set thumbnail file name affected rows = 0: ${task.messageId}")
       StageResult.Failure(AttachmentProcessingStage.PersistState, retryable = false)
     } else {
       StageResult.Success
     }
   }
 
-  private fun buildThumbnailRequest(
-    input: AbsolutePathModel,
-    width: Int,
-    height: Int,
-  ): ThumbnailGenerateRequest =
-    ThumbnailGenerateRequest(
-      input = input,
-      inputWidth = width,
-      inputHeight = height,
-      scale =
-        ThumbnailScale.ScaleToFit(
-          TIMELINE_THUMBNAIL_MAX_WIDTH,
-          TIMELINE_THUMBNAIL_MAX_HEIGHT,
-        ),
-      quality = TIMELINE_THUMBNAIL_COMPRESS_QUALITY,
-      format = thumbnailFormat,
-    )
-
-  private suspend fun generateThumbnail(
-    messageType: MessageType.Attachment,
-    input: AbsolutePathModel,
-    width: Int,
-    height: Int,
+  private suspend fun generateThumbnailBytes(
+      messageType: MessageType.Attachment,
+      cacheFilePath: AppManagedPathModel.Internal,
+      width: Int,
+      height: Int,
   ): ByteArray {
-    val request = buildThumbnailRequest(input, width, height)
+    val request =
+        ThumbnailGenerateRequest(
+            input = cacheFilePath,
+            inputWidth = width,
+            inputHeight = height,
+            scale =
+                ThumbnailScale.ScaleToFit(
+                    maxWidth = TimelineMediaSpec.thumbnailMaxWidthPx,
+                    maxHeight = TimelineMediaSpec.thumbnailMaxHeightPx,
+                    minShortEdge = TimelineMediaSpec.thumbnailMinShortEdgePx,
+                    maxLongEdge = TimelineMediaSpec.THUMBNAIL_MAX_LONG_EDGE_PX,
+                ),
+            quality = TimelineMediaSpec.THUMBNAIL_COMPRESS_QUALITY,
+            format = thumbnailFormat,
+        )
     return when (messageType) {
       MessageType.Image -> thumbnailService.generateImageThumbnail(request)
       MessageType.Video -> thumbnailService.generateVideoThumbnail(request)
@@ -147,56 +131,36 @@ constructor(
     }
   }
 
-  private suspend fun generateThumbnailOnTwoSources(
-    messageType: MessageType.Attachment,
-    srcUriStr: UriStr?,
-    cacheFilePath: AppManagedPathModel.Internal,
-    width: Int,
-    height: Int,
-  ): ByteArray {
-    if (srcUriStr != null) {
-      try {
-        return generateThumbnail(
-          messageType = messageType,
-          input = AbsolutePathModel.UriStrModel(srcUriStr),
-          width = width,
-          height = height,
-        )
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        Timber.w(e, "Generate Thumbnail failed on source uri: $srcUriStr")
-      }
-    }
-
-    val cacheAbsolutePath = storageRepository.resolvePathOrThrow(cacheFilePath).last()
-    return generateThumbnail(
-      messageType = messageType,
-      input = cacheAbsolutePath,
-      width = width,
-      height = height,
-    )
-  }
-
+  /**
+   * @throws top.fseasy.imlog.domain.StorageException
+   * @throws kotlinx.coroutines.CancellationException
+   */
   private suspend fun saveThumbnail(
-    userId: UserId,
-    topicId: TopicId,
-    messageTimestamp: Instant,
-    content: ByteArray,
-  ): String {
+      userId: UserId,
+      topicId: TopicId,
+      messageTimestamp: Instant,
+      content: ByteArray,
+  ): AppManagedPathModel.Internal {
     val filename =
-      storagePathPolicy.buildUserFriendlyTimestampedFilename(
-        timestamp = messageTimestamp,
-        originalFilename = "thumbnail${thumbnailFormat.filenameSuffix}",
-      )
+        storagePathPolicy.buildTimestampedFilename(
+            timestamp = messageTimestamp,
+            originalFilename = "thumbnail${thumbnailFormat.filenameSuffix}",
+        )
     val path =
-      storagePathPolicy.buildMessageThumbnailStoragePath(
-        userId = userId,
-        topicId = topicId,
-        timestamp = messageTimestamp,
-        filename = filename,
-      )
-    storageRepository.writeFile(path, content = content, mimeType = thumbnailFormat.mimeType)
-    return filename
+        storagePathPolicy.buildMessageThumbnailStoragePath(
+            userId = userId,
+            topicId = topicId,
+            timestamp = messageTimestamp,
+            filename = filename,
+        )
+    val resultActualPath =
+        storageRepository.writeFile(
+            path,
+            content = content,
+            mimeType = thumbnailFormat.mimeType,
+        )
+    return resultActualPath
   }
+
+  private val thumbnailFormat = TimelineMediaSpec.thumbnailCompressFormat
 }

@@ -20,7 +20,7 @@
  *
  *   user storage root: $root/$user_id/
  */
-package top.fseasy.imlog.domain.usecase.pathpolicy
+package top.fseasy.imlog.domain.policy.pathpolicy
 
 import kotlin.random.Random
 import kotlin.time.Instant
@@ -33,7 +33,6 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.InternalStorageRootSource
-import top.fseasy.imlog.domain.model.SharedStorageRootSource
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.port.ResourceProvider
@@ -114,7 +113,7 @@ class StoragePathPolicy(
 
   fun buildQuarantinePath(signInUserId: UserId, filename: String): AppManagedPathModel.Shared {
     return AppManagedPathModel.Shared(
-        buildResourceRootRelativePath(signInUserId, ResourceName.Quarantine) + listOf(filename)
+        buildResourceRootRelativePath(signInUserId, ResourceName.Quarantine) + listOf(filename),
     )
   }
 
@@ -122,16 +121,15 @@ class StoragePathPolicy(
   fun buildUserAvatarStoragePath(
       signInUserId: UserId,
       filename: String,
-  ): AppManagedPathModel.Dual {
-    return AppManagedPathModel.Dual(
+  ): AppManagedPathModel.Internal {
+    return AppManagedPathModel.Internal(
         fullRelativePath =
             buildAvatarRelativePath(
                 signInUserId,
                 AvatarTargetName.USER,
                 filename,
             ),
-        internalRoot = InternalStorageRootSource.Persistent,
-        sharedRoot = SharedStorageRootSource.LookupByUser(signInUserId),
+        root = InternalStorageRootSource.Persistent,
     )
   }
 
@@ -139,16 +137,15 @@ class StoragePathPolicy(
   fun buildTopicAvatarStoragePath(
       signInUserId: UserId,
       filename: String,
-  ): AppManagedPathModel.Dual {
-    return AppManagedPathModel.Dual(
+  ): AppManagedPathModel.Internal {
+    return AppManagedPathModel.Internal(
         fullRelativePath =
             buildAvatarRelativePath(
                 signInUserId,
                 AvatarTargetName.TOPIC,
                 filename,
             ),
-        internalRoot = InternalStorageRootSource.Persistent,
-        sharedRoot = SharedStorageRootSource.LookupByUser(signInUserId),
+        root = InternalStorageRootSource.Persistent,
     )
   }
 
@@ -355,8 +352,5 @@ private enum class AvatarTargetName(val value: String) {
   TOPIC(value = "topic"),
 }
 
-
-/**
- * A semantic that it has the main location in Internal, while has a backup
- */
+/** A semantic that it has the main location in Internal, while has a backup */
 data class InternalPathWithSharedBackup(val internalPath: AppManagedPathModel.Internal)

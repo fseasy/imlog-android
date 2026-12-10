@@ -22,7 +22,7 @@ import top.fseasy.imlog.domain.model.VoiceDraftDetail
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.CommitOnRecordingSuccessResult.Success
-import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 
 data class PreparedVoiceDraft(
     val draft: VoiceDraft.Committed?, // 绝对干净：voice 要么 null，要么 Committed

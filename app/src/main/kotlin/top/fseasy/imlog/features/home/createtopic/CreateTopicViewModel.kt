@@ -30,7 +30,7 @@ import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.ui.model.AvatarUiModel
 import top.fseasy.imlog.ui.model.TaskExecuteWithDefaultState

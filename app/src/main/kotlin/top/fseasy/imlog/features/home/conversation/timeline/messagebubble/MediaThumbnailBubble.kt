@@ -20,71 +20,18 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.message.MessageContent
-import top.fseasy.imlog.domain.model.message.aspectRatio
+import top.fseasy.imlog.domain.model.message.aspectRatioOrNull
+import top.fseasy.imlog.domain.policy.TimelineMediaSpec
 import top.fseasy.imlog.ui.components.overlaylayout.recordThumbnailBounds
-
-object IMMediaDefaults {
-  val MinWidth = 40.dp
-  val MaxWidth = 220.dp
-  val MinHeight = 40.dp
-  val MaxHeight = 300.dp
-  const val MIN_ASPECT_RATIO = 0.5f
-  const val MAX_ASPECT_RATIO = 2.5f
-}
-
-fun calculateIMMediaSize(
-    srcWidthPx: Int,
-    srcHeightPx: Int,
-    density: Density,
-    minWidth: Dp = IMMediaDefaults.MinWidth,
-    maxWidth: Dp = IMMediaDefaults.MaxWidth,
-    minHeight: Dp = IMMediaDefaults.MinHeight,
-    maxHeight: Dp = IMMediaDefaults.MaxHeight,
-    minRatio: Float = IMMediaDefaults.MIN_ASPECT_RATIO,
-    maxRatio: Float = IMMediaDefaults.MAX_ASPECT_RATIO,
-): DpSize {
-  if (srcWidthPx <= 0 || srcHeightPx <= 0) {
-    return DpSize(minWidth, minHeight)
-  }
-
-  val originalWidthDp = with(density) { srcWidthPx.toDp() }
-  val originalHeightDp = with(density) { srcHeightPx.toDp() }
-
-  // 1. 先限制极端宽高比，得到受控的基准尺寸（可能比原图略大/略小）
-  val rawRatio = srcWidthPx.toFloat() / srcHeightPx
-  val (baseWidth, baseHeight) =
-      when {
-        rawRatio < minRatio -> originalHeightDp * minRatio to originalHeightDp // 太高 → 以高度为基准拉宽
-        rawRatio > maxRatio -> originalWidthDp to originalWidthDp / maxRatio // 太宽 → 以宽度为基准拉高
-        else -> originalWidthDp to originalHeightDp
-      }
-
-  // 2. 等比缩放：优先保持原尺寸，超出 max 再缩小，不足 min 再放大
-  val scaleDown = minOf(maxWidth / baseWidth, maxHeight / baseHeight, 1f)
-  val scaledW = baseWidth * scaleDown
-  val scaledH = baseHeight * scaleDown
-
-  val scaleUp =
-      maxOf(
-          if (scaledW < minWidth) minWidth / scaledW else 1f,
-          if (scaledH < minHeight) minHeight / scaledH else 1f,
-      )
-
-  // 3. 最终尺寸（coerceIn 作为安全兜底，极端情况下可能轻微破坏比例）
-  return DpSize(
-      (scaledW * scaleUp).coerceIn(minWidth, maxWidth),
-      (scaledH * scaleUp).coerceIn(minHeight, maxHeight),
-  )
-}
 
 /** NOTE: there is no click function, please put click function to the upper level */
 @Composable
 fun MediaThumbnailBubble(
-  content: MessageContent.WithDimension,
-  coilCacheKey: String,
-  overlayItemKey: String,
-  modifier: Modifier = Modifier,
-  overlayContent: (@Composable BoxScope.() -> Unit)? = null,
+    content: MessageContent.WithDimension,
+    coilCacheKey: String,
+    overlayItemKey: String,
+    modifier: Modifier = Modifier,
+    overlayContent: (@Composable BoxScope.() -> Unit)? = null,
 ) {
   val context = LocalContext.current
   val density = LocalDensity.current
@@ -96,7 +43,7 @@ fun MediaThumbnailBubble(
             density = density,
         )
       }
-  val mediaRatio = content.aspectRatio()
+  val mediaRatio = content.aspectRatioOrNull()
   Box(
       modifier = modifier.size(mediaSize),
       contentAlignment = Alignment.Center,
@@ -128,4 +75,49 @@ fun MediaThumbnailBubble(
     // 2. overlay contents
     overlayContent?.invoke(this)
   }
+}
+
+fun calculateIMMediaSize(
+    srcWidthPx: Int?,
+    srcHeightPx: Int?,
+    density: Density,
+    minWidth: Dp = TimelineMediaSpec.BUBBLE_MIN_WIDTH_DP.dp,
+    maxWidth: Dp = TimelineMediaSpec.BUBBLE_MAX_WIDTH_DP.dp,
+    minHeight: Dp = TimelineMediaSpec.BUBBLE_MIN_HEIGHT_DP.dp,
+    maxHeight: Dp = TimelineMediaSpec.BUBBLE_MAX_HEIGHT_DP.dp,
+    minRatio: Float = TimelineMediaSpec.MIN_ASPECT_RATIO,
+    maxRatio: Float = TimelineMediaSpec.MAX_ASPECT_RATIO,
+): DpSize {
+  if (srcWidthPx == null || srcWidthPx <= 0 || srcHeightPx == null || srcHeightPx <= 0) {
+    return DpSize(minWidth, minHeight)
+  }
+
+  val originalWidthDp = with(density) { srcWidthPx.toDp() }
+  val originalHeightDp = with(density) { srcHeightPx.toDp() }
+
+  // 1. 先限制极端宽高比，得到受控的基准尺寸（可能比原图略大/略小）
+  val rawRatio = srcWidthPx.toFloat() / srcHeightPx
+  val (baseWidth, baseHeight) =
+      when {
+        rawRatio < minRatio -> originalHeightDp * minRatio to originalHeightDp // 太高 → 以高度为基准拉宽
+        rawRatio > maxRatio -> originalWidthDp to originalWidthDp / maxRatio // 太宽 → 以宽度为基准拉高
+        else -> originalWidthDp to originalHeightDp
+      }
+
+  // 2. 等比缩放：优先保持原尺寸，超出 max 再缩小，不足 min 再放大
+  val scaleDown = minOf(maxWidth / baseWidth, maxHeight / baseHeight, 1f)
+  val scaledW = baseWidth * scaleDown
+  val scaledH = baseHeight * scaleDown
+
+  val scaleUp =
+      maxOf(
+          if (scaledW < minWidth) minWidth / scaledW else 1f,
+          if (scaledH < minHeight) minHeight / scaledH else 1f,
+      )
+
+  // 3. 最终尺寸（coerceIn 作为安全兜底，极端情况下可能轻微破坏比例）
+  return DpSize(
+      (scaledW * scaleUp).coerceIn(minWidth, maxWidth),
+      (scaledH * scaleUp).coerceIn(minHeight, maxHeight),
+  )
 }

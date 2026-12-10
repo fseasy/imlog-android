@@ -39,7 +39,7 @@ import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.CommitOnRecordingSuccessResult
 import top.fseasy.imlog.domain.usecase.composer.VoiceDraftUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendVoiceMessageUseCase
-import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.features.home.conversation.ConversationUiEvent
 
 /** manage voice composer state */

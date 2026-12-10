@@ -7,8 +7,8 @@ import timber.log.Timber
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
-import top.fseasy.imlog.domain.model.message.FileIndexMetadata
 import top.fseasy.imlog.domain.model.message.MessageType
+import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.AttachmentInitialSourcePath
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.InitializeAttachmentMessagesUseCase
@@ -30,7 +30,7 @@ constructor(
   ): Boolean {
     val detail = draft.detail
     val indexMetadata =
-        FileIndexMetadata(
+      AttachmentMetadataSnapshot(
             displayName = "voice_${messageTimestamp.toEpochMilliseconds()}.aac",
             fileSize = null,
             mimeType = MIME_TYPE_AAC_ADTS,
@@ -44,11 +44,11 @@ constructor(
               topicId = topicId,
               item =
                   PendingAttachmentInitItem(
-                      sourcePath = AttachmentInitialSourcePath.InternalCache(detail.filePath),
-                      messageTimestamp = messageTimestamp,
-                      messageType = MessageType.Voice,
-                      indexMetadata = indexMetadata,
-                      waveform = detail.waveform,
+                    sourcePath = AttachmentInitialSourcePath.InternalCache(detail.filePath),
+                    messageTimestamp = messageTimestamp,
+                    messageType = MessageType.Voice,
+                    metadataSnapshot = indexMetadata,
+                    waveform = detail.waveform,
                   ),
           )
         } catch (e: CancellationException) {

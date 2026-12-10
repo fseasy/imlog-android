@@ -18,8 +18,8 @@ import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
-import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 
 @Module

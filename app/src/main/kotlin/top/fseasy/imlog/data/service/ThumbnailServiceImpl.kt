@@ -9,6 +9,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.inspector.frame.FrameExtractor
 import coil3.imageLoader
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
@@ -16,18 +17,18 @@ import coil3.size.Precision
 import coil3.size.Scale
 import coil3.toBitmap
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import top.fseasy.imlog.data.mapper.toActualFileOrUri
-import top.fseasy.imlog.data.mapper.toBitmapCompressFormat
-import top.fseasy.imlog.data.mapper.pathmodel.toUriOrThrow
-import top.fseasy.imlog.domain.model.AppImageFormat
-import top.fseasy.imlog.domain.service.ThumbnailGenerateRequest
-import top.fseasy.imlog.domain.service.ThumbnailService
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.fseasy.imlog.data.mapper.pathmodel.toUriOrThrow
+import top.fseasy.imlog.data.mapper.toActualFileOrUri
+import top.fseasy.imlog.data.mapper.toBitmapCompressFormat
+import top.fseasy.imlog.domain.model.AppImageFormat
+import top.fseasy.imlog.domain.service.ThumbnailGenerateRequest
+import top.fseasy.imlog.domain.service.ThumbnailService
 
 @Singleton
 class ThumbnailServiceImpl
@@ -39,33 +40,31 @@ constructor(
       withContext(Dispatchers.IO) {
         val sourceFile = request.input.toActualFileOrUri()
         val (targetW, targetH) =
-            request.scale.calculateScaledWidthHeight(
+            request.scale.calculateScaledDimension(
                 request.inputWidth,
                 request.inputHeight,
             )
-        val requestBuilder =
+        val imageRequest =
             ImageRequest.Builder(context)
                 .data(sourceFile)
-                .allowHardware(
-                    false
-                ) //  false to allow we get bytes from memory (can't get from GPU)
-                .precision(Precision.EXACT) // Exact to avoid any fuzzy condition
-                .scale(
-                    Scale.FILL
-                ) // Set to FILL is applicable to both Fit & Crop with our pre-calculated size
+                .allowHardware(false) // 需要读取像素压缩为 ByteArray，不能使用硬件位图
+                .precision(Precision.EXACT)
+                .scale(Scale.FIT)
                 .size(targetW, targetH)
+                .memoryCachePolicy(CachePolicy.DISABLED) // 一次性中间产物，避免挤占 UI 内存缓存
+                .diskCachePolicy(CachePolicy.DISABLED)
+                .build()
 
-        val imageLoader = context.imageLoader
-        val result = imageLoader.execute(requestBuilder.build())
-        if (result !is SuccessResult) {
-          throw IOException("Coil failed to decode image: ${result.request.data}")
+        when (val result = context.imageLoader.execute(imageRequest)) {
+          is SuccessResult ->
+              bitmapToImageBytes(
+                  result.image.toBitmap(),
+                  quality = request.quality,
+                  format = request.format,
+              )
+          is ErrorResult ->
+              throw IOException("Coil failed to decode image: $sourceFile", result.throwable)
         }
-
-        bitmapToImageBytes(
-            result.image.toBitmap(),
-            quality = request.quality,
-            format = request.format,
-        )
       }
 
   @OptIn(UnstableApi::class)
@@ -73,7 +72,7 @@ constructor(
       withContext(Dispatchers.IO) {
         val mediaItem = MediaItem.fromUri(request.input.toUriOrThrow(context))
         val (targetW, targetH) =
-            request.scale.calculateScaledWidthHeight(
+            request.scale.calculateScaledDimension(
                 request.inputWidth,
                 request.inputHeight,
             )

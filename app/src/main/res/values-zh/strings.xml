@@ -64,6 +64,10 @@
     <string name="topic_settings_btn_unpin">取消置顶</string>
     <string name="topic_settings_btn_pin">置顶</string>
     <string name="term_media_play_speed">倍速</string>
+    <string name="term_default_image_filename">图片</string>
+    <string name="term_default_video_filename">视频</string>
+    <string name="term_default_audio_filename">音频</string>
+    <string name="term_default_generic_filename">文件</string>
     <string name="notification_channel_recording_name">语音录制通知</string>
     <string name="notification_channel_recording_desc">展示当前语音录制进度</string>
 

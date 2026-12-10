@@ -1,147 +1,107 @@
 package top.fseasy.imlog.data.commonmain.mapper
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import top.fseasy.imlog.domain.model.InternalStorageRootSource
-import top.fseasy.imlog.domain.model.SharedStorageRootSource
 import top.fseasy.imlog.domain.model.AppManagedPathModel
-import top.fseasy.imlog.domain.model.UriStr
-import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.InternalStorageRootSource
 
-@Serializable
-sealed interface StoragePathDto {
-  val path: List<String>
+/** 规范字符串编解码器（Single Source of Truth）。 同时服务于 SQLDelight 持久化与常规 kotlinx.serialization 序列化。 */
+object AppManagedPathCodec {
+  private const val PREFIX_SHARED = "shared/"
+  private const val PREFIX_INTERNAL_PERSISTENT = "internal:persistent/"
+  private const val PREFIX_INTERNAL_CACHE = "internal:cache/"
 
-  @Serializable
-  @SerialName("shared")
-  data class Shared(
-      override val path: List<String>,
-      val root: SharedRootDto,
-  ) : StoragePathDto
+  fun encode(model: AppManagedPathModel): String {
+    val prefix =
+        when (model) {
+          is AppManagedPathModel.Shared -> PREFIX_SHARED
+          is AppManagedPathModel.Internal ->
+              when (model.root) {
+                InternalStorageRootSource.Persistent -> PREFIX_INTERNAL_PERSISTENT
+                InternalStorageRootSource.Cache -> PREFIX_INTERNAL_CACHE
+              }
+        }
+    return prefix + model.fullRelativePath.joinToString("/") { escapeSegment(it) }
+  }
 
-  @Serializable
-  @SerialName("internal")
-  data class Internal(
-      override val path: List<String>,
-      val root: InternalRootDto,
-  ) : StoragePathDto
+  fun decodeOrNull(raw: String): AppManagedPathModel? {
+    val (prefix, builder) =
+        when {
+          raw.startsWith(PREFIX_SHARED) ->
+              PREFIX_SHARED to { segs: List<String> -> AppManagedPathModel.Shared(segs) }
+          raw.startsWith(PREFIX_INTERNAL_PERSISTENT) ->
+              PREFIX_INTERNAL_PERSISTENT to
+                  { segs: List<String> ->
+                    AppManagedPathModel.Internal(segs, InternalStorageRootSource.Persistent)
+                  }
+          raw.startsWith(PREFIX_INTERNAL_CACHE) ->
+              PREFIX_INTERNAL_CACHE to
+                  { segs: List<String> ->
+                    AppManagedPathModel.Internal(segs, InternalStorageRootSource.Cache)
+                  }
+          else -> return null
+        }
 
-  @Serializable
-  @SerialName("dual")
-  data class Dual(
-      override val path: List<String>,
-      val sharedRoot: SharedRootDto,
-      val internalRoot: InternalRootDto,
-  ) : StoragePathDto
+    val body = raw.removePrefix(prefix)
+    if (body.isEmpty()) return null
+
+    val segments = body.split('/').map(::unescapeSegment)
+    if (segments.any { it.isEmpty() || it == "." || it == ".." }) return null
+
+    return builder(segments)
+  }
+
+  fun decode(raw: String): AppManagedPathModel =
+      decodeOrNull(raw) ?: AppManagedPathModel.Internal.DbLoadedInvalidReplacement
+
+  private fun escapeSegment(segment: String): String =
+      segment.replace("%", "%25").replace("/", "%2F")
+
+  private fun unescapeSegment(segment: String): String =
+      buildString(segment.length) {
+        var i = 0
+        while (i < segment.length) {
+          if (segment[i] == '%' && i + 2 < segment.length) {
+            when {
+              segment[i + 1] == '2' && segment[i + 2] == '5' -> {
+                append('%')
+                i += 3
+                continue
+              }
+              segment[i + 1] == '2' && segment[i + 2] == 'F' -> {
+                append('/')
+                i += 3
+                continue
+              }
+            }
+          }
+          append(segment[i])
+          i++
+        }
+      }
 }
 
+/**
+ * 路径 DTO：可用于备份/同步等常规 DTO （如 `val thumbnailPath: AppManagedPathDto? `）。
+ *
+ * kotlin-serialization 对 value class 有内联支持，在 JSON 中会直接序列化为单个 String，而非嵌套对象。
+ */
 @Serializable
-sealed interface SharedRootDto {
-  @Serializable @SerialName("direct") data class Direct(val uri: String) : SharedRootDto
+@JvmInline
+value class AppManagedPathDto(val raw: String) {
+  fun toDomain(): AppManagedPathModel = AppManagedPathCodec.decode(raw)
 
-  @Serializable
-  @SerialName("lookup_by_user")
-  data class LookupByUser(val userId: String) : SharedRootDto
+  fun toDomainOrNull(): AppManagedPathModel? = AppManagedPathCodec.decodeOrNull(raw)
+
+  fun toDomainInternalOrNull(): AppManagedPathModel.Internal? =
+      toDomainOrNull()?.let { it as? AppManagedPathModel.Internal }
+
+  fun toDomainSharedOrNull(): AppManagedPathModel.Shared? =
+      toDomainOrNull()?.let { it as? AppManagedPathModel.Shared }
+
+  companion object {
+    fun fromDomain(model: AppManagedPathModel): AppManagedPathDto =
+        AppManagedPathDto(AppManagedPathCodec.encode(model))
+  }
 }
 
-@Serializable
-enum class InternalRootDto {
-  @SerialName("persistent") Persistent,
-  @SerialName("cache") Cache,
-}
-
-// ==================== StoragePathModel Domain <-> DTO Mappers ====================
-
-fun AppManagedPathModel.toDto(): StoragePathDto =
-    when (this) {
-      is AppManagedPathModel.Shared ->
-          StoragePathDto.Shared(
-              path = fullRelativePath,
-              root = root.toDto(),
-          )
-      is AppManagedPathModel.Internal ->
-          StoragePathDto.Internal(
-              path = fullRelativePath,
-              root = root.toDto(),
-          )
-      is AppManagedPathModel.Dual ->
-          StoragePathDto.Dual(
-              path = fullRelativePath,
-              sharedRoot = sharedRoot.toDto(),
-              internalRoot = internalRoot.toDto(),
-          )
-    }
-
-fun StoragePathDto.toDomain(): AppManagedPathModel =
-    when (this) {
-      is StoragePathDto.Shared ->
-          AppManagedPathModel.Shared(
-              fullRelativePath = path,
-              root = root.toDomain(),
-          )
-      is StoragePathDto.Internal ->
-          AppManagedPathModel.Internal(
-              fullRelativePath = path,
-              root = root.toDomain(),
-          )
-      is StoragePathDto.Dual ->
-          AppManagedPathModel.Dual(
-              fullRelativePath = path,
-              sharedRoot = sharedRoot.toDomain(),
-              internalRoot = internalRoot.toDomain(),
-          )
-    }
-
-// ==================== StoragePathModel.Shared <-> StoragePathDto.Shared ====================
-
-fun AppManagedPathModel.Shared.toDto(): StoragePathDto.Shared =
-    StoragePathDto.Shared(
-        path = fullRelativePath,
-        root = root.toDto(),
-    )
-
-fun StoragePathDto.Shared.toDomain(): AppManagedPathModel.Shared =
-    AppManagedPathModel.Shared(
-        fullRelativePath = path,
-        root = root.toDomain(),
-    )
-
-// ==================== StoragePathModel.Internal <-> StoragePathDto.Internal ====================
-
-fun AppManagedPathModel.Internal.toDto(): StoragePathDto.Internal =
-    StoragePathDto.Internal(
-        path = fullRelativePath,
-        root = root.toDto(),
-    )
-
-fun StoragePathDto.Internal.toDomain(): AppManagedPathModel.Internal =
-    AppManagedPathModel.Internal(
-        fullRelativePath = path,
-        root = root.toDomain(),
-    )
-
-// ============= Fine-grained level ==========
-
-fun SharedStorageRootSource.toDto(): SharedRootDto =
-    when (this) {
-      is SharedStorageRootSource.Direct -> SharedRootDto.Direct(uri = uriStr.value)
-      is SharedStorageRootSource.LookupByUser -> SharedRootDto.LookupByUser(userId = userId.value)
-    }
-
-fun SharedRootDto.toDomain(): SharedStorageRootSource =
-    when (this) {
-      is SharedRootDto.Direct -> SharedStorageRootSource.Direct(uriStr = UriStr(uri))
-      is SharedRootDto.LookupByUser -> SharedStorageRootSource.LookupByUser(userId = UserId(userId))
-    }
-
-fun InternalStorageRootSource.toDto(): InternalRootDto =
-    when (this) {
-      InternalStorageRootSource.Persistent -> InternalRootDto.Persistent
-      InternalStorageRootSource.Cache -> InternalRootDto.Cache
-    }
-
-fun InternalRootDto.toDomain(): InternalStorageRootSource =
-    when (this) {
-      InternalRootDto.Persistent -> InternalStorageRootSource.Persistent
-      InternalRootDto.Cache -> InternalStorageRootSource.Cache
-    }
+fun AppManagedPathModel.toDto(): AppManagedPathDto = AppManagedPathDto.fromDomain(this)

@@ -9,9 +9,9 @@ import top.fseasy.imlog.domain.port.LocalizedTimeFormatter
 import top.fseasy.imlog.domain.port.ResourceProvider
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.usecase.InitializeSharedStorageRootUseCase
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
-import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 
 /** Build Singleton usecase for data/ui layer injection */
 @Module

@@ -7,72 +7,69 @@ import androidx.concurrent.futures.await
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.inspector.MetadataRetriever
+import java.io.File
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.microseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import top.fseasy.imlog.data.util.io.toFileProviderUriOrThrow
-import java.io.File
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.microseconds
-
-data class VideoDimension(
-    val duration: Duration,
-    val width: Int,
-    val height: Int,
-)
+import top.fseasy.imlog.domain.model.message.VideoStreamInfo
 
 object VideoUtil {
 
   /**
-   * Transform file to FileProvider Uri and then use Media3-inspector to retrieve video metadata
+   * 使用 Media3 [MetadataRetriever] 读取本地视频文件宽高与时长（已根据 rotationDegrees 校正竖屏宽高）。
    *
-   * Run in IO threads.
+   * Main-thread safe: 内部已切至 [Dispatchers.IO]。
    *
    * @throws CancellationException
    */
-  suspend fun readDimensionOrNull(context: Context, file: File): VideoDimension? =
-      readDimensionOrNull(context, file.toFileProviderUriOrThrow(context))
+  suspend fun readDimensionOrNull(context: Context, file: File): VideoStreamInfo? {
+    if (!file.exists()) return null
+    return readDimensionOrNull(context, Uri.fromFile(file))
+  }
 
   /**
-   * Use Media3-inspector to retrieve video metadata
+   * 使用 Media3 [MetadataRetriever] 读取视频宽高与时长（已根据 rotationDegrees 校正竖屏宽高）。
    *
-   * Run in IO threads.
+   * Main-thread safe: 内部已切至 [Dispatchers.IO]。
    *
    * @throws CancellationException
    */
   @OptIn(UnstableApi::class)
-  suspend fun readDimensionOrNull(context: Context, uri: Uri): VideoDimension? {
-    return withContext(Dispatchers.IO) {
-      try {
-        val mediaItem = MediaItem.fromUri(uri)
-        MetadataRetriever.Builder(context, mediaItem).build().use { retriever ->
-          // 2. .await() transform ListenableFuture to suspend
-          val durationUs = retriever.retrieveDurationUs().await()
-          val trackGroups = retriever.retrieveTrackGroups().await()
+  suspend fun readDimensionOrNull(context: Context, uri: Uri): VideoStreamInfo? =
+      withContext(Dispatchers.IO) {
+        try {
+          val mediaItem = MediaItem.fromUri(uri)
+          MetadataRetriever.Builder(context, mediaItem).build().use { retriever ->
+            val durationUs = retriever.retrieveDurationUs().await()
+            val trackGroups = retriever.retrieveTrackGroups().await()
 
-          // 3. get w, h from TrackGroup
-          var width = 0
-          var height = 0
-          for (i in 0 until trackGroups.length) {
-            val trackGroup = trackGroups.get(i)
-            for (j in 0 until trackGroup.length) {
-              val format = trackGroup.getFormat(j)
-              if (format.height > 0 && format.width > 0) {
-                width = format.width
-                height = format.height
-                break
+            var width = 0
+            var height = 0
+            loop@ for (i in 0 until trackGroups.length) {
+              val trackGroup = trackGroups.get(i)
+              for (j in 0 until trackGroup.length) {
+                val format = trackGroup.getFormat(j)
+                if (format.height > 0 && format.width > 0) {
+                  val rotated = format.rotationDegrees == 90 || format.rotationDegrees == 270
+                  width = if (rotated) format.height else format.width
+                  height = if (rotated) format.width else format.height
+                  break@loop
+                }
               }
             }
+
+            // 防止 durationUs 为 C.TIME_UNSET（负数）导致写出负时长
+            val duration = if (durationUs > 0L) durationUs.microseconds else Duration.ZERO
+            VideoStreamInfo(duration = duration, width = width, height = height)
           }
-          VideoDimension(durationUs.microseconds, width, height)
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          Timber.e(e, "Failed to extract video metadata with Media3 MetadataRetriever: $uri")
+          null
         }
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        Timber.e(e, "Failed to extract metadata with Media3 MetadataRetriever")
-        null
       }
-    }
-  }
 }

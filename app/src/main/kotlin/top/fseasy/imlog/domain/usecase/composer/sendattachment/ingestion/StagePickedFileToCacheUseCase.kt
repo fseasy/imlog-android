@@ -12,7 +12,7 @@ import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 
 class StagePickedFileToCacheUseCase
 @Inject

@@ -5,6 +5,7 @@ import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 sealed interface MessageContent {
+  val type: MessageType // 用来和 MessageType 内部的继承关系绑定，防止那边改了这边忘了；不增加内存消耗
 
   /**
    * NOTE:
@@ -19,6 +20,7 @@ sealed interface MessageContent {
    * 3. 除了 displayName, 所有的 metadata 都是 nullable —— 和 db 对齐，让 ui 层去决定渲染逻辑，而不要在中间层拦截！
    */
   sealed interface WithDimension : MessageContent {
+    override val type: MessageType.WithDimension
     /**
      * It can be null in following condition:
      * 1. thumbnail generate failed
@@ -32,17 +34,25 @@ sealed interface MessageContent {
   }
 
   sealed interface Playable : MessageContent {
+    override val type: MessageType.Playable
+
     val duration: Duration?
     val waveform: Waveform?
   }
 
-  data class Text(val text: String) : MessageContent
+  data class Text(val text: String) : MessageContent {
+    override val type: MessageType.Text
+      get() = MessageType.Text
+  }
 
   data class Image(
       override val thumbnailPath: AppManagedPathModel?,
       override val width: Int?,
       override val height: Int?,
-  ) : WithDimension
+  ) : WithDimension {
+    override val type: MessageType.Image
+      get() = MessageType.Image
+  }
 
   data class Video(
       override val thumbnailPath: AppManagedPathModel?,
@@ -50,25 +60,37 @@ sealed interface MessageContent {
       override val height: Int?,
       override val duration: Duration?,
       override val waveform: Waveform?,
-  ) : WithDimension, Playable
+  ) : WithDimension, Playable {
+    override val type: MessageType.Video
+      get() = MessageType.Video
+  }
 
   data class Voice(
       override val duration: Duration?,
       override val waveform: Waveform?,
-  ) : Playable
+  ) : Playable {
+    override val type: MessageType.Voice
+      get() = MessageType.Voice
+  }
 
   data class Audio(
       val displayFilename: LoadedDisplayName,
       val mimeType: String?,
       override val duration: Duration?,
       override val waveform: Waveform?,
-  ) : Playable
+  ) : Playable {
+    override val type: MessageType.Audio
+      get() = MessageType.Audio
+  }
 
   data class GenericFile(
       val displayFilename: LoadedDisplayName,
       val mimeType: String?,
       val fileByteSize: Long?,
-  ) : MessageContent
+  ) : MessageContent {
+    override val type: MessageType.GenericFile
+      get() = MessageType.GenericFile
+  }
 }
 
 fun MessageContent.WithDimension.aspectRatioOrNull(): Float? {

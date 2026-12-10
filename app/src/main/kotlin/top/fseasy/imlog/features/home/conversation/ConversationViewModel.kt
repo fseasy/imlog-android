@@ -25,7 +25,7 @@ import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.repository.TopicRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposerUiStateHolder
 

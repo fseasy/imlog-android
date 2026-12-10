@@ -10,7 +10,7 @@ import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
-import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
+import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.repository.DbRunner
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
@@ -25,7 +25,7 @@ data class PendingAttachmentInitItem(
   val sourcePath: AttachmentInitialSourcePath,
   val messageTimestamp: Instant,
   val messageType: MessageType.Attachment,
-  val indexMetadata: PartialAttachmentMetadata,
+  val metadataSnapshot: AttachmentMetadataSnapshot,
   val waveform: Waveform? = null,
 )
 
@@ -66,7 +66,7 @@ constructor(
             senderId = senderId,
             type = item.messageType,
             createdAt = item.messageTimestamp,
-            metadata = item.indexMetadata,
+            metadata = item.metadataSnapshot,
             waveform = item.waveform,
             quotedMessageId = null,
           )

@@ -10,7 +10,7 @@ import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.AttachmentProcessingStep
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
 
 private const val DEFAULT_MIME_TYPE = "application/octet-stream"
 

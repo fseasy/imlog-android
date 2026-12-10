@@ -12,7 +12,7 @@ import top.fseasy.imlog.domain.port.ResourceProvider
 import top.fseasy.imlog.domain.port.StringConstantId
 import top.fseasy.imlog.domain.port.StringResId
 import top.fseasy.imlog.domain.repository.StorageRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
 
 class InitializeSharedStorageRootUseCase(
     private val resourceProvider: ResourceProvider,

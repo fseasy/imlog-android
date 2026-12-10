@@ -14,16 +14,19 @@ import timber.log.Timber
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.StageResult
+import top.fseasy.imlog.domain.port.ResourceProvider
+import top.fseasy.imlog.domain.port.StringResId
 import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
 import top.fseasy.imlog.domain.repository.StorageRepository
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.AttachmentInitialSourcePath
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CleanupUseCase
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.CopyFileAndUpdateDbUseCase
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.InitializeAttachmentMessagesUseCase
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.InitializedAttachmentRecord
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.stage.PendingAttachmentInitItem
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.AttachmentInitialSourcePath
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.InitializeAttachmentMessagesUseCase
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.InitializedAttachmentRecord
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.PendingAttachmentInitItem
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.StagePickedFileToCacheUseCase
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.taskstate.MarkAttachmentTaskFailedUseCase
 
 private const val RESOLVE_METADATA_CONCURRENCY = 4
 private const val COPY_TO_CACHE_CONCURRENCY = 2
@@ -42,9 +45,10 @@ data class SendPickedAttachmentsResult(
 class SendPickedAttachmentsUseCase(
     private val storageRepository: StorageRepository,
     private val initializeAttachmentMessagesUseCase: InitializeAttachmentMessagesUseCase,
-    private val copyFileAndUpdateDbUseCase: CopyFileAndUpdateDbUseCase,
-    private val cleanupUseCase: CleanupUseCase,
+    private val stagePickedFileToCacheUseCase: StagePickedFileToCacheUseCase,
+    private val markAttachmentTaskFailedUseCase: MarkAttachmentTaskFailedUseCase,
     private val backgroundTaskRunner: BackgroundTaskRunner,
+    private val resourceProvider: ResourceProvider,
     private val applicationScope: CoroutineScope,
 ) {
 
@@ -124,7 +128,7 @@ class SendPickedAttachmentsUseCase(
       input: PickedAttachmentInput,
       messageTimestamp: Instant,
   ): PendingAttachmentInitItem? {
-    val metadata =
+    val queriedMetadata =
         storageRepository.queryIndexMetadataOrNull(input.uriStr)
             ?: run {
               Timber.w("Failed to resolve metadata as uri is invalid: ${input.uriStr}")
@@ -134,15 +138,30 @@ class SendPickedAttachmentsUseCase(
     val finalMessageType =
         when (val hint = input.hintMessageType) {
           null,
-          MessageType.GenericFile -> metadata.mimeType.mimeTypeToMessageType()
+          MessageType.GenericFile -> queriedMetadata.mimeType.mimeTypeToMessageType()
           else -> hint
         }
+
+    val resolvedDisplayName =
+        queriedMetadata.displayName?.takeIf(String::isNotBlank)
+            ?: buildFallbackDisplayName(
+                type = finalMessageType,
+                mimeType = queriedMetadata.mimeType,
+            )
 
     return PendingAttachmentInitItem(
         sourcePath = AttachmentInitialSourcePath.ExternalPicked(input.uriStr),
         messageTimestamp = messageTimestamp,
         messageType = finalMessageType,
-        indexMetadata = metadata,
+        metadataSnapshot =
+            AttachmentMetadataSnapshot(
+                displayName = resolvedDisplayName,
+                fileSize = queriedMetadata.fileSize,
+                mimeType = queriedMetadata.mimeType,
+                width = queriedMetadata.width,
+                height = queriedMetadata.height,
+                duration = queriedMetadata.duration,
+            ),
     )
   }
 
@@ -158,12 +177,12 @@ class SendPickedAttachmentsUseCase(
       return
     }
     val result =
-        copyFileAndUpdateDbUseCase.copyExternalToInternalCache(
+        stagePickedFileToCacheUseCase(
             messageId = record.messageId,
             userId = userId,
             srcUriStr = srcUriStr,
             messageTimestamp = record.item.messageTimestamp,
-            originalDisplayName = record.item.indexMetadata.displayName,
+            originalDisplayName = record.item.metadataSnapshot.displayName,
         )
 
     when (result) {
@@ -171,13 +190,30 @@ class SendPickedAttachmentsUseCase(
         backgroundTaskRunner.scheduleAttachmentProcessing(record.messageId)
       }
       is StageResult.Failure -> {
-        cleanupUseCase.onFailure(
+        markAttachmentTaskFailedUseCase(
             messageId = record.messageId,
             stage = result.stage,
             errorUserRetryable = result.retryable,
         )
       }
     }
+  }
+
+  private fun buildFallbackDisplayName(
+      type: MessageType.Attachment,
+      mimeType: String?,
+  ): String {
+    val baseNameRes =
+        when (type) {
+          MessageType.Image -> StringResId.DefaultImageFilename
+          MessageType.Video -> StringResId.DefaultVideoFilename
+          MessageType.Audio,
+          MessageType.Voice -> StringResId.DefaultAudioFilename
+          MessageType.GenericFile -> StringResId.DefaultGenericFilename
+        }
+    val baseName = resourceProvider.getString(baseNameRes)
+    val ext = mimeType.mimeTypeToExtensionOrNull()
+    return if (ext != null) "$baseName.$ext" else baseName
   }
 }
 
@@ -187,3 +223,36 @@ fun String?.mimeTypeToMessageType(): MessageType.Attachment =
     else if (startsWith("video")) MessageType.Video
     else if (startsWith("audio")) MessageType.Audio
     else if (startsWith("image")) MessageType.Image else MessageType.GenericFile
+
+/** 纯 KMP 常见 MIME -> 扩展名映射（不依赖 Android MimeTypeMap） */
+fun String?.mimeTypeToExtensionOrNull(): String? {
+  val normalized = this?.substringBefore(';')?.trim()?.lowercase() ?: return null
+  return when (normalized) {
+    "image/jpeg",
+    "image/jpg" -> "jpg"
+    "image/png" -> "png"
+    "image/webp" -> "webp"
+    "image/gif" -> "gif"
+    "image/heic" -> "heic"
+    "image/heif" -> "heif"
+    "image/avif" -> "avif"
+    "image/bmp" -> "bmp"
+    "video/mp4" -> "mp4"
+    "video/webm" -> "webm"
+    "video/x-matroska" -> "mkv"
+    "video/3gpp" -> "3gp"
+    "video/quicktime" -> "mov"
+    "audio/mp4",
+    "audio/mp4a-latm" -> "m4a"
+    "audio/aac" -> "aac"
+    "audio/mpeg" -> "mp3"
+    "audio/wav",
+    "audio/x-wav" -> "wav"
+    "audio/flac" -> "flac"
+    "audio/ogg" -> "ogg"
+    "application/pdf" -> "pdf"
+    "application/zip" -> "zip"
+    "text/plain" -> "txt"
+    else -> null
+  }
+}

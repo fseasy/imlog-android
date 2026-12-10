@@ -28,17 +28,28 @@ fun MessageType.toMessageAttachmentType() =
  *
  * 1. 对外部选择的文件，需要先快速查一下本地 db 索引来获取基础信息，返回的就是这个 【第一次用】
  *
- *    这里保证一定给出 displayName! 因为只有这个阶段它才能拿到 displayName —— copy 到
- *    internal 后就拿不到了； 而其他字段可以在 internal file 上再慢慢补全。
+ *    这里保证一定给出 displayName! 因为只有这个阶段它才能拿到 displayName —— copy 到 internal 后就拿不到了； 而其他字段可以在 internal
+ *    file 上再慢慢补全。
  * 2. 后台处理时，查 db 返回的 Task 信息中，使用这个
  */
-data class PartialAttachmentMetadata(
+data class AttachmentMetadataSnapshot(
     val displayName: String,
-    val fileSize: Long?,
-    val mimeType: String?,
+    val fileSize: Long? = null,
+    val mimeType: String? = null,
     val width: Int? = null,
     val height: Int? = null,
     val duration: Duration? = null,
+)
+
+data class MediaDimension(
+    val width: Int,
+    val height: Int,
+)
+
+data class VideoStreamInfo(
+    val width: Int,
+    val height: Int,
+    val duration: Duration,
 )
 
 sealed interface AttachmentMetadata {

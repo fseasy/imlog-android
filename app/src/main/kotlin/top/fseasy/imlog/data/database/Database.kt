@@ -3,12 +3,13 @@ package top.fseasy.imlog.data.database
 import android.content.Context
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import top.fseasy.imlog.data.commonmain.database.AppManagedInternalPathColumnAdapter
+import top.fseasy.imlog.data.commonmain.database.AppManagedSharedPathColumnAdapter
 import top.fseasy.imlog.data.commonmain.database.durationAdapter
 import top.fseasy.imlog.data.commonmain.database.instantAdapter
 import top.fseasy.imlog.data.commonmain.database.intAdapter
 import top.fseasy.imlog.data.commonmain.database.messageIdAdapter
 import top.fseasy.imlog.data.commonmain.database.messageTypeAdapter
-import top.fseasy.imlog.data.commonmain.database.storageInternalPathAdapter
 import top.fseasy.imlog.data.commonmain.database.topicAvatarModelAdapter
 import top.fseasy.imlog.data.commonmain.database.topicIdAdapter
 import top.fseasy.imlog.data.commonmain.database.topicMemberRoleAdapter
@@ -58,7 +59,8 @@ fun createSqlDelightDb(context: Context): SqlDelightDb {
 
                 override fun onOpen(db: SupportSQLiteDatabase) {
                   super.onOpen(db)
-                  // 2. 外键约束：保留在 onOpen 中可以避免迁移建表/删表时被外键约束拦截
+                  // 2. 外键约束：保留在 onOpen 中可以避免迁移建表/删表时被外键约束拦截.
+                  // 一定要在 open 时才开，不然可能触发级联删除……
                   db.setForeignKeyConstraintsEnabled(true)
                 }
               },
@@ -78,6 +80,8 @@ fun createSqlDelightDb(context: Context): SqlDelightDb {
               created_atAdapter = instantAdapter,
               durationAdapter = durationAdapter,
               attributes_updated_atAdapter = instantAdapter,
+              file_pathAdapter = AppManagedSharedPathColumnAdapter,
+              thumbnail_pathAdapter = AppManagedInternalPathColumnAdapter,
           ),
       topic_message_stateAdapter =
           TopicMessageStateAdapter(
@@ -109,7 +113,7 @@ fun createSqlDelightDb(context: Context): SqlDelightDb {
           AttachmentProcessingTaskStatesAdapter(
               message_idAdapter = messageIdAdapter,
               external_picked_uristrAdapter = uriStrAdapter,
-              internal_cached_filepathAdapter = storageInternalPathAdapter,
+              internal_cached_filepathAdapter = AppManagedInternalPathColumnAdapter,
               task_tart_timeAdapter = instantAdapter,
           ),
       user_preferenceAdapter = UserPreferenceAdapter(user_idAdapter = userIdAdapter),

@@ -10,7 +10,7 @@ import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
 import top.fseasy.imlog.domain.model.VoiceDraftDetail
-import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 
 @Serializable
 data class VoiceDraftDetailEntity(

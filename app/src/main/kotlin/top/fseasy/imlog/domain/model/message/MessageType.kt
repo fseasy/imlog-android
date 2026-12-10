@@ -18,23 +18,35 @@ sealed interface MessageType {
     }
   }
 
+  sealed interface WithDimension : Attachment {
+    companion object {
+      val entries: List<WithDimension> by lazy { listOf(Image, Video) }
+    }
+  }
+
+  sealed interface Playable : Attachment {
+    companion object {
+      val entries: List<Playable> by lazy { listOf(Video, Audio, Voice) }
+    }
+  }
+
   data object Text : MessageType {
     override val value: String = "text"
   }
 
-  data object Image : Attachment {
+  data object Image : WithDimension {
     override val value: String = "image"
   }
 
-  data object Video : Attachment {
+  data object Video : WithDimension, Playable {
     override val value: String = "video"
   }
 
-  data object Audio : Attachment {
+  data object Audio : Playable {
     override val value: String = "audio"
   }
 
-  data object Voice : Attachment {
+  data object Voice : Playable {
     override val value: String = "voice"
   }
 

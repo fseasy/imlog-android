@@ -37,10 +37,11 @@ import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.CopiedStorageFile
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.message.AudioMetadata
-import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
+import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.GenericFileMetadata
 import top.fseasy.imlog.domain.model.message.ImageMetadata
 import top.fseasy.imlog.domain.model.message.VideoMetadata
+import top.fseasy.imlog.domain.repository.QueriedFileIndexMetadata
 import top.fseasy.imlog.domain.repository.SetupSharedStorageRootResult
 import top.fseasy.imlog.domain.repository.StorageRepository
 
@@ -114,9 +115,9 @@ internal constructor(
    * Main-thread safe: 内部已切至 [Dispatchers.IO]。
    *
    * @throws CancellationException 协程被取消时原样抛出。
-   * @return Uri 无效则返回 null, 否则返回 [PartialAttachmentMetadata]
+   * @return Uri 无效则返回 null, 否则返回 [QueriedFileIndexMetadata]
    */
-  override suspend fun queryIndexMetadataOrNull(uriStr: UriStr): PartialAttachmentMetadata? {
+  override suspend fun queryIndexMetadataOrNull(uriStr: UriStr): QueriedFileIndexMetadata? {
     val uri = uriStr.toSupportedUriOrNull() ?: return null
     return metadataResolver.queryIndexOnly(uri)
   }

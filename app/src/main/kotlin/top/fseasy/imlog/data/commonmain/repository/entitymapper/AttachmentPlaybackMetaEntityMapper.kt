@@ -3,7 +3,7 @@ package top.fseasy.imlog.data.commonmain.repository.entitymapper
 import top.fseasy.imlog.domain.media.AttachmentFile
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.sqldelight.GetAttachmentPlaybackMeta as AttachmentPlaybackMetaEntity
 
 fun AttachmentPlaybackMetaEntity.toDomain(

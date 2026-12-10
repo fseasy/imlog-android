@@ -1,0 +1,92 @@
+import top.fseasy.imlog.domain.media.audio.Waveform;
+import top.fseasy.imlog.domain.model.AppManagedPathModel;
+import top.fseasy.imlog.domain.model.TopicId;
+import top.fseasy.imlog.domain.model.UserId;
+import top.fseasy.imlog.domain.model.message.MessageId;
+import top.fseasy.imlog.domain.model.message.MessageType;
+
+-- 1. 按 messages.sq 最终结构创建新表（去掉了 raw_filename 和 thumbnail_filename）
+CREATE TABLE messages_new (
+    id TEXT AS MessageId NOT NULL PRIMARY KEY,
+    topic_id TEXT AS TopicId NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+    sender_id TEXT AS UserId NOT NULL,
+    type TEXT AS MessageType NOT NULL,
+    quoted_message_id TEXT AS MessageId,
+    text TEXT,
+    created_at INTEGER AS kotlin.time.Instant NOT NULL,
+    mime_type TEXT,
+    width INTEGER AS kotlin.Int,
+    height INTEGER AS kotlin.Int,
+    duration INTEGER AS kotlin.time.Duration,
+    file_size INTEGER,
+    display_filename TEXT,
+    file_path TEXT AS AppManagedPathModel.Shared,
+    thumbnail_path TEXT AS AppManagedPathModel.Internal,
+    attributes_updated_at INTEGER AS kotlin.time.Instant NOT NULL,
+    is_deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    waveform BLOB AS Waveform
+);
+
+-- 2. 从旧表迁移数据（AfterVersion(2) 已经把值填进了 file_path 和 thumbnail_path）
+INSERT INTO messages_new (
+    id,
+    topic_id,
+    sender_id,
+    type,
+    quoted_message_id,
+    text,
+    created_at,
+    mime_type,
+    width,
+    height,
+    duration,
+    file_size,
+    display_filename,
+    file_path,
+    thumbnail_path,
+    attributes_updated_at,
+    is_deleted,
+    waveform
+)
+SELECT
+    id,
+    topic_id,
+    sender_id,
+    type,
+    quoted_message_id,
+    text,
+    created_at,
+    mime_type,
+    width,
+    height,
+    duration,
+    file_size,
+    display_filename,
+    file_path,
+    thumbnail_path,
+    attributes_updated_at,
+    is_deleted,
+    waveform
+FROM messages;
+
+-- 3. 删旧表并重命名
+DROP TABLE messages;
+ALTER TABLE messages_new RENAME TO messages;
+
+-- 重建索引
+CREATE INDEX IF NOT EXISTS idx_messages_sender_created ON messages(sender_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_messages_quoted_id
+ON messages(quoted_message_id)
+WHERE quoted_message_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_messages_topic_created
+ON messages(topic_id, created_at DESC, id DESC)
+WHERE is_deleted = 0;
+
+CREATE INDEX IF NOT EXISTS idx_messages_file_path
+ON messages(file_path)
+WHERE file_path IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_messages_thumbnail_path
+ON messages(thumbnail_path)
+WHERE thumbnail_path IS NOT NULL;

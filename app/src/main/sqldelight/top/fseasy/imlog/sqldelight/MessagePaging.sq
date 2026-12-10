@@ -20,7 +20,7 @@ SELECT
     quoted_messages.display_filename AS quoted_attachment_display_filename,
     quoted_messages.mime_type AS quoted_attachment_mime_type,
     quoted_messages.duration AS quoted_attachment_duration,
-    quoted_messages.thumbnail_filename AS quoted_attachment_thumbnail_filename,
+    quoted_messages.thumbnail_path AS quoted_attachment_thumbnail_path,
     quoted_messages.created_at AS quoted_created_at,
     -- quoted message user info (id + extra)
     quoted_messages.sender_id AS quoted_sender_id, -- use messages'id to handle user-delete condition
@@ -29,8 +29,8 @@ SELECT
     m.display_filename AS attachment_display_filename,
     processing.external_picked_uristr AS attachment_external_uristr,
     processing.internal_cached_filepath AS attachment_internal_cache_filepath,
-    m.raw_filename AS attachment_stored_filename,
-    m.thumbnail_filename AS attachment_thumbnail_filename,
+    m.file_path AS attachment_stored_filepath,
+    m.thumbnail_path AS attachment_thumbnail_path,
     processing.error_stage AS attachment_processing_error_stage,
     processing.error_user_retryable AS attachment_processing_error_user_retryable,
     m.width AS attachment_width,

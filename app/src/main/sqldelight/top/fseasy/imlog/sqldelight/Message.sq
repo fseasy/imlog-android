@@ -35,8 +35,8 @@ CREATE TABLE messages (
     file_size INTEGER, -- ui element, in bytes
     display_filename TEXT, -- ui element / for download/share
     --   -> class 2: loading source candidates
-    raw_filename TEXT, -- only store the file name. Absolute path is dynamically calculated and deterministic.
-    thumbnail_filename TEXT,
+    file_path TEXT AS AppManagedPathModel.Shared,
+    thumbnail_path TEXT AS AppManagedPathModel.Internal,
     --   -> class 3: if raw_filename and thumbnail_name all are null, go to the table
     --               `message_file_processing_states` to get the processing file info.
     --               intended for 2-phase query.
@@ -58,6 +58,15 @@ CREATE INDEX IF NOT EXISTS idx_messages_topic_created
 ON messages(topic_id, created_at DESC, id DESC)
 WHERE is_deleted = 0;
 
+-- 下面 2 个是为了 扫描待移除的文件！这里不要排除 is_deleted=0 因为就是要基于这个来判断！
+CREATE INDEX IF NOT EXISTS idx_messages_file_path
+ON messages(file_path)
+WHERE file_path IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_messages_thumbnail_path
+ON messages(thumbnail_path)
+WHERE thumbnail_path IS NOT NULL;
+
 -- A table used to support Message Showup during processing media of the message
 -- the row will be deleted once media was processed done.
 CREATE TABLE message_attachment_processing_task_states (
@@ -78,15 +87,11 @@ insertMessage:
 INSERT INTO messages
 VALUES ?;
 
-getMessageRawFileStorageKey:
-SELECT raw_filename, created_at
-FROM messages
-WHERE id = :messageId;
 
 getAttachmentPlaybackMeta:
 SELECT
     m.created_at, m.topic_id, m.duration, m.mime_type,
-    m.raw_filename,
+    m.file_path,
     processing.external_picked_uristr,
     processing.internal_cached_filepath
 FROM messages m
@@ -96,7 +101,7 @@ WHERE id = :messageId;
 getAttachmentPathSnapshot:
 SELECT
     m.created_at, m.topic_id,
-    m.raw_filename,
+    m.file_path,
     processing.external_picked_uristr,
     processing.internal_cached_filepath
 FROM messages m
@@ -106,24 +111,36 @@ WHERE id = :messageId;
 getAttachmentMimeTypeSnapshot:
 SELECT
     m.created_at, m.topic_id, m.mime_type,
-    m.raw_filename,
+    m.file_path,
     processing.external_picked_uristr,
     processing.internal_cached_filepath
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
 WHERE id = :messageId;
 
-updateMessageRawFilename:
+updateMessageFilePath:
 UPDATE messages
 SET
-    raw_filename = :filename
+    file_path = :file_path
 WHERE id = :messageId;
 
-updateMessageThumbnailFilename:
+updateMessageThumbnailPath:
 UPDATE messages
 SET
-    thumbnail_filename = :filename
+    thumbnail_path = :thumbnailPath
+WHERE id = :messageId;
+
+updateAttachmentMetadata:
+UPDATE messages
+SET
+    mime_type = :mimeType,
+    file_size = :fileSize,
+    width = :width,
+    height = :height,
+    duration = :duration,
+    attributes_updated_at = :attributesUpdatedAt
 WHERE id = :messageId;
 
 deleteMessageLogical:
 UPDATE messages SET is_deleted = 1 WHERE id = ?;
+

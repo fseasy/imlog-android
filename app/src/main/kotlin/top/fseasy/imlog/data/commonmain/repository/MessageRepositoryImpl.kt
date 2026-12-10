@@ -13,23 +13,25 @@ import kotlinx.coroutines.flow.map
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.repository.entitymapper.toDomain
 import top.fseasy.imlog.domain.media.AttachmentFile
+import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
+import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
 import top.fseasy.imlog.domain.repository.AttachmentMimeTypeMeta
 import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states as AttachmentProcessingTaskStateEntity
 import top.fseasy.imlog.sqldelight.Messages as MessageEntity
 import top.fseasy.imlog.sqldelight.SqlDelightDb
+import kotlin.time.Duration
 
 class MessageRepositoryImpl(
     private val database: SqlDelightDb,
@@ -161,7 +163,8 @@ class MessageRepositoryImpl(
     type: MessageType,
     quotedMessageId: MessageId?,
     createdAt: Instant,
-    metadata: PartialAttachmentMetadata,
+    metadata: AttachmentMetadataSnapshot,
+    waveform: Waveform?,
   ): MessageId {
     val initialMessage =
         createInitialAttachmentMessageEntity(
@@ -171,6 +174,7 @@ class MessageRepositoryImpl(
             quotedMessageId = quotedMessageId,
             createdAt = createdAt,
             metadata = metadata,
+            waveform = waveform,
         )
     database.messageQueries.insertMessage(initialMessage)
     return initialMessage.id
@@ -247,9 +251,9 @@ class MessageRepositoryImpl(
             .value > 0L
       }
 
-  override suspend fun setAttachmentMessageThumbnailFilename(
+  override suspend fun setAttachmentThumbnailPath(
       messageId: MessageId,
-      filename: String?,
+      path: AppManagedPathModel.Internal
   ): Boolean =
       dbRunner.write(DbRetryModel.TransientError) {
         database.messageQueries
@@ -259,6 +263,28 @@ class MessageRepositoryImpl(
             )
             .value > 0L
       }
+
+  override suspend fun updateAttachmentMetadata(
+    messageId: MessageId,
+    mimeType: String?,
+    fileSize: Long?,
+    width: Int?,
+    height: Int?,
+    duration: Duration?,
+    attributesUpdatedAt: Instant,
+  ) {
+    dbRunner.write {
+      database.messageQueries.updateAttachmentMetadata(
+        mimeType = mimeType,
+        fileSize = fileSize,
+        width = width,
+        height = height,
+        duration = duration,
+        attributesUpdatedAt = attributesUpdatedAt,
+        messageId = messageId,
+      )
+    }
+  }
 
   override suspend fun setAttachmentProcessingTaskFail(
       messageId: MessageId,
@@ -290,7 +316,8 @@ class MessageRepositoryImpl(
     messageType: MessageType,
     quotedMessageId: MessageId?,
     createdAt: Instant,
-    metadata: PartialAttachmentMetadata,
+    metadata: AttachmentMetadataSnapshot,
+    waveform: Waveform?,
   ): MessageEntity {
     return MessageEntity(
         id = MessageId.random(),
@@ -310,7 +337,7 @@ class MessageRepositoryImpl(
         thumbnail_filename = null,
         attributes_updated_at = createdAt,
         is_deleted = false,
-        waveform = null,
+        waveform = waveform,
     )
   }
 

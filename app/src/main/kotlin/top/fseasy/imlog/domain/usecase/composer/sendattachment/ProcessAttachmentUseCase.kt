@@ -17,9 +17,7 @@ sealed interface ProcessAttachmentOutcome {
   data object PermanentFailure : ProcessAttachmentOutcome
 }
 
-class ProcessAttachmentUseCase
-@Inject
-constructor(
+class ProcessAttachmentUseCase(
   private val messageRepository: MessageRepository,
   private val pipelineFactory: AttachmentPipelineFactory,
   private val markAttachmentTaskFailedUseCase: MarkAttachmentTaskFailedUseCase,

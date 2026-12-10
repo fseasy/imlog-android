@@ -23,12 +23,12 @@ enum class InternalStorageRootSource {
  *
  * 职责：
  *
- * 1. app 自己管理的 path model. 由 [top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy] 在
- *    domain 层创建， data 层可将其转化为具体的平台相关 path.
+ * 1. app 自己管理的 path model. 由 [top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy] 在 domain
+ *    层创建， data 层可将其转化为具体的平台相关 path.
  *
  * 2. 除外部路径外，所有的路径，在 domain 层应该都用此 model 来表达！
  *
- * @see top.fseasy.imlog.domain.usecase.pathpolicy.StoragePathPolicy to know the storage choose
+ * @see top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy to know the storage choose
  *   reason
  * @see top.fseasy.imlog.data.mapper SharedPathMapper.kt
  */
@@ -42,7 +42,11 @@ sealed interface AppManagedPathModel {
    */
   data class Shared(
       override val fullRelativePath: List<String>,
-  ) : AppManagedPathModel
+  ) : AppManagedPathModel {
+    companion object {
+      val DbLoadedInvalidReplacement = Shared(listOf(".__db_loaded_invalid"))
+    }
+  }
 
   /** app 内部路径，不用做外部同步，仅内部使用——如 thumbnail */
   data class Internal(
@@ -54,7 +58,7 @@ sealed interface AppManagedPathModel {
       // To avoid wrap it with a Result<>, here we define an invalid replacement
       val DbLoadedInvalidReplacement =
           Internal(
-              fullRelativePath = listOf("__db_loaded_invalid"),
+              fullRelativePath = listOf(".__db_loaded_invalid"),
               root = InternalStorageRootSource.Cache,
           )
     }

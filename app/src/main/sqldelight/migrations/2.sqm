@@ -24,23 +24,8 @@ CREATE TABLE message_attachment_processing_task_states_new (
    error_user_retryable INTEGER AS kotlin.Boolean DEFAULT NULL
 );
 
--- 2. migrate data from old to new [基本不需要，因为 task 执行应该非常快，不太可能涉及数据迁移]
-INSERT INTO message_attachment_processing_task_states_new (
-    message_id,
-    external_picked_uristr,
-    internal_cached_filepath,
-    task_tart_time,
-    error_stage,
-    error_user_retryable
-)
-SELECT
-    message_id,
-    src_uri AS external_picked_uristr,
-    internal_cached_filename AS internal_cached_filepath,
-    task_tart_time,
-    error_stage,
-    error_user_retryable
-FROM message_attachment_processing_task_states;
+-- 2. migrate data from old to new => 直接删除，因为 task 执行应该非常快，不太可能涉及数据迁移]
+DELETE FROM message_attachment_processing_task_states;
 
 -- 3. drop old
 DROP TABLE message_attachment_processing_task_states;
@@ -81,10 +66,12 @@ ALTER TABLE tmp_topic_message_state RENAME TO topic_message_state;
 ---------
 -- table `messages` migration
 -- add waveform column
+-- add file_path, thumbnail_path for attachment path migration!
 -- directly alter table.
 ---------
 ALTER TABLE messages ADD COLUMN waveform BLOB;
-
+ALTER TABLE messages ADD COLUMN file_path TEXT;
+ALTER TABLE messages ADD COLUMN thumbnail_path TEXT;
 
 ---------
 -- table `user_preference` migration
@@ -100,14 +87,13 @@ SELECT user_id, theme_mode
 FROM user_preference;
 
 DROP TABLE user_preference;
-
+ALTER TABLE tmp_user_preference RENAME TO user_preference;
 
 ---------
 -- table `app_init_data` migration
 -- 1. remove  `storage_uri_selected` key
 -- 2. rename to `user_init_data`.
 ---------
-ALTER TABLE tmp_user_preference RENAME TO user_preference;
 CREATE TABLE tmp_user_init_data (
     user_id TEXT NOT NULL PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     first_topic_created INTEGER NOT NULL,

@@ -112,6 +112,10 @@
     <string name="term_image">Image</string>
     <string name="term_video">Video</string>
     <string name="term_file">File</string>
+    <string name="term_default_image_filename">Image</string>
+    <string name="term_default_video_filename">Video</string>
+    <string name="term_default_audio_filename">Audio</string>
+    <string name="term_default_generic_filename">File</string>
     <string name="term_failed_to_resolve_file">Failed to resolve file</string>
     <string name="prefix_open_file_by_chooser_with_name">Choose app to open \'%1$s\'</string>
     <string name="prefix_failed_to_resolve_file_with_name">Failed to resolve \'%1$s\'</string>

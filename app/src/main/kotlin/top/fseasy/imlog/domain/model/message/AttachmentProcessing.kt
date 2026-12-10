@@ -18,20 +18,21 @@ enum class AttachmentProcessingStage {
 }
 
 data class AttachmentProcessingTask(
-    val messageId: MessageId,
-    val userId: UserId,
-    val topicId: TopicId,
-    val messageTimestamp: Instant,
-    val messageType: MessageType.Attachment,
-    val fileMetadata: PartialAttachmentMetadata,
-    /** 外部挑选源文件（如 content://）；Voice 草稿为 null */
+  val messageId: MessageId,
+  val userId: UserId,
+  val topicId: TopicId,
+  val messageTimestamp: Instant,
+  val messageType: MessageType.Attachment,
+  val fileMetadata: AttachmentMetadataSnapshot,
+  /** 外部挑选源文件（如 content://）；Voice 草稿为 null */
     val externalPickedUriStr: UriStr?,
-    /** 已落盘的内部缓存相对路径；尚未拷贝完成时为 null */
+  /** 已落盘的内部缓存相对路径；尚未拷贝完成时为 null */
     val internalCachePath: AppManagedPathModel.Internal?,
-    /** 检查点：已生成缩略图文件名（用于重试时幂等跳过） */
+  /** 检查点：已生成缩略图文件名（用于重试时幂等跳过） */
     val thumbnailFilename: String?,
-    /** 检查点：已拷贝到共享存储的文件名（用于重试时幂等跳过） */
+  /** 检查点：已拷贝到共享存储的文件名（用于重试时幂等跳过） */
     val rawFilename: String?,
+  val lastErrorStage: AttachmentProcessingStage?,
 )
 
 sealed interface StageResult {

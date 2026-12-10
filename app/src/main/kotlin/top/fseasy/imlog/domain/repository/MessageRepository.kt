@@ -1,17 +1,19 @@
 package top.fseasy.imlog.domain.repository
 
 import androidx.paging.PagingData
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import top.fseasy.imlog.domain.media.AttachmentFile
-import top.fseasy.imlog.domain.model.Statistics
+import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
-import top.fseasy.imlog.domain.model.message.PartialAttachmentMetadata
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.message.MessageType
@@ -88,12 +90,13 @@ interface MessageRepository {
    * WRAP it in IO threads!
    */
   fun syncInsertInitialAttachmentMessage(
-    topicId: TopicId,
-    senderId: UserId,
-    type: MessageType,
-    quotedMessageId: MessageId?,
-    createdAt: Instant,
-    metadata: PartialAttachmentMetadata,
+      topicId: TopicId,
+      senderId: UserId,
+      type: MessageType,
+      quotedMessageId: MessageId?,
+      createdAt: Instant,
+      metadata: AttachmentMetadataSnapshot,
+      waveform: Waveform?,
   ): MessageId
 
   /**
@@ -102,10 +105,10 @@ interface MessageRepository {
    * Not main-thread safe. wrap it in IO threads
    */
   fun syncInsertInitialAttachmentProcessingTaskState(
-    messageId: MessageId,
-    externalPickedUriStr: UriStr?,
-    internalCachePath: AppManagedPathModel.Internal?,
-    taskStartTime: Instant,
+      messageId: MessageId,
+      externalPickedUriStr: UriStr?,
+      internalCachePath: AppManagedPathModel.Internal?,
+      taskStartTime: Instant,
   )
 
   /**
@@ -121,28 +124,37 @@ interface MessageRepository {
   ): Boolean
 
   suspend fun setAttachmentProcessingInternalCachePath(
-    messageId: MessageId,
-    cachePath: AppManagedPathModel.Internal,
+      messageId: MessageId,
+      cachePath: AppManagedPathModel.Internal,
   ): Boolean
 
   /** Voice ADTS -> M4A 后原子更新缓存路径与文件元数据（mimeType / displayName） */
   suspend fun updateVoiceRemuxedMetadataAndCachePath(
-    messageId: MessageId,
-    newCachePath: AppManagedPathModel.Internal,
-    newMimeType: String,
-    newDisplayName: String,
+      messageId: MessageId,
+      newCachePath: AppManagedPathModel.Internal,
+      newMimeType: String,
+      newDisplayName: String,
   ): Boolean
+
+  suspend fun updateAttachmentMetadata(
+      messageId: MessageId,
+      mimeType: String?,
+      fileSize: Long?,
+      width: Int?,
+      height: Int?,
+      duration: Duration?,
+      attributesUpdatedAt: Instant = Clock.System.now(),
+  )
 
   /**
    * run IN IO.
    *
-   * @param filename set to null to delete the filed in db
    * @return if set success (based on affected rows)
    * @throws Throwable
    */
-  suspend fun setAttachmentMessageThumbnailFilename(
+  suspend fun setAttachmentThumbnailPath(
       messageId: MessageId,
-      filename: String?,
+      path: AppManagedPathModel.Internal,
   ): Boolean
 
   /**

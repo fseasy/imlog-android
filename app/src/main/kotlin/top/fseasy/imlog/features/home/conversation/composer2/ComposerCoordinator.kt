@@ -25,7 +25,7 @@ import top.fseasy.imlog.domain.usecase.composer.SendTextMessageUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.PickedAttachmentInput
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendPickedAttachmentsUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendVoiceMessageUseCase
-import top.fseasy.imlog.domain.usecase.pathpolicy.VoiceDraftPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.features.home.conversation.ConversationUiEvent
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceComposerStateHolder
 

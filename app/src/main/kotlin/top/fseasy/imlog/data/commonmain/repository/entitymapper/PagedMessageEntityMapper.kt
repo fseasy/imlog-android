@@ -3,7 +3,6 @@ package top.fseasy.imlog.data.commonmain.repository.entitymapper
 import kotlin.time.Duration
 import kotlin.time.Instant
 import top.fseasy.imlog.data.media.metaresolver.MimeTypeUtils
-import top.fseasy.imlog.domain.media.audio.Waveform
 import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
@@ -17,7 +16,7 @@ import top.fseasy.imlog.domain.model.message.QuotedMessage
 import top.fseasy.imlog.domain.model.message.QuotedMessageContent
 import top.fseasy.imlog.domain.model.message.QuotedMessageSender
 import top.fseasy.imlog.domain.model.message.TimelineMessage
-import top.fseasy.imlog.domain.usecase.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.sqldelight.GetPagedMessages as PagedMessageEntity
 
 fun PagedMessageEntity.toDomain(

@@ -17,7 +17,7 @@ enum class TopicPresetAvatar : PresetAvatar {
 }
 
 sealed interface AvatarModel<out T : PresetAvatar> {
-  data class StorageFile(val name: String) : AvatarModel<Nothing>
+  data class StorageFile(val path: AppManagedPathModel.Internal) : AvatarModel<Nothing>
 
   data class Preset<T : PresetAvatar>(val value: T) : AvatarModel<T> {
     companion object {
