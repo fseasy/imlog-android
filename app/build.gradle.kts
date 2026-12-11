@@ -133,6 +133,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.datetime)
   implementation(libs.kotlinx.serialization.json)
+  implementation(libs.kermit)
   implementation(libs.sqldelight.android)
   implementation(libs.sqldelight.coroutines)
   implementation(libs.sqldelight.paging3)
@@ -152,6 +153,9 @@ dependencies {
   implementation(libs.timber)
   implementation(libs.android.image.cropper)
   debugImplementation(libs.androidx.compose.ui.tooling)
+  // Test parts
+  testImplementation(libs.sqldelight.sqlite.driver)
+  testImplementation(kotlin("test"))
 }
 
 sqldelight {

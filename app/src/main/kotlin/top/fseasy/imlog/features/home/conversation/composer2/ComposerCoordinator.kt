@@ -1,31 +1,28 @@
 package top.fseasy.imlog.features.home.conversation.composer2
 
-import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import top.fseasy.imlog.common.CloseableScope
 import top.fseasy.imlog.common.launchCatching
 import top.fseasy.imlog.di.ApplicationDefaultScope
-import top.fseasy.imlog.domain.media.audio.VoiceDraftAudioProcessor
-import top.fseasy.imlog.domain.media.audio.VoiceRecordingCoordinator
-import top.fseasy.imlog.domain.media.player.MediaPlaybackController
+import top.fseasy.imlog.domain.port.audio.VoiceDraftAudioProcessor
+import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageType
+import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.SendTextMessageUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.PickedAttachmentInput
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendPickedAttachmentsUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendVoiceMessageUseCase
-import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.features.home.conversation.ConversationUiEvent
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceComposerStateHolder
 
@@ -39,24 +36,27 @@ private const val ATTACHMENT_COPY_CONCURRENCY = 3
  *
  * see [top.fseasy.imlog.features.home.conversation.ConversationViewModel] to know the whole
  * picture.
+ *
+ * @param topicIdRaw 注意，因为 kotlin 对 value class 的特殊处理，导致 hilt Assisted 注入会失败， 如下报错
+ *     - `[ksp] java.lang.IllegalArgumentException: not a valid name: create-6kZWPVc` 需要使用无 value
+ *       class 的对象。这里就用底层字符串。
  */
 class ComposerCoordinator
 @AssistedInject
 constructor(
-  @Assisted private val topicId: TopicId,
-  @Assisted private val userId: UserId,
-  @Assisted private val viewModelScope: CoroutineScope,
-  @Assisted private val onSendUiEvent: (ConversationUiEvent) -> Unit,
-  private val sendTextMessageUseCase: SendTextMessageUseCase,
-  sendVoiceMessageUseCase: SendVoiceMessageUseCase,
-  private val topicRepository: TopicRepository,
-  private val sendPickedAttachmentsUseCase: SendPickedAttachmentsUseCase,
-  storageRepository: StorageRepository,
-  voiceDraftPathPolicy: VoiceDraftPathPolicy,
-  voiceDraftAudioProcessor: VoiceDraftAudioProcessor,
-  recordingCoordinator: VoiceRecordingCoordinator,
-  @param:ApplicationContext private val context: Context,
-  @ApplicationDefaultScope private val applicationDefaultScope: CoroutineScope,
+    @Assisted("topicId") topicIdRaw: String,
+    @Assisted("userId") userIdRaw: String,
+    @Assisted private val viewModelScope: CoroutineScope,
+    @Assisted private val onSendUiEvent: (ConversationUiEvent) -> Unit,
+    private val sendTextMessageUseCase: SendTextMessageUseCase,
+    sendVoiceMessageUseCase: SendVoiceMessageUseCase,
+    private val topicRepository: TopicRepository,
+    private val sendPickedAttachmentsUseCase: SendPickedAttachmentsUseCase,
+    storageRepository: StorageRepository,
+    voiceDraftPathPolicy: VoiceDraftPathPolicy,
+    voiceDraftAudioProcessor: VoiceDraftAudioProcessor,
+    recordingCoordinator: VoiceRecordingCoordinator,
+    @ApplicationDefaultScope private val applicationDefaultScope: CoroutineScope,
 ) : CloseableScope by CloseableScope() // 注意这里是 类委托，不要再去实现 `override fun close()` 方法了！
 {
 
@@ -64,27 +64,29 @@ constructor(
   @AssistedFactory
   interface Factory {
     fun create(
-        userId: UserId,
-        topicId: TopicId,
-        scope: CoroutineScope,
-        mediaPlaybackController: MediaPlaybackController,
+        @Assisted("userId") userIdRaw: String,
+        @Assisted("topicId") topicIdRaw: String,
+        viewModelScope: CoroutineScope,
         onSendUiEvent: (ConversationUiEvent) -> Unit,
     ): ComposerCoordinator
   }
 
+  private val topicId = TopicId(topicIdRaw)
+  private val userId = UserId(userIdRaw)
+
   val voiceComposerStateHolder =
       VoiceComposerStateHolder(
-        viewModelScope = viewModelScope,
-        appScope = applicationDefaultScope,
-        coordinator = recordingCoordinator,
-        topicId = topicId,
-        userId = userId,
-        storageRepository = storageRepository,
-        topicRepository = topicRepository,
-        sendVoiceMessageUseCase = sendVoiceMessageUseCase,
-        draftPathUseCase = voiceDraftPathPolicy,
-        draftAudioProcessor = voiceDraftAudioProcessor,
-        onSendUiEvent = onSendUiEvent,
+              viewModelScope = viewModelScope,
+              appScope = applicationDefaultScope,
+              coordinator = recordingCoordinator,
+              topicId = topicId,
+              userId = userId,
+              storageRepository = storageRepository,
+              topicRepository = topicRepository,
+              sendVoiceMessageUseCase = sendVoiceMessageUseCase,
+              draftPathUseCase = voiceDraftPathPolicy,
+              draftAudioProcessor = voiceDraftAudioProcessor,
+              onSendUiEvent = onSendUiEvent,
           )
           .also(::addCloseable)
 
@@ -134,8 +136,8 @@ constructor(
     applicationDefaultScope.launchCatching {
       val inputs = uris.map { uri ->
         PickedAttachmentInput(
-          uriStr = uri.toStoragePathModel(),
-          hintMessageType = unifiedMessageType,
+            uriStr = uri.toStoragePathModel(),
+            hintMessageType = unifiedMessageType,
         )
       }
       sendPickedAttachmentsUseCase(

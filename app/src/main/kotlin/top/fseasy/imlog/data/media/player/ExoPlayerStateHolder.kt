@@ -24,11 +24,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import top.fseasy.imlog.data.commonmain.media.player.PlayerMediaInput
-import top.fseasy.imlog.data.commonmain.media.player.PlayerStateHolder
-import top.fseasy.imlog.domain.media.player.MediaPlaybackState
-import top.fseasy.imlog.domain.media.player.PlayerStatus
-import top.fseasy.imlog.domain.media.player.VideoSurfaceSource
+import top.fseasy.imlog.data.commonmain.player.PlayerMediaInput
+import top.fseasy.imlog.data.commonmain.player.PlayerStateHolder
+import top.fseasy.imlog.domain.port.player.MediaPlaybackState
+import top.fseasy.imlog.domain.port.player.PlayerStatus
+import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
 
 /** created & use must be in main thread as ExoPlayer requirements */
 @androidx.annotation.OptIn(UnstableApi::class)

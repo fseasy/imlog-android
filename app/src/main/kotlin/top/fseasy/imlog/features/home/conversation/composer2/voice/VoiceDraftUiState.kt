@@ -1,7 +1,7 @@
 package top.fseasy.imlog.features.home.conversation.composer2.voice
 
 import androidx.compose.runtime.Immutable
-import top.fseasy.imlog.domain.media.audio.RecordingOsEvent
+import top.fseasy.imlog.domain.port.audio.RecordingOsEvent
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.VoiceDraft
 import top.fseasy.imlog.domain.usecase.composer.CommitDraftOnRecordingFailureResult

@@ -18,15 +18,13 @@ import top.fseasy.imlog.domain.model.message.MessageId;
 CREATE TABLE message_attachment_processing_task_states_new (
    message_id TEXT AS MessageId NOT NULL PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
    external_picked_uristr TEXT AS UriStr,
-   internal_cached_filepath TEXT AS AppManagedPathModel.Internal,
-   task_tart_time INTEGER AS kotlin.time.Instant NOT NULL,
+   internal_cached_file_path TEXT AS AppManagedPathModel.Internal,
+   task_start_time INTEGER AS kotlin.time.Instant NOT NULL,
    error_stage TEXT DEFAULT NULL,
    error_user_retryable INTEGER AS kotlin.Boolean DEFAULT NULL
 );
 
--- 2. migrate data from old to new => 直接删除，因为 task 执行应该非常快，不太可能涉及数据迁移]
-DELETE FROM message_attachment_processing_task_states;
-
+-- 2. migrate data from old to new => SKIP => 直接删除，因为 task 执行应该非常快，不太可能涉及数据迁移]
 -- 3. drop old
 DROP TABLE message_attachment_processing_task_states;
 
@@ -97,11 +95,14 @@ ALTER TABLE tmp_user_preference RENAME TO user_preference;
 CREATE TABLE tmp_user_init_data (
     user_id TEXT NOT NULL PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     first_topic_created INTEGER NOT NULL,
-    welcome_shown INTEGER NOT NULL
+    welcome_shown INTEGER NOT NULL,
+    -- 物理锁死整张表最多只能有 1 行，且普通 INSERT 可省略此列（自动填 1）
+    singleton_guard INTEGER NOT NULL UNIQUE DEFAULT 1 CHECK (singleton_guard = 1)
     );
 INSERT INTO tmp_user_init_data (user_id, first_topic_created, welcome_shown)
 SELECT user_id, first_topic_created, welcome_shown
 FROM app_init_data;
+-- LIMIT 1; -- 这里不 limit 了，如果不是 1 行，让它报错、手工修复吧
 
 DROP TABLE app_init_data;
 ALTER TABLE tmp_user_init_data RENAME TO user_init_data;

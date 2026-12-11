@@ -1,14 +1,13 @@
 package top.fseasy.imlog.domain.usecase.composer
 
-import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.model.DbRetryModel
+import javax.inject.Inject
+import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.repository.DbRunner
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
-import javax.inject.Inject
-import kotlin.time.Instant
 
 class SendTextMessageUseCase
 @Inject
@@ -29,21 +28,20 @@ constructor(
       quotedMessageId: MessageId?,
       text: String,
       createdAt: Instant,
-  ): MessageId =
-      dbRunner.runTransactionInIOThread(retry = DbRetryModel.OnAnyException) {
-        val messageId =
-            messageRepository.syncInsertTextMessage(
-                topicId = topicId,
-                senderId = senderId,
-                quotedMessageId = quotedMessageId,
-                text = text,
-                createdAt = createdAt,
-            )
-        topicRepository.syncUpdateTopicLastReadMessageId(
-            userId = senderId,
+  ): MessageId = dbRunner.writeTransaction {
+    val messageId =
+        messageRepository.syncInsertTextMessage(
             topicId = topicId,
-            messageId = messageId,
+            senderId = senderId,
+            quotedMessageId = quotedMessageId,
+            text = text,
+            createdAt = createdAt,
         )
-        messageId
-      }
+    topicRepository.syncUpdateTopicLastReadMessageId(
+        userId = senderId,
+        topicId = topicId,
+        messageId = messageId,
+    )
+    messageId
+  }
 }

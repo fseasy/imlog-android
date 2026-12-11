@@ -18,14 +18,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
-import top.fseasy.imlog.domain.media.player.MediaPlaybackController
-import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.port.player.MediaPlaybackController
+import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposerUiStateHolder
 
@@ -64,25 +64,35 @@ import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.Classi
  *   │ ClassicComposer             │ │ ModernComposer            │
  *   └─────────────────────────────┘ └───────────────────────────┘
  * ```
+ *
+ * @param userIdRaw 因为 value class 阻碍了 hilt @AssitedInject，会报错 ([ksp]
+ *   java.lang.IllegalArgumentException: not a valid name: create-6kZWPVc)，只能用非 value class.
+ *   这里用的原生串。
  */
 @UnstableApi
 @HiltViewModel(assistedFactory = ConversationViewModel.Factory::class)
 class ConversationViewModel
 @AssistedInject
 constructor(
-  @Assisted val userId: UserId,
-  @Assisted val topicId: TopicId,
-  topicRepository: TopicRepository,
-  private val attachmentPathPolicy: AttachmentPathPolicy,
-  mediaPlaybackControllerFactory: MediaPlaybackController.Factory,
-  composerCoordinatorFactory: ComposerCoordinator.Factory,
+    @Assisted("userId") userIdRaw: String,
+    @Assisted("topicId") topicIdRaw: String,
+    topicRepository: TopicRepository,
+    private val attachmentPathPolicy: AttachmentPathPolicy,
+    mediaPlaybackControllerFactory: MediaPlaybackController.Factory,
+    composerCoordinatorFactory: ComposerCoordinator.Factory,
 ) : ViewModel() {
 
   /** For Hilt injection on assisted param */
   @AssistedFactory
   interface Factory {
-    fun create(userId: UserId, topicId: TopicId): ConversationViewModel
+    fun create(
+        @Assisted("userId") userIdRaw: String,
+        @Assisted("topicId") topicIdRaw: String,
+    ): ConversationViewModel
   }
+
+  val userId: UserId = UserId(userIdRaw)
+  val topicId: TopicId = TopicId(topicIdRaw)
 
   private val _uiEvents = Channel<ConversationUiEvent>(Channel.BUFFERED)
   val uiEvents = _uiEvents.receiveAsFlow()
@@ -108,10 +118,9 @@ constructor(
   val composerCoordinator: ComposerCoordinator =
       composerCoordinatorFactory
           .create(
-              userId = userId,
-              topicId = topicId,
-              scope = viewModelScope,
-              mediaPlaybackController = mediaPlaybackController,
+              userIdRaw = userIdRaw,
+              topicIdRaw = topicIdRaw,
+              viewModelScope = viewModelScope,
               onSendUiEvent = _uiEvents::trySend,
           )
           .also(::addCloseable)

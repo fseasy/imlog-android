@@ -11,20 +11,20 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
-import top.fseasy.imlog.data.commonmain.media.DefaultLeasedAttachmentFileResolver
-import top.fseasy.imlog.data.commonmain.media.MediaFileLeaseManager
-import top.fseasy.imlog.data.commonmain.media.StagingFileOperator
-import top.fseasy.imlog.data.commonmain.media.player.DefaultMediaPlaybackControllerFactory
-import top.fseasy.imlog.data.commonmain.media.player.PlayerStateHolderFactory
-import top.fseasy.imlog.data.media.AndroidMediaUriResolver
+import top.fseasy.imlog.data.commonmain.storage.DefaultLeasedAttachmentFileResolver
+import top.fseasy.imlog.data.commonmain.storage.FileLeaseManager
+import top.fseasy.imlog.data.commonmain.storage.StagingFileOperator
+import top.fseasy.imlog.data.commonmain.player.DefaultMediaPlaybackControllerFactory
+import top.fseasy.imlog.data.commonmain.player.PlayerStateHolderFactory
+import top.fseasy.imlog.data.storage.AndroidMediaUriResolver
 import top.fseasy.imlog.data.media.player.ExoPlayerStateHolder
 import top.fseasy.imlog.data.media.recorder.AndroidAudioRecorder
 import top.fseasy.imlog.data.media.recorder.AndroidRecordingGuardian
-import top.fseasy.imlog.data.repository.StorageRepositoryImpl
-import top.fseasy.imlog.domain.media.LeasedAttachmentFileResolver
+import top.fseasy.imlog.data.storage.StorageRepositoryImpl
+import top.fseasy.imlog.domain.port.storage.LeasedAttachmentFileResolver
 import top.fseasy.imlog.domain.media.MediaUriResolver
-import top.fseasy.imlog.domain.media.audio.VoiceRecordingCoordinator
-import top.fseasy.imlog.domain.media.player.MediaPlaybackController
+import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
+import top.fseasy.imlog.domain.port.player.MediaPlaybackController
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.DeleteFileResult
 import top.fseasy.imlog.domain.repository.MessageRepository
@@ -33,7 +33,16 @@ import top.fseasy.imlog.ui.commonmain.CoilImagePathSourceFetcher
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class MediaModule {
+abstract class MediaBindModule {
+  @Binds
+  abstract fun bindMediaUriResolver(
+      impl: AndroidMediaUriResolver, // It's already singleton
+  ): MediaUriResolver
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+class MediaProviderModule {
 
   @Provides
   @Singleton
@@ -54,7 +63,7 @@ abstract class MediaModule {
   @Singleton
   fun provideMediaFileLeaseManager(
       androidStorage: StorageRepositoryImpl,
-  ): MediaFileLeaseManager {
+  ): FileLeaseManager {
     // 局部 object 实现 StagingFileOperator
     val fileOperator =
         object : StagingFileOperator {
@@ -67,7 +76,7 @@ abstract class MediaModule {
           }
         }
 
-    return MediaFileLeaseManager(
+    return FileLeaseManager(
         fileOperator = fileOperator,
     )
   }
@@ -87,17 +96,12 @@ abstract class MediaModule {
     return factory
   }
 
-  @Binds
-  abstract fun bindMediaUriResolver(
-      impl: AndroidMediaUriResolver, // It's already singleton
-  ): MediaUriResolver
-
   /** 全局共享一个 lease attachment file resolver */
   @Provides
   @Singleton
   fun provideLeasedAttachmentFileResolver(
-      leaseManager: MediaFileLeaseManager,
-      @ApplicationDefaultScope appScope: CoroutineScope,
+    leaseManager: FileLeaseManager,
+    @ApplicationDefaultScope appScope: CoroutineScope,
   ): LeasedAttachmentFileResolver {
     return DefaultLeasedAttachmentFileResolver(
         leaseManager = leaseManager,

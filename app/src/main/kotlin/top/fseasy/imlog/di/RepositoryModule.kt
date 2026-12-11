@@ -12,19 +12,20 @@ import top.fseasy.imlog.data.commonmain.repository.AppStateRepositoryImpl
 import top.fseasy.imlog.data.commonmain.repository.MessageRepositoryImpl
 import top.fseasy.imlog.data.commonmain.repository.TopicRepositoryImpl
 import top.fseasy.imlog.data.commonmain.repository.UserRepositoryImpl
-import top.fseasy.imlog.data.repository.StorageRepositoryImpl
+import top.fseasy.imlog.data.storage.StorageRepositoryImpl
+import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
-import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 
+// 一个模块不能既包含 Provides, 又是 abstract 的 @Binds, 这里正好按位置拆开
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class RepositoryModule {
+class CommonMainRepositoryModule {
 
   /** TopicRepository is in commonMain */
   @Provides
@@ -85,6 +86,11 @@ abstract class RepositoryModule {
         attachmentPathPolicy = attachmentPathPolicy,
     )
   }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class AndroidRepositoryModule {
 
   @Binds
   abstract fun bindStorageRepository(

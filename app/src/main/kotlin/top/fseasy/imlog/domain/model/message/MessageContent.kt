@@ -1,7 +1,7 @@
 package top.fseasy.imlog.domain.model.message
 
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.media.audio.Waveform
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 sealed interface MessageContent {

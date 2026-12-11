@@ -26,8 +26,8 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import top.fseasy.imlog.R
 import top.fseasy.imlog.data.constants.APP_STATIC_NAME
-import top.fseasy.imlog.domain.media.audio.RecordingSnapshot
-import top.fseasy.imlog.domain.media.audio.VoiceRecordingCoordinator
+import top.fseasy.imlog.domain.port.audio.RecordingSnapshot
+import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
 import top.fseasy.imlog.ui.commonmain.util.secondsToAppMessageTimeFormat
 
 @AndroidEntryPoint

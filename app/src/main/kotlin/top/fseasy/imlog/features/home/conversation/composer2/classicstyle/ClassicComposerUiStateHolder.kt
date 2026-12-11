@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import top.fseasy.imlog.domain.media.player.MediaPlaybackController
-import top.fseasy.imlog.domain.media.player.MediaPlaybackState
-import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.port.player.MediaPlaybackController
+import top.fseasy.imlog.domain.port.player.MediaPlaybackState
+import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.model.ScreenOrientation
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.VoiceDraft

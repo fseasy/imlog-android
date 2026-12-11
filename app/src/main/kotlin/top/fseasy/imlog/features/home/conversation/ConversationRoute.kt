@@ -63,7 +63,7 @@ fun ConversationRoute(
         hiltViewModel<ConversationViewModel, ConversationViewModel.Factory>(
             key = "conversation-vm-${topicId.value}-${userId.value}",
         ) { factory ->
-          factory.create(userId = userId, topicId = topicId)
+          factory.create(userIdRaw = userId.value, topicIdRaw = topicId.value)
         },
 ) {
   val basicUiStateHolder = viewModel.basicUiStateFlow.collectAsStateWithLifecycle()

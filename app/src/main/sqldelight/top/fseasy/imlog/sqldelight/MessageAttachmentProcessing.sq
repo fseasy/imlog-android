@@ -1,4 +1,3 @@
-
 insertAttachmentProcessingState:
 INSERT INTO message_attachment_processing_task_states
 VALUES ?;
@@ -9,7 +8,7 @@ WHERE message_id = :message_id;
 
 setInternalCacheFilepath:
 UPDATE message_attachment_processing_task_states
-SET internal_cached_filepath = :internalCachedFilepath
+SET internal_cached_file_path = :internalCachedFilepath
 WHERE message_id = :messageId;
 
 updateProcessingError:
@@ -18,3 +17,27 @@ SET
     error_stage = :errorStage,
     error_user_retryable = :errorUserRetryable
 WHERE message_id = :messageId;
+
+getAttachmentProcessingTask:
+SELECT
+    m.id,
+    m.sender_id,
+    m.topic_id,
+    m.created_at,
+    m.type,
+    m.mime_type,
+    m.width,
+    m.height,
+    m.duration,
+    m.file_size,
+    m.display_filename,
+    m.waveform,
+    m.thumbnail_path,
+    m.file_path,
+    p.external_picked_uristr,
+    p.internal_cached_file_path,
+    p.error_stage
+FROM message_attachment_processing_task_states p
+INNER JOIN messages m ON m.id = p.message_id
+WHERE p.message_id = :messageId
+  AND m.is_deleted = 0; -- ignore deleted message

@@ -8,8 +8,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
+import top.fseasy.imlog.data.commonmain.database.SqlDelightDbFactory
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
-import top.fseasy.imlog.data.database.createSqlDelightDb
+import top.fseasy.imlog.data.database.createAndroidSqliteDriver
 import top.fseasy.imlog.domain.repository.DbRunner
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 
@@ -19,8 +20,9 @@ object DatabaseModule {
 
   @Provides
   @Singleton
-  fun provideSqlDelightDb(@ApplicationContext context: Context): SqlDelightDb {
-    return createSqlDelightDb(context)
+  fun provideAndroidSqlDelightDb(@ApplicationContext context: Context): SqlDelightDb {
+    val driver = createAndroidSqliteDriver(context)
+    return SqlDelightDbFactory.create(driver)
   }
 
   /** Provides for data layer (commonMain) */

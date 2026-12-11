@@ -14,7 +14,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import top.fseasy.imlog.domain.media.audio.Waveform
+import top.fseasy.imlog.domain.port.audio.Waveform
 
 /**
  * @param progressProvider Function that provides current progress in [0, 1]

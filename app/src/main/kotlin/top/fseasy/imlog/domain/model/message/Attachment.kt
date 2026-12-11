@@ -1,5 +1,7 @@
 package top.fseasy.imlog.domain.model.message
 
+import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.UriStr
 import kotlin.time.Duration
 
 /** Used for DTO -> Domain */
@@ -52,43 +54,28 @@ data class VideoStreamInfo(
     val duration: Duration,
 )
 
-sealed interface AttachmentMetadata {
-  val displayName: String
-  val fileSize: Long
-  val mimeType: String
+/**
+ * Background: app 里的文件资源，
+ * 1. 可能存在非单一位置的中间态，如 attachment message, 要经历 source -> copy to cache -> copy to shared storage ->
+ *    delete cache -> source invalid 的过程
+ * 2. 或者本身就是一个临时文件，面临着被后台进程删除的可能；如临时录音文件
+ *
+ * 在 UI 侧，总是需要找到一个最可靠的文件位置，能够防止后台线程删掉它；如果不能，就启动 lease, 让它在 UI 是用过程中，不要被删除。
+ *
+ * 纯粹描述某一份附件在三个生命周期槽位上的路径（与它是图还是音视频无关）
+ */
+data class AttachmentPathSnapshot(
+  val persistedPath: AppManagedPathModel?,
+  val cachePath: AppManagedPathModel?,
+  val fallbackSourceUriStr: UriStr?,
+)
 
-  sealed interface WithDimension : AttachmentMetadata {
-    val width: Int
-    val height: Int
-  }
-}
-
-data class AudioMetadata(
-    override val displayName: String,
-    override val fileSize: Long,
-    override val mimeType: String,
-    val duration: Duration,
-) : AttachmentMetadata
-
-data class VideoMetadata(
-    override val displayName: String,
-    override val fileSize: Long,
-    override val mimeType: String,
-    val duration: Duration,
-    override val width: Int,
-    override val height: Int,
-) : AttachmentMetadata.WithDimension
-
-data class ImageMetadata(
-    override val displayName: String,
-    override val fileSize: Long,
-    override val mimeType: String,
-    override val width: Int,
-    override val height: Int,
-) : AttachmentMetadata.WithDimension
-
-data class GenericFileMetadata(
-    override val displayName: String,
-    override val fileSize: Long,
-    override val mimeType: String,
-) : AttachmentMetadata
+/**
+ * File = Path + meta 的含义。比 PathWithMeta 更漂亮。
+ *
+ * 抽象出泛型 Meta，从而让获取不同文件 meta 信息时，整个 data source 的逻辑复用
+ */
+data class AttachmentFile<out Meta>(
+    val paths: AttachmentPathSnapshot,
+    val metadata: Meta,
+)

@@ -1,5 +1,8 @@
 package top.fseasy.imlog.domain.model
 
+/** The uniform model that contains all possible path condition */
+sealed interface AppUniformPathModel
+
 /**
  * The uri representation in Domain level, without introducing the platform dependency
  *
@@ -8,7 +11,7 @@ package top.fseasy.imlog.domain.model
  * 1. domain 层透明的 path 代理，不可操作，只是传递。
  * 2. 用作且**仅用作**外部选择的路径表示：外部 picked attachment uri, 外部要选中的导出路径等
  */
-@JvmInline value class UriStr(val value: String)
+@JvmInline value class UriStr(val value: String) : AppUniformPathModel
 
 /** To flag it is in internal-persistent or internal-cache location */
 enum class InternalStorageRootSource {
@@ -32,7 +35,7 @@ enum class InternalStorageRootSource {
  *   reason
  * @see top.fseasy.imlog.data.mapper SharedPathMapper.kt
  */
-sealed interface AppManagedPathModel {
+sealed interface AppManagedPathModel : AppUniformPathModel {
   val fullRelativePath: List<String>
 
   /**

@@ -2,7 +2,6 @@ package top.fseasy.imlog.domain.policy.pathpolicy
 
 import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.AppManagedPathModel
-import top.fseasy.imlog.domain.model.UserId
 
 /**
  * It must be lightweight enough as it will be used in VoiceDraft domain-data mapping logic. so we
@@ -11,7 +10,6 @@ import top.fseasy.imlog.domain.model.UserId
  * NOT singleton yet as it's relatively not-common.
  */
 class VoiceDraftPathPolicy(
-    private val attachmentPathPolicy: AttachmentPathPolicy,
     private val storagePathPolicy: StoragePathPolicy,
 ) {
   /**
@@ -19,30 +17,21 @@ class VoiceDraftPathPolicy(
    * processing flow, put it here to keep things cohesive.
    */
   fun newVoiceDraftPath(
-      userId: UserId,
       messageTimestamp: Instant,
       audioFileExtension: String,
   ): AppManagedPathModel.Internal {
     val filename =
-        attachmentPathPolicy.generateInternalFilename(
+        storagePathPolicy.buildUserFriendlyTimestampedFilename(
             messageTimestamp,
-            "voice${audioFileExtension}",
+            "voice-note$audioFileExtension",
         )
-    return attachmentPathPolicy.generateInternalCachePath(userId, filename)
+    return storagePathPolicy.buildDraftPath(filename)
   }
-
-  fun restoreDraftPath(userId: UserId, filename: String) =
-      attachmentPathPolicy.generateInternalCachePath(userId, filename)
 
   /**
    * We just copy(move) the broken audio to the shared storage, so user can keep it by themselves.
    */
-  fun newQuarantinePath(userId: UserId, filename: String): AppManagedPathModel.Shared {
-    return storagePathPolicy.buildQuarantinePath(userId, filename)
-  }
-
-  companion object {
-    fun getRestorableDraftFilename(draftPath: AppManagedPathModel.Internal): String =
-        draftPath.fullRelativePath.last() // assert it's valid
+  fun newQuarantinePath(filename: String): AppManagedPathModel.Shared {
+    return storagePathPolicy.buildQuarantinePath(filename)
   }
 }

@@ -19,7 +19,7 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.data.mapper.toAppPath
 import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
 import top.fseasy.imlog.data.mapper.toUriStr
-import top.fseasy.imlog.data.util.TempFileCleaner
+import top.fseasy.imlog.data.storage.ioutils.TempFileCleaner
 import top.fseasy.imlog.di.ApplicationIoScope
 import top.fseasy.imlog.domain.model.AppImageFormat
 import top.fseasy.imlog.domain.model.AuthState
@@ -152,7 +152,7 @@ constructor(
               "topic_avatar_${uid.value}${avatarOutputFormat.filenameSuffix}",
           )
       val path =
-          storagePathPolicy.buildTemporaryCacheFileStoragePath(userId = uid, filename = filename)
+          storagePathPolicy.buildSystemTemporaryPath(userId = uid, filename = filename)
 
       val result =
           storageRepository.copyFile(

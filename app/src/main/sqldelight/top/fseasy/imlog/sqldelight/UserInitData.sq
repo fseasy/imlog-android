@@ -4,7 +4,10 @@ import top.fseasy.imlog.domain.model.UserId;
 CREATE TABLE user_init_data (
     user_id TEXT AS UserId NOT NULL PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     first_topic_created INTEGER AS Boolean NOT NULL,
-    welcome_shown INTEGER AS Boolean NOT NULL
+    welcome_shown INTEGER AS Boolean NOT NULL,
+    -- 物理锁死整张表最多只能有 1 行，且普通 INSERT 可省略此列（自动填 1）
+    -- 限定这个 db 是单人单库，不可能存第二个主账户的内容！
+    singleton_guard INTEGER NOT NULL UNIQUE DEFAULT 1 CHECK (singleton_guard = 1)
 );
 
 getUserInitData:

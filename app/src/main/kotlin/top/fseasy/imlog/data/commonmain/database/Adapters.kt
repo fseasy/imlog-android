@@ -1,23 +1,25 @@
 package top.fseasy.imlog.data.commonmain.database
 
 import app.cash.sqldelight.ColumnAdapter
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import timber.log.Timber
-import top.fseasy.imlog.data.commonmain.media.audio.WaveformCodec5Bit
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.commonmain.mapper.createAvatarAdapter
+import top.fseasy.imlog.data.commonmain.audio.WaveformCodec5Bit
 import top.fseasy.imlog.data.commonmain.util.defaultJson
 import top.fseasy.imlog.data.model.VoiceDraftEntity
-import top.fseasy.imlog.domain.media.audio.Waveform
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.TopicMemberRole
 import top.fseasy.imlog.domain.model.TopicPresetAvatar
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.UserPresetAvatar
+import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
-import kotlin.time.Duration
-import kotlin.time.Instant
 
 val userIdAdapter =
     object : ColumnAdapter<UserId, String> {
@@ -108,10 +110,51 @@ val durationAdapter =
       override fun encode(value: Duration): Long = value.inWholeMilliseconds
     }
 
-val waveformAdapter =
-    object : ColumnAdapter<Waveform, ByteArray> {
-      override fun decode(databaseValue: ByteArray): Waveform =
-          WaveformCodec5Bit.unpack(databaseValue)
+internal object WaveformAdapter : ColumnAdapter<Waveform, ByteArray> {
+  private const val VERSION_5BIT: Byte = 1 // in case future enc/dec upgrade
 
-      override fun encode(value: Waveform): ByteArray = WaveformCodec5Bit.pack(value)
+  override fun encode(value: Waveform): ByteArray {
+    val payload = WaveformCodec5Bit.pack(value)
+    return byteArrayOf(VERSION_5BIT) + payload
+  }
+
+  override fun decode(databaseValue: ByteArray): Waveform {
+    if (databaseValue.isEmpty()) return Waveform.Empty
+    return when (databaseValue[0]) {
+      VERSION_5BIT -> WaveformCodec5Bit.unpack(databaseValue.copyOfRange(1, databaseValue.size))
+      else -> Waveform.Empty
     }
+  }
+}
+
+object AttachmentProcessingStageAdapter : ColumnAdapter<AttachmentProcessingStage, String> {
+
+  override fun encode(value: AttachmentProcessingStage): String =
+      when (value) {
+        AttachmentProcessingStage.CopyExternalToInternalCache -> "copy_external_to_internal_cache"
+        AttachmentProcessingStage.ReviewMetadata -> "review_metadata"
+        AttachmentProcessingStage.RemuxAudio -> "remux_audio"
+        AttachmentProcessingStage.GenerateThumbnail -> "generate_thumbnail"
+        AttachmentProcessingStage.CopyToSharedStorage -> "copy_to_shared_storage"
+        AttachmentProcessingStage.Cleanup -> "cleanup"
+        AttachmentProcessingStage.PersistState -> "persist_state"
+      }
+
+  override fun decode(databaseValue: String): AttachmentProcessingStage =
+      when (databaseValue) {
+        "copy_external_to_internal_cache" -> AttachmentProcessingStage.CopyExternalToInternalCache
+        "review_metadata" -> AttachmentProcessingStage.ReviewMetadata
+        "remux_audio" -> AttachmentProcessingStage.RemuxAudio
+        "generate_thumbnail" -> AttachmentProcessingStage.GenerateThumbnail
+        "copy_to_shared_storage" -> AttachmentProcessingStage.CopyToSharedStorage
+        "cleanup" -> AttachmentProcessingStage.Cleanup
+        "persist_state" -> AttachmentProcessingStage.PersistState
+        else -> {
+          // 容错降级：记录告警日志，回退到起始阶段重新校验检查点
+          KermitLoggers.database.w {
+            "Unknown AttachmentProcessingStage: $databaseValue, fallback to initial stage"
+          }
+          AttachmentProcessingStage.CopyExternalToInternalCache
+        }
+      }
+}

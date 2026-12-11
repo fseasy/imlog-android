@@ -1,6 +1,6 @@
 package top.fseasy.imlog.features.home.conversation.composer2.voice
 
-import top.fseasy.imlog.domain.media.audio.Waveform
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.VoiceDraft
 
 // 宏观模式：只保留结构性数据，低频：只有切模式时才发射

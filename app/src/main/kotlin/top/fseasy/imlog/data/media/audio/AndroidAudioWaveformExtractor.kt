@@ -23,12 +23,12 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import top.fseasy.imlog.data.commonmain.media.audio.WaveformStreamingAccumulator
-import top.fseasy.imlog.data.repository.ResolveUriResult
-import top.fseasy.imlog.data.repository.StoragePathToUriResolver
+import top.fseasy.imlog.data.commonmain.audio.WaveformStreamingAccumulator
+import top.fseasy.imlog.data.storage.ResolveUriResult
+import top.fseasy.imlog.data.storage.AppManagedPathToUriResolver
 import top.fseasy.imlog.data.mapper.toSupportedUriOrNull
-import top.fseasy.imlog.domain.media.audio.AudioWaveformExtractor
-import top.fseasy.imlog.domain.media.audio.AudioWaveformResult
+import top.fseasy.imlog.domain.port.audio.AudioWaveformExtractor
+import top.fseasy.imlog.domain.port.audio.AudioWaveformResult
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UriStr
 
@@ -36,8 +36,8 @@ import top.fseasy.imlog.domain.model.UriStr
 class AndroidAudioWaveformExtractor
 @Inject
 constructor(
-    @param:ApplicationContext private val context: Context,
-    private val uriResolver: StoragePathToUriResolver,
+  @param:ApplicationContext private val context: Context,
+  private val uriResolver: AppManagedPathToUriResolver,
 ) : AudioWaveformExtractor {
 
   /**

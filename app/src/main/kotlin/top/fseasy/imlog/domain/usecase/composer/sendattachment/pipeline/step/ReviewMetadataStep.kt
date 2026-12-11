@@ -2,7 +2,7 @@ package top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.step
 
 import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.MessageType
@@ -118,7 +118,7 @@ class ReviewMetadataStep(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      Timber.w(e, "Failed to review attachment metadata for ${task.messageId}")
+      KermitLoggers.usecase.w(e) { "Failed to review attachment metadata for ${task.messageId}" }
       StageResult.Failure(
           stage = AttachmentProcessingStage.ReviewMetadata,
           retryable = true,
@@ -128,7 +128,8 @@ class ReviewMetadataStep(
   }
 
   private fun isMissingOrGenericMime(mimeType: String?): Boolean {
-    if (mimeType.isNullOrBlank()) return true
-    return mimeType.equals("application/octet-stream", ignoreCase = true) || mimeType.endsWith("/*")
+    return mimeType.isNullOrBlank() ||
+        mimeType.equals("application/octet-stream", ignoreCase = true) ||
+        mimeType.endsWith("/*")
   }
 }

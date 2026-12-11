@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import top.fseasy.imlog.R
-import top.fseasy.imlog.domain.media.audio.Waveform
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.VoiceNoteAction
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.VoiceNoteUiState
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar.ActionIconSize

@@ -17,9 +17,9 @@ import top.fseasy.imlog.data.mapper.pathmodel.createUserRootUriProviderWithStora
 import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePathOrThrow
 import top.fseasy.imlog.data.mapper.pathmodel.toJavaIoFile
 import top.fseasy.imlog.data.mapper.toUri
-import top.fseasy.imlog.data.media.metaresolver.FileMetadataResolver
-import top.fseasy.imlog.data.media.metaresolver.MimeTypeUtils
-import top.fseasy.imlog.data.util.io.toFileProviderUriOrThrow
+import top.fseasy.imlog.data.storage.metaresolver.FileMetadataResolver
+import top.fseasy.imlog.data.storage.metaresolver.MimeTypeUtils
+import top.fseasy.imlog.data.storage.ioutils.toFileProviderUriOrThrow
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.ui.commonmain.ExternalFileActions

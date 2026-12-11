@@ -2,9 +2,9 @@ package top.fseasy.imlog.features.home.conversation
 
 import androidx.compose.runtime.Immutable
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.media.player.MediaPlaybackState
-import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
-import top.fseasy.imlog.domain.media.player.VideoSurfaceSource
+import top.fseasy.imlog.domain.port.player.MediaPlaybackState
+import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.Topic
 import top.fseasy.imlog.domain.model.message.MessageContent

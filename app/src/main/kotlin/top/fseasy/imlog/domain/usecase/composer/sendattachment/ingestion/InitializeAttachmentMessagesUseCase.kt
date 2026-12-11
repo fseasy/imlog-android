@@ -2,7 +2,7 @@ package top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion
 
 import javax.inject.Inject
 import kotlin.time.Instant
-import top.fseasy.imlog.domain.media.audio.Waveform
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.TopicId

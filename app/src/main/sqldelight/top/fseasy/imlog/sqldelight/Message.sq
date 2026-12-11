@@ -3,6 +3,7 @@ import top.fseasy.imlog.domain.model.AppManagedPathModel;
 import top.fseasy.imlog.domain.model.TopicId;
 import top.fseasy.imlog.domain.model.UriStr;
 import top.fseasy.imlog.domain.model.UserId;
+import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage;
 import top.fseasy.imlog.domain.model.message.MessageId;
 import top.fseasy.imlog.domain.model.message.MessageType;
 
@@ -76,10 +77,10 @@ CREATE TABLE message_attachment_processing_task_states (
    --    one of [external_picked_uristr] and [internal_cached_filepath] must be exists when initializing!
    --    Business logic is required to ensure it!
    external_picked_uristr TEXT AS UriStr,
-   internal_cached_filepath TEXT AS AppManagedPathModel.Internal,
+   internal_cached_file_path TEXT AS AppManagedPathModel.Internal,
    -- || stage processing task details || used for ui rendering, failed task retry
-   task_tart_time INTEGER AS kotlin.time.Instant NOT NULL,
-   error_stage TEXT DEFAULT NULL,      -- null means no errors happen
+   task_start_time INTEGER AS kotlin.time.Instant NOT NULL,
+   error_stage TEXT AS AttachmentProcessingStage DEFAULT NULL,      -- null means no errors happen
    error_user_retryable INTEGER AS kotlin.Boolean DEFAULT NULL
 );
 
@@ -90,41 +91,40 @@ VALUES ?;
 
 getAttachmentPlaybackMeta:
 SELECT
-    m.created_at, m.topic_id, m.duration, m.mime_type,
+    m.duration, m.mime_type,
     m.file_path,
     processing.external_picked_uristr,
-    processing.internal_cached_filepath
+    processing.internal_cached_file_path
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
 WHERE id = :messageId;
 
 getAttachmentPathSnapshot:
 SELECT
-    m.created_at, m.topic_id,
     m.file_path,
     processing.external_picked_uristr,
-    processing.internal_cached_filepath
+    processing.internal_cached_file_path
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
 WHERE id = :messageId;
 
 getAttachmentMimeTypeSnapshot:
 SELECT
-    m.created_at, m.topic_id, m.mime_type,
+    m.mime_type,
     m.file_path,
     processing.external_picked_uristr,
-    processing.internal_cached_filepath
+    processing.internal_cached_file_path
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
 WHERE id = :messageId;
 
-updateMessageFilePath:
+updateAttachmentFilePath:
 UPDATE messages
 SET
     file_path = :file_path
 WHERE id = :messageId;
 
-updateMessageThumbnailPath:
+updateThumbnailPath:
 UPDATE messages
 SET
     thumbnail_path = :thumbnailPath
@@ -141,6 +141,17 @@ SET
     attributes_updated_at = :attributesUpdatedAt
 WHERE id = :messageId;
 
+updateVoiceRemuxedMimeAndDisplayName:
+UPDATE messages
+SET
+    mime_type = :mimeType,
+    display_filename = :displayName,
+    attributes_updated_at = :attributesUpdatedAt
+WHERE id = :messageId;
+
 deleteMessageLogical:
-UPDATE messages SET is_deleted = 1 WHERE id = ?;
+UPDATE messages
+SET
+    is_deleted = 1
+WHERE id = ?;
 

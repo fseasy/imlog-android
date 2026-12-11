@@ -5,8 +5,8 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import top.fseasy.imlog.R
-import top.fseasy.imlog.domain.media.audio.AudioRecordError
-import top.fseasy.imlog.domain.media.audio.RecordingOsEvent
+import top.fseasy.imlog.domain.port.audio.AudioRecordError
+import top.fseasy.imlog.domain.port.audio.RecordingOsEvent
 
 // ==========================================
 // 1. 给 ObserveAsEvents / Snackbar 使用（配合 LocalResources.current）

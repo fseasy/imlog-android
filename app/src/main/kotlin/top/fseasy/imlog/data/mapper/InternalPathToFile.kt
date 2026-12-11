@@ -5,7 +5,7 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.fseasy.imlog.data.util.io.resolve
+import top.fseasy.imlog.data.storage.ioutils.resolve
 import top.fseasy.imlog.domain.model.InternalStorageRootSource
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 

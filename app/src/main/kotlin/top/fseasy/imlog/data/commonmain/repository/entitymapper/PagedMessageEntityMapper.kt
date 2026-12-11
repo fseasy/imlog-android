@@ -2,7 +2,7 @@ package top.fseasy.imlog.data.commonmain.repository.entitymapper
 
 import kotlin.time.Duration
 import kotlin.time.Instant
-import top.fseasy.imlog.data.media.metaresolver.MimeTypeUtils
+import top.fseasy.imlog.data.storage.metaresolver.MimeTypeUtils
 import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.TopicId
@@ -91,7 +91,7 @@ private fun buildThumbnailPath(
 ): AppManagedPathModel? {
 
   val snapshot =
-      pathPolicy.resolveMessageThumbnailPathSnapshot(
+      pathPolicy.resolveThumbnailPathSnapshot(
           messageType = messageType,
           signInUserId = signInUserId,
           topicId = topicId,

@@ -1,18 +1,15 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.step
 
-import javax.inject.Inject
 import kotlin.time.Instant
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.AppManagedPathModel
-import top.fseasy.imlog.domain.model.TopicId
-import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.policy.TimelineMediaSpec
-import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
+import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.service.ThumbnailGenerateRequest
@@ -20,25 +17,23 @@ import top.fseasy.imlog.domain.service.ThumbnailScale
 import top.fseasy.imlog.domain.service.ThumbnailService
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.AttachmentProcessingStep
 
-class GenerateThumbnailStep
-@Inject
-constructor(
+class GenerateThumbnailStep(
     private val thumbnailService: ThumbnailService,
     private val storageRepository: StorageRepository,
-    private val storagePathPolicy: StoragePathPolicy,
+    private val attachmentPathPolicy: AttachmentPathPolicy,
     private val messageRepository: MessageRepository,
 ) : AttachmentProcessingStep {
 
   override suspend fun execute(task: AttachmentProcessingTask): StageResult {
-    if (task.thumbnailFilename != null) return StageResult.Success
+    if (task.thumbnailPath != null) return StageResult.Success
 
     val cacheFilePath = task.internalCachePath ?: return missingCacheFailure()
     val width = task.fileMetadata.width
     val height = task.fileMetadata.height
     if (width == null || width <= 0 || height == null || height <= 0) {
-      Timber.w(
-          "Skip/fail thumbnail generation as dimensions invalid (${width}x$height) for ${task.messageId}",
-      )
+      KermitLoggers.usecase.w {
+        "Skip/fail thumbnail generation as dimensions invalid (${width}x$height) for ${task.messageId}"
+      }
       return StageResult.Failure(
           stage = AttachmentProcessingStage.GenerateThumbnail,
           retryable = false,
@@ -55,7 +50,7 @@ constructor(
       )
     }
         .getOrElse { e ->
-          Timber.w(e, "Failed to generate thumbnail on ${task.messageId}")
+          KermitLoggers.usecase.w(e) { "Failed to generate thumbnail on ${task.messageId}" }
           return StageResult.Failure(
               stage = AttachmentProcessingStage.GenerateThumbnail,
               retryable = true,
@@ -65,14 +60,12 @@ constructor(
 
     val thumbnailPath = runSuspendCatching {
       saveThumbnail(
-          userId = task.userId,
-          topicId = task.topicId,
           messageTimestamp = task.messageTimestamp,
           content = thumbnailBytes,
       )
     }
         .getOrElse { e ->
-          Timber.w(e, "Failed to save thumbnail on ${task.messageId}")
+          KermitLoggers.usecase.w(e) { "Failed to save thumbnail on ${task.messageId}" }
           return StageResult.Failure(
               stage = AttachmentProcessingStage.GenerateThumbnail,
               retryable = true,
@@ -81,13 +74,15 @@ constructor(
         }
 
     val isSetSuccess = runSuspendCatching {
-      messageRepository.setAttachmentThumbnailPath(
-          filename = thumbnailFilename,
+      messageRepository.setThumbnailPath(
           messageId = task.messageId,
+          path = thumbnailPath,
       )
     }
         .getOrElse { e ->
-          Timber.w(e, "Failed to set thumbnail file name to db: ${task.messageId}")
+          KermitLoggers.usecase.w(e) {
+            "Failed to set thumbnail file name to db: ${task.messageId}"
+          }
           return StageResult.Failure(
               stage = AttachmentProcessingStage.PersistState,
               retryable = true,
@@ -96,7 +91,7 @@ constructor(
         }
 
     return if (!isSetSuccess) {
-      Timber.w("Set thumbnail file name affected rows = 0: ${task.messageId}")
+      KermitLoggers.usecase.w { "Set thumbnail file name affected rows = 0: ${task.messageId}" }
       StageResult.Failure(AttachmentProcessingStage.PersistState, retryable = false)
     } else {
       StageResult.Success
@@ -132,26 +127,19 @@ constructor(
   }
 
   /**
+   * save bytes to internal path
+   *
    * @throws top.fseasy.imlog.domain.StorageException
    * @throws kotlinx.coroutines.CancellationException
    */
   private suspend fun saveThumbnail(
-      userId: UserId,
-      topicId: TopicId,
       messageTimestamp: Instant,
       content: ByteArray,
   ): AppManagedPathModel.Internal {
-    val filename =
-        storagePathPolicy.buildTimestampedFilename(
-            timestamp = messageTimestamp,
-            originalFilename = "thumbnail${thumbnailFormat.filenameSuffix}",
-        )
     val path =
-        storagePathPolicy.buildMessageThumbnailStoragePath(
-            userId = userId,
-            topicId = topicId,
-            timestamp = messageTimestamp,
-            filename = filename,
+        attachmentPathPolicy.generateThumbnailPath(
+            messageTimestamp,
+            filenameSuffix = thumbnailFormat.filenameSuffix,
         )
     val resultActualPath =
         storageRepository.writeFile(

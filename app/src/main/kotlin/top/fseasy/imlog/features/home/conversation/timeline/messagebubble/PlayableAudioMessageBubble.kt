@@ -31,10 +31,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.time.Duration
 import top.fseasy.imlog.R
-import top.fseasy.imlog.domain.media.audio.Waveform
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.message.MessageContent
-import top.fseasy.imlog.domain.media.player.MediaPlaybackState
-import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.port.player.MediaPlaybackState
+import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.features.home.conversation.timeline.MessageSenderUiModel
 import top.fseasy.imlog.ui.components.UserAvatar
 import top.fseasy.imlog.ui.components.waveform.WaveformWithProgressColumn

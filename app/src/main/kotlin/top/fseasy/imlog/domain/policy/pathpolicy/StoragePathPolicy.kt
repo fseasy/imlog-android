@@ -1,46 +1,42 @@
 /**
- * define path rules for the top-level storage buckets:
- * - shared storage: mainly for user message data (backup, sync)
- * - app-specific storage:
+ * Defines path rules for the top-level storage buckets:
+ * - Shared storage: mainly for user message media/files (backup, sync, export).
+ * - App-specific storage:
+ *     - Internal storage: preferred on modern devices. Usually resides on the same volume as
+ *       app-specific external storage (on built-in flash), while being more reliable and avoiding
+ *       external-storage availability quirks.
+ *     - External storage: accessible via MTP (when connected to a PC), but may be unavailable on
+ *       legacy devices or edge conditions. Therefore we choose internal storage.
  *
- *   internal storage: in Modern phone, we usually choose this. Same volume with external storage
- *   (if only built-in chip memory) More stable to access compared to the external storage
- *
- *   external storage: can be access by MTP (connecting to the PC). Main be unaccessible in legacy
- *   device or unknown condition. I don't know it well.
- *
- *   Let's choose Internal Storage instead.
- *
- * basic rule:
- * - shared storage: root-uri: dirname contains app-name user storage root: $root/$user_id
- *
- * - internal persistent+cache:
- *
- *   root-uri: platform dependent, don't care here.
- *
- *   user storage root: $root/$user_id/
+ * Basic rules:
+ * - Shared storage:
+ *     - Root URI: directory name contains app name; root marker file sits directly under root.
+ *     - Managed user data sits under `$root/user/...`.
+ * - Internal storage (persistent + cache):
+ *     - Root URI: platform dependent, handled outside this policy.
  */
 package top.fseasy.imlog.domain.policy.pathpolicy
 
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.random.Random
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.format
 import kotlinx.datetime.format.DateTimeComponents
 import kotlinx.datetime.format.char
-import kotlinx.datetime.number
+import kotlinx.datetime.offsetAt
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.yearMonth
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.InternalStorageRootSource
-import top.fseasy.imlog.domain.model.TopicId
-import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.port.ResourceProvider
 import top.fseasy.imlog.domain.port.StringConstantId
 import top.fseasy.imlog.domain.util.FilenameUtil
 
 /**
- * Why Singleton: Will be used frequently and widely; has member val
+ * Thread-safe singleton policy for building app-managed relative paths and timestamped filenames.
  *
  * # File Hierarchy
  *
@@ -48,44 +44,36 @@ import top.fseasy.imlog.domain.util.FilenameUtil
  *
  * ```
  * Internal Cache/
- * └── $user_id/
- *     └── message_cache/
- *         └── $filename
+ * └── $filename
  * ```
  *
  * ## Internal Persistent
  *
  * ```
  * Internal Persistent/
- * └── $user_id/
- *     ├── avatar/
- *     │   ├── topic/
- *     │   │   └── $avatar_filename
- *     │   └── user/
- *     │       └── $avatar_filename
- *     └── thumbnail/
- *         └── $topic_id/
- *             └── $date-hierarchy (yyyy-mm/day-range-utc, example: `2026-07/day01-10-utc`)
- *                 └── $filename
- *     ├── draft/
- *          └── $filename
+ * ├── avatar/
+ * │   ├── topic/
+ * │   │   └── $avatar_filename
+ * │   └── user/
+ * │       └── $avatar_filename
+ * ├── thumbnail/
+ * │   └── $yearMonth (yyyy-MM, e.g. `2026-09`)
+ * │       └── $filename
+ * └── draft/
+ *     └── $filename
  * ```
  *
- * ## Shared-Storage
+ * ## Shared Storage
  *
  * ```
- * Shared-Storage/
- * └── $user_id/
+ * Shared Storage/
+ * ├── ${AppStaticName}.txt (root marker)
+ * └── user/
  *     ├── message/
- *     │   └── $topic_id/
- *     │       └── $date-hierarchy/
- *     │           └── $filename
- *     └── avatar/                (dual write)
- *         ├── topic/
- *         │   └── $avatar_filename
- *         └── user/
- *             └── $avatar_filename
- *     └── quarantine/$quarantine_filename
+ *     │   └── $yearMonth (yyyy-MM, e.g. `2026-09`)
+ *     │       └── $filename
+ *     └── quarantine/
+ *         └── $quarantine_filename
  * ```
  */
 class StoragePathPolicy(
@@ -94,10 +82,15 @@ class StoragePathPolicy(
   private val appStaticName = resourceProvider.getConstString(StringConstantId.AppStaticName)
   private val sharedStorageRootMarkerFilename = "${appStaticName}.txt"
 
+  // Cached per process lifetime; avoids repeated system tzdb lookups on iOS/Linux.
+  private val currentTz = TimeZone.currentSystemDefault()
+
+  @OptIn(ExperimentalAtomicApi::class)
+  private val timestampedFilenameSequence = AtomicLong(Random.nextLong(RANDOM_SEQUENCE_MODULUS))
+
   /**
-   * Marker location.
-   *
-   * = `$SHARED-STORAGE-ROOT / $markername` (it's the same level as user data)
+   * Marker file location directly under the shared storage root:
+   * `$SHARED_STORAGE_ROOT/${AppStaticName}.txt` (sibling to the `user/` directory).
    */
   fun buildSharedStorageRootMarkerFilePath(): AppManagedPathModel.Shared =
       AppManagedPathModel.Shared(
@@ -105,225 +98,153 @@ class StoragePathPolicy(
       )
 
   /**
-   * The root dir name for every user.
+   * Adds a human-readable local date-time prefix to [originalFilename].
    *
-   * = `$user.id`
-   */
-  fun getUserRootDirName(userId: UserId): String = userId.value
-
-  fun buildQuarantinePath(signInUserId: UserId, filename: String): AppManagedPathModel.Shared {
-    return AppManagedPathModel.Shared(
-        buildResourceRootRelativePath(signInUserId, ResourceName.Quarantine) + listOf(filename),
-    )
-  }
-
-  /** = `$user / avatar / user / $filename` */
-  fun buildUserAvatarStoragePath(
-      signInUserId: UserId,
-      filename: String,
-  ): AppManagedPathModel.Internal {
-    return AppManagedPathModel.Internal(
-        fullRelativePath =
-            buildAvatarRelativePath(
-                signInUserId,
-                AvatarTargetName.USER,
-                filename,
-            ),
-        root = InternalStorageRootSource.Persistent,
-    )
-  }
-
-  /** = `$user / avatar / topic / $filename` */
-  fun buildTopicAvatarStoragePath(
-      signInUserId: UserId,
-      filename: String,
-  ): AppManagedPathModel.Internal {
-    return AppManagedPathModel.Internal(
-        fullRelativePath =
-            buildAvatarRelativePath(
-                signInUserId,
-                AvatarTargetName.TOPIC,
-                filename,
-            ),
-        root = InternalStorageRootSource.Persistent,
-    )
-  }
-
-  /**
-   * Add a time prefix on the given original filename. Used for semantic meaningful condition
-   *
-   * Rule: `$time_prefix + $truncated_original_name + .suffix`
+   * Rule: `${yyyyMMdd-HHmmss-SSS}_${truncated_original_name}.${ext}`
    */
   fun buildUserFriendlyTimestampedFilename(
       timestamp: Instant,
       originalFilename: String,
-  ): String = FilenameUtil.addPrefix(formatToUtcDayAndTime(timestamp), originalFilename)
+  ): String = FilenameUtil.addPrefix(formatToDateTime(timestamp), originalFilename)
 
   /**
-   * Add a timestamp + random-int on the given original filename. Used for cache name that don't
-   * need the semantic meaning but still keep a time info.
+   * Adds an epoch-millis + zero-padded 5-digit sequence prefix to [originalFilename]. Used for
+   * internal/cache files where uniqueness matters more than human readability.
    *
-   * Rule:
-   *  ```
-   *  time_prefix = ${timestamp.toEpochMilliseconds()}-${Random.nextInt(1000)}
-   *  name =  $time_prefix + $truncated_original_name + $suffix
-   *  ```
+   * Rule: `${epochMillis}-${seq(00000..99999)}_${truncated_original_name}.${ext}`
    */
+  @OptIn(ExperimentalAtomicApi::class)
   fun buildTimestampedFilename(timestamp: Instant, originalFilename: String): String {
-    val prefix = "${timestamp.toEpochMilliseconds()}-${Random.nextInt(1000)}"
+    val rawSeq = timestampedFilenameSequence.incrementAndFetch()
+    val seq =
+        ((rawSeq % RANDOM_SEQUENCE_MODULUS) + RANDOM_SEQUENCE_MODULUS) % RANDOM_SEQUENCE_MODULUS
+    val suffix = seq.toString().padStart(RANDOM_SEQUENCE_WIDTH, '0')
+    val prefix = "${timestamp.toEpochMilliseconds()}-$suffix"
     return FilenameUtil.addPrefix(prefix, originalFilename)
   }
 
+  /** `shared: user/quarantine/$filename` */
+  fun buildQuarantinePath(filename: String): AppManagedPathModel.Shared {
+    return AppManagedPathModel.Shared(
+        listOf(USER_ROOT_DIR_NAME, SharedResourceName.Quarantine.value, filename),
+    )
+  }
+
+  /** `internal-persistent: avatar/user/$filename` */
+  fun buildUserAvatarStoragePath(
+      filename: String,
+  ): AppManagedPathModel.Internal =
+      AppManagedPathModel.Internal(
+          fullRelativePath =
+              listOf(
+                  InternalResourceName.Avatar.value,
+                  AvatarTargetName.User.value,
+                  filename,
+              ),
+          root = InternalStorageRootSource.Persistent,
+      )
+
+  /** `internal-persistent: avatar/topic/$filename` */
+  fun buildTopicAvatarStoragePath(
+      filename: String,
+  ): AppManagedPathModel.Internal =
+      AppManagedPathModel.Internal(
+          fullRelativePath =
+              listOf(
+                  InternalResourceName.Avatar.value,
+                  AvatarTargetName.Topic.value,
+                  filename,
+              ),
+          root = InternalStorageRootSource.Persistent,
+      )
+
   /**
-   * Build draft file (like message draft of a topic).
+   * Builds a draft file path (e.g. unsent message/voice draft).
    *
-   * rule: `$user_root_name / draft / $filename (no more hierarchy as its num is limited')`
-   *
-   * Location: internal persistent
+   * Rule: `internal-persistent: draft/$filename` (flat directory due to small item count).
    */
   fun buildDraftPath(
-      userId: UserId,
       filename: String,
-  ) =
+  ): AppManagedPathModel.Internal =
       AppManagedPathModel.Internal(
-          buildList {
-            addAll(buildResourceRootRelativePath(userId, ResourceName.Draft))
-            add(filename)
-          },
+          listOf(InternalResourceName.Draft.value, filename),
           InternalStorageRootSource.Persistent,
       )
 
-  fun buildTemporaryCacheFileStoragePath(
-      userId: UserId,
+  /**
+   * Rule: `internal-persistent: temp/$filename`
+   *
+   * it located in App persistent, won't be cleaned by system.
+   */
+  fun buildAppTemporaryPath(
       filename: String,
-  ) =
-      buildInternalCacheStoragePath(
-          userId,
-          resourceName = ResourceName.TemporaryCache,
-          filename = filename,
+  ): AppManagedPathModel.Internal =
+      AppManagedPathModel.Internal(
+          listOf(InternalResourceName.Temporary.value, filename),
+          InternalStorageRootSource.Persistent,
       )
 
-  /** rule: `$user_root_name / message / $topic_id / $date-hierarchy / $filename` */
-  fun buildMessageRawFileStoragePath(
-      userId: UserId,
-      topicId: TopicId,
+  /**
+   * `internal-cache: $filename`
+   *
+   * lifetime will be controlled by the system.
+   */
+  fun buildSystemTemporaryPath(
+      filename: String,
+  ): AppManagedPathModel.Internal =
+      AppManagedPathModel.Internal(
+          listOf(filename),
+          root = InternalStorageRootSource.Cache,
+      )
+
+  /** `shared: user/message/$yearMonth/$filename` */
+  fun buildMessageFilePath(
       timestamp: Instant,
       filename: String,
   ): AppManagedPathModel.Shared =
       AppManagedPathModel.Shared(
-          buildMessageFileFullRelativePath(
-              userId = userId,
-              resourceName = ResourceName.MessageFileRaw,
-              topicId = topicId,
-              timestamp = timestamp,
-              filename = filename,
+          listOf(
+              USER_ROOT_DIR_NAME,
+              SharedResourceName.MessageFile.value,
+              buildDatePartition(timestamp),
+              filename,
           ),
       )
 
-  /** rule: `$user_root_name / thumbnail / $topic_id / $date-hierarchy / $filename` */
-  fun buildMessageThumbnailStoragePath(
-      userId: UserId,
-      topicId: TopicId,
+  /** `internal-persistent: thumbnail/$yearMonth/$filename` */
+  fun buildMessageThumbnailPath(
       timestamp: Instant,
       filename: String,
   ): AppManagedPathModel.Internal =
       AppManagedPathModel.Internal(
-          buildMessageFileFullRelativePath(
-              userId = userId,
-              resourceName = ResourceName.MessageThumbnail,
-              topicId = topicId,
-              timestamp = timestamp,
-              filename = filename,
+          listOf(
+              InternalResourceName.Thumbnail.value,
+              buildDatePartition(timestamp),
+              filename,
           ),
           root = InternalStorageRootSource.Persistent,
       )
 
-  /** = `$STORAGE-CACHE-ROOT / $user / $resourceName / $filename` */
-  private fun buildInternalCacheStoragePath(
-      userId: UserId,
-      resourceName: ResourceName,
-      filename: String,
-  ): AppManagedPathModel.Internal =
-      AppManagedPathModel.Internal(
-          buildList {
-            addAll(buildResourceRootRelativePath(userId, resourceName = resourceName))
-            add(filename)
-          },
-          root = InternalStorageRootSource.Cache,
-      )
-
-  /** rule: `$user_root_name / $source-name / $topic_id / $date-hierarchy / $filename` */
-  private fun buildMessageFileFullRelativePath(
-      userId: UserId,
-      resourceName: ResourceName,
-      topicId: TopicId,
-      timestamp: Instant,
-      filename: String,
-  ): List<String> {
-    return buildList(6) {
-      addAll(buildResourceRootRelativePath(userId, resourceName)) // cap=2
-      add(topicId.value) // 1
-      addAll(buildDatePartitionHierarchy(timestamp)) // 2
-      add(filename) // 1
-    }
-  }
-
-  /** format = ${dd-HHmmss-SSS}-utc (on UTC) */
-  private fun formatToUtcDayAndTime(timestamp: Instant): String {
-    return timestamp.format(USER_FRIENDLY_UTC_TIME_FORMATTER, UtcOffset.ZERO)
+  /** Formats [timestamp] as `yyyyMMdd-HHmmss-SSS` in the current system time zone. */
+  private fun formatToDateTime(timestamp: Instant): String {
+    val tz = currentTz
+    val offset = tz.offsetAt(timestamp)
+    return timestamp.format(USER_FRIENDLY_TIME_FORMATTER, offset)
   }
 
   /**
-   * Generates time-based partition directory hierarchy paths, in [year-month, day_range] style.
-   * Used for message files or any other high-volume resource types Date is on UTC.
+   * Builds the monthly directory partition name for [timestamp] in the current system time zone.
    *
-   * Partition rules:
-   * - First level: year-month (e.g., 2024-06)
-   * - Second level: 10-day intervals (day01-10-utc, day11-20-utc, day21-31-utc)
-   *
-   * @param timestamp Timestamp in milliseconds, e.g., System.currentTimeMillis()
-   * @return List of partition paths, e.g., ["2024-06", "day11-20-utc"]
-   * @see [Partition naming convention documentation link]
+   * @param timestamp Point in time used to determine the local year-month.
+   * @return ISO 8601 year-month string, e.g. `"2026-09"`.
    */
-  private fun buildDatePartitionHierarchy(timestamp: Instant): List<String> {
-    val date = timestamp.toLocalDateTime(TimeZone.UTC).date
-
-    val yearMonth = buildString {
-      append(date.year)
-      append('-')
-      append(date.month.number.toString().padStart(2, '0'))
-    }
-
-    val dayRange =
-        when (date.day) {
-          in 1..10 -> "day01-10-utc"
-          in 11..20 -> "day11-20-utc"
-          else -> "day21-31-utc"
-        }
-
-    return listOf(yearMonth, dayRange)
+  private fun buildDatePartition(timestamp: Instant): String {
+    val date = timestamp.toLocalDateTime(currentTz).date
+    return date.yearMonth.toString()
   }
 
-  /** = `$user / avatar / $avatarTarget / $filename` */
-  private fun buildAvatarRelativePath(
-      userId: UserId,
-      avatarTargetName: AvatarTargetName,
-      filename: String,
-  ): List<String> =
-      buildResourceRootRelativePath(userId, ResourceName.AVATAR) +
-          listOf(
-              avatarTargetName.value,
-              filename,
-          )
-
-  /** = `$userRoot / $resourceName` */
-  private fun buildResourceRootRelativePath(
-      userId: UserId,
-      resourceName: ResourceName,
-  ): List<String> = listOf(getUserRootDirName(userId), resourceName.value)
-
   companion object {
-    private val USER_FRIENDLY_UTC_TIME_FORMATTER = DateTimeComponents.Format {
+    private val USER_FRIENDLY_TIME_FORMATTER = DateTimeComponents.Format {
       year()
       monthNumber()
       day()
@@ -332,25 +253,28 @@ class StoragePathPolicy(
       minute()
       second()
       char('-')
-      secondFraction(3) // 对应原来的 SSS
-      chars("-utc")
+      secondFraction(3)
     }
   }
 }
 
-private enum class ResourceName(val value: String) {
-  AVATAR("avatar"),
-  MessageFileRaw("message"),
-  MessageThumbnail("thumbnail"),
-  TemporaryCache("temp_cache"),
-  Draft(value = "draft"),
-  Quarantine(value = "quarantine"),
+private enum class SharedResourceName(val value: String) {
+  MessageFile("message"),
+  Quarantine("quarantine"),
+}
+
+private enum class InternalResourceName(val value: String) {
+  Thumbnail("thumbnail"),
+  Draft("draft"),
+  Avatar("avatar"),
+  Temporary("temp"),
 }
 
 private enum class AvatarTargetName(val value: String) {
-  USER(value = "user"),
-  TOPIC(value = "topic"),
+  User("user"),
+  Topic("topic"),
 }
 
-/** A semantic that it has the main location in Internal, while has a backup */
-data class InternalPathWithSharedBackup(val internalPath: AppManagedPathModel.Internal)
+private const val USER_ROOT_DIR_NAME = "user"
+private const val RANDOM_SEQUENCE_WIDTH = 5
+private const val RANDOM_SEQUENCE_MODULUS = 100_000L

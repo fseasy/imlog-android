@@ -4,7 +4,7 @@ import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.serialization.Serializable
 import timber.log.Timber
-import top.fseasy.imlog.data.commonmain.media.audio.WaveformCodec5Bit
+import top.fseasy.imlog.data.commonmain.audio.WaveformCodec5Bit
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UserId

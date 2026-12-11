@@ -11,10 +11,10 @@ import coil3.toUri as toCoil3Uri
 import okio.ForwardingSource
 import okio.buffer
 import top.fseasy.imlog.domain.PathResolveException
-import top.fseasy.imlog.domain.media.AcquiredAttachmentMeta
-import top.fseasy.imlog.domain.media.LeasedAttachmentFileResolver
+import top.fseasy.imlog.domain.port.storage.AcquiredAttachmentMeta
+import top.fseasy.imlog.domain.port.storage.LeasedAttachmentFileResolver
 import top.fseasy.imlog.domain.media.MediaUriResolver
-import top.fseasy.imlog.domain.media.MessageAttachmentResolver
+import top.fseasy.imlog.domain.port.storage.MessageAttachmentResolver
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.repository.AttachmentMimeTypeMeta
@@ -44,7 +44,7 @@ class CoilImageMessageIdSourceFetcher(
    */
   override suspend fun fetch(): FetchResult? {
     val fileResolver = MessageAttachmentResolver { messageId ->
-      messageRepository.getAttachmentMimeTypeMetaSnapshot(
+      messageRepository.getAttachmentFileWithMimeType(
           messageId,
           signInUserId = data.signInUserId,
       )

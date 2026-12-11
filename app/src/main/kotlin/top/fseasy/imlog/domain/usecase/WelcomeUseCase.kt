@@ -1,16 +1,16 @@
 package top.fseasy.imlog.domain.usecase
 
-import timber.log.Timber
+import javax.inject.Inject
+import top.fseasy.imlog.common.KermitLoggers
+import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.AvatarModel
-import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.TopicAvatarModel
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.repository.DbRunner
 import top.fseasy.imlog.domain.port.ResourceProvider
 import top.fseasy.imlog.domain.port.StringResId
+import top.fseasy.imlog.domain.repository.DbRunner
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
-import javax.inject.Inject
 
 sealed interface CreateFirstTopicResult {
   data object Success : CreateFirstTopicResult
@@ -38,14 +38,14 @@ constructor(
     val name = resourceProvider.getString(StringResId.TopicInitialName)
     val description = resourceProvider.getString(StringResId.TopicInitialDescription)
     val avatar: TopicAvatarModel = AvatarModel.Preset.random()
-    return runCatching {
+    return runSuspendCatching {
           // 1. create new topic 2. mark first topic created
-          dbRunner.runTransactionInIOThread(retry = DbRetryModel.OnAnyException) {
+          dbRunner.writeTransaction {
             topicRepository.syncCreateNewTopic(
-              creatorId = userId,
-              name = name,
-              avatarModel = avatar,
-              description = description,
+                creatorId = userId,
+                name = name,
+                avatarModel = avatar,
+                description = description,
             )
             val markSuccess = userRepository.syncMarkUserInitFirstTopicCreated(userId)
             if (!markSuccess) {
@@ -56,7 +56,7 @@ constructor(
         .fold(
             onSuccess = { CreateFirstTopicResult.Success },
             onFailure = { e ->
-              Timber.e(e, "CreateDefaultTopic failed due to db error")
+              KermitLoggers.usecase.e(e) { "CreateDefaultTopic failed due to db error" }
               CreateFirstTopicResult.Failure(e)
             },
         )
@@ -65,8 +65,8 @@ constructor(
   /**
    * No exception will be thrown. Use the Result to know if it's success, as well as the exception.
    */
-  suspend fun markWelcomeShown(userId: UserId): Result<Unit> = runCatching {
-    dbRunner.runInIoThread(retry = DbRetryModel.OnAnyException) {
+  suspend fun markWelcomeShown(userId: UserId): Result<Unit> = runSuspendCatching {
+    dbRunner.write {
       val markSuccess = userRepository.syncMarkUserInitWelcomeShown(userId)
       if (!markSuccess) {
         throw IllegalStateException("mark welcome-shown didn't find any records")
@@ -74,7 +74,7 @@ constructor(
     }
   }
       .onFailure { e ->
-        Timber.e(e, "MarkWelcomeShown failed due to db error")
+        KermitLoggers.usecase.e(e) { "MarkWelcomeShown failed due to db error" }
       }
 
   private suspend fun shouldReallyCreateDefaultTopic(userId: UserId): Boolean {

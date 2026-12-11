@@ -5,24 +5,24 @@ import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import top.fseasy.imlog.domain.media.audio.AppendMergeResult
-import top.fseasy.imlog.domain.media.audio.AudioRecordResult
-import top.fseasy.imlog.domain.media.audio.CommittedAudioCheckResult
-import top.fseasy.imlog.domain.media.audio.MergeAudioRecordingResult
-import top.fseasy.imlog.domain.media.audio.MergeFailureReason
-import top.fseasy.imlog.domain.media.audio.PendingAudioRecoveryResult
-import top.fseasy.imlog.domain.media.audio.VoiceDraftAudioProcessor
-import top.fseasy.imlog.domain.media.audio.Waveform
-import top.fseasy.imlog.domain.model.LoadedVoiceDraft
+import top.fseasy.imlog.domain.port.audio.AppendMergeResult
+import top.fseasy.imlog.domain.port.audio.AudioRecordResult
+import top.fseasy.imlog.domain.port.audio.CommittedAudioCheckResult
+import top.fseasy.imlog.domain.port.audio.MergeAudioRecordingResult
+import top.fseasy.imlog.domain.port.audio.MergeFailureReason
+import top.fseasy.imlog.domain.port.audio.PendingAudioRecoveryResult
+import top.fseasy.imlog.domain.port.audio.VoiceDraftAudioProcessor
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.LoadedVoiceDraft
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
 import top.fseasy.imlog.domain.model.VoiceDraftDetail
+import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.CommitOnRecordingSuccessResult.Success
-import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 
 data class PreparedVoiceDraft(
     val draft: VoiceDraft.Committed?, // 绝对干净：voice 要么 null，要么 Committed
@@ -34,29 +34,29 @@ sealed interface DraftRecoveryNotice {
 
   /** 追加片段损坏或不兼容，已保留之前的 base */
   data class AppendingSegmentDiscarded(
-    override val quarantinedFilePath: AppManagedPathModel.Shared?,
+      override val quarantinedFilePath: AppManagedPathModel.Shared?,
   ) : DraftRecoveryNotice
 
   /** base 损坏或丢失，但保留了新录制的追加片段 */
   data class BaseSegmentLostKeptPending(
-    override val quarantinedFilePath: AppManagedPathModel.Shared?,
+      override val quarantinedFilePath: AppManagedPathModel.Shared?,
   ) : DraftRecoveryNotice
 
   /** 整个语音草稿无法恢复（均已损坏/丢失，或 JSON 损坏） */
   data class VoiceDraftCorrupted(
-    override val quarantinedFilePath: AppManagedPathModel.Shared?,
+      override val quarantinedFilePath: AppManagedPathModel.Shared?,
   ) : DraftRecoveryNotice
 }
 
 data class CommitDraftOnRecordingFailureResult(
-  val draft: VoiceDraft.Committed?,
-  val filesToDelete: List<AppManagedPathModel.Internal>,
+    val draft: VoiceDraft.Committed?,
+    val filesToDelete: List<AppManagedPathModel.Internal>,
 )
 
 sealed interface CommitOnRecordingSuccessResult {
   data class Success(
-    val draft: VoiceDraft.Committed,
-    val filesToDelete: List<AppManagedPathModel.Internal>,
+      val draft: VoiceDraft.Committed,
+      val filesToDelete: List<AppManagedPathModel.Internal>,
   ) : CommitOnRecordingSuccessResult
 
   data class Failure(
@@ -66,16 +66,15 @@ sealed interface CommitOnRecordingSuccessResult {
 
 /** NOT auto-inject yet. we can uniform it under KMP */
 class VoiceDraftUseCase(
-  private val storageRepository: StorageRepository,
-  private val topicRepository: TopicRepository,
-  private val draftPathUseCase: VoiceDraftPathPolicy,
-  private val outputAudioFileExtension: String,
-  private val audioProcessor: VoiceDraftAudioProcessor,
+    private val storageRepository: StorageRepository,
+    private val topicRepository: TopicRepository,
+    private val draftPathUseCase: VoiceDraftPathPolicy,
+    private val outputAudioFileExtension: String,
+    private val audioProcessor: VoiceDraftAudioProcessor,
 ) {
 
-  fun newVoiceDraftPath(userId: UserId, now: Instant = Clock.System.now()) =
+  fun newVoiceDraftPath(now: Instant = Clock.System.now()) =
       draftPathUseCase.newVoiceDraftPath(
-          userId,
           messageTimestamp = now,
           audioFileExtension = outputAudioFileExtension,
       )
@@ -86,19 +85,17 @@ class VoiceDraftUseCase(
    * No IO operations. No Exception will be thrown.
    */
   fun createBaseVoiceDraft(
-      userId: UserId,
       now: Instant = Clock.System.now(),
   ): VoiceDraft.ActiveRecording.Base {
-    val path = newVoiceDraftPath(userId, now)
+    val path = newVoiceDraftPath(now)
     return VoiceDraft.ActiveRecording.Base(path)
   }
 
   fun createAppendingVoiceDraft(
       baseDraft: VoiceDraft.Committed,
-      userId: UserId,
       now: Instant = Clock.System.now(),
   ): VoiceDraft.ActiveRecording.Appending {
-    val path = newVoiceDraftPath(userId, now)
+    val path = newVoiceDraftPath(now)
     return VoiceDraft.ActiveRecording.Appending(base = baseDraft.detail, recordingFilePath = path)
   }
 
@@ -108,14 +105,13 @@ class VoiceDraftUseCase(
    * No exception.
    */
   suspend fun commitOnRecordingSuccess(
-      userId: UserId,
       draft: VoiceDraft.ActiveRecording,
       audioRecordResult: AudioRecordResult.Success,
   ): CommitOnRecordingSuccessResult =
       withContext(Dispatchers.IO + NonCancellable) {
         when (draft) {
           is VoiceDraft.ActiveRecording.Appending -> {
-            val destPath = newVoiceDraftPath(userId)
+            val destPath = newVoiceDraftPath()
             val result =
                 audioProcessor.mergeAudioRecording(
                     base = draft.base,
@@ -315,7 +311,6 @@ class VoiceDraftUseCase(
   ): PreparedVoiceDraft {
     val mergedPath =
         draftPathUseCase.newVoiceDraftPath(
-            userId,
             messageTimestamp = Clock.System.now(),
             audioFileExtension = outputAudioFileExtension,
         )
@@ -375,10 +370,10 @@ class VoiceDraftUseCase(
 
   /** 当 base 确认丢失或损坏时调用： 若存在合法的 [recordingFilePath]，则将其升格为新的 Committed；否则彻底清理草稿。 */
   private suspend fun handleBaseLostOrCorrupted(
-    userId: UserId,
-    topicId: TopicId,
-    baseFilePath: AppManagedPathModel.Internal,
-    recordingFilePath: AppManagedPathModel.Internal?,
+      userId: UserId,
+      topicId: TopicId,
+      baseFilePath: AppManagedPathModel.Internal,
+      recordingFilePath: AppManagedPathModel.Internal?,
   ): PreparedVoiceDraft {
     val pendingRecovery = recordingFilePath?.let { audioProcessor.recoverPending(it) }
 
@@ -414,12 +409,12 @@ class VoiceDraftUseCase(
   }
 
   private suspend fun quarantineBrokenFile(
-    brokenPath: AppManagedPathModel.Internal,
-    userId: UserId,
+      brokenPath: AppManagedPathModel.Internal,
+      userId: UserId,
   ): AppManagedPathModel.Shared? {
     // currently we keep the same name
-    val filename = VoiceDraftPathPolicy.getRestorableDraftFilename(brokenPath)
-    val quarantinePath = draftPathUseCase.newQuarantinePath(userId, filename)
+    val filename = brokenPath.fullRelativePath.last()
+    val quarantinePath = draftPathUseCase.newQuarantinePath(filename)
     val isQuarantined = audioProcessor.quarantineOrDelete(brokenPath, quarantinePath)
     return if (isQuarantined) quarantinePath else null
   }

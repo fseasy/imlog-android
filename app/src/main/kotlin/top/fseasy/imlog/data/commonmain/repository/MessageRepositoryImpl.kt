@@ -7,13 +7,16 @@ import androidx.paging.map
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOne
 import app.cash.sqldelight.paging3.QueryPagingSource
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.repository.entitymapper.toDomain
-import top.fseasy.imlog.domain.media.AttachmentFile
-import top.fseasy.imlog.domain.media.audio.Waveform
+import top.fseasy.imlog.domain.model.message.AttachmentFile
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.Statistics
@@ -21,17 +24,18 @@ import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
+import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
+import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
+import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.domain.repository.AttachmentMimeTypeMeta
 import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states as AttachmentProcessingTaskStateEntity
 import top.fseasy.imlog.sqldelight.Messages as MessageEntity
 import top.fseasy.imlog.sqldelight.SqlDelightDb
-import kotlin.time.Duration
 
 class MessageRepositoryImpl(
     private val database: SqlDelightDb,
@@ -81,37 +85,33 @@ class MessageRepositoryImpl(
             Statistics(totalDays = it.total_days, totalMessages = it.total_messages)
           }
 
-  override suspend fun getAttachmentFileSharedPath(
-      messageId: MessageId,
-      topicId: TopicId,
-      signInUserId: UserId,
-  ): AppManagedPathModel.Shared? = dbRunner.read {
-    val entity =
-        database.messageQueries.getMessageRawFileStorageKey(messageId).executeAsOneOrNull()
-            ?: return@read null
-    val filename = entity.raw_filename ?: return@read null
-    attachmentPathPolicy.generateSharedPersistPath(
-        signInUserId = signInUserId,
-        topicId = topicId,
-        messageTimestamp = entity.created_at,
-        filename = filename,
-    )
-  }
-
-  override suspend fun getAttachmentPlaybackMetaSnapshot(
+  override suspend fun getAttachmentFileWithPlaybackMeta(
       messageId: MessageId,
       signInUserId: UserId,
   ): AttachmentFile<AttachmentPlaybackMeta>? = dbRunner.read {
     val entity =
         database.messageQueries.getAttachmentPlaybackMeta(messageId).executeAsOneOrNull()
             ?: return@read null
-    entity.toDomain(
-        pathPolicy = attachmentPathPolicy,
-        signInUserId = signInUserId,
+    val validDuration = entity.duration ?: return@read null
+    val metadata =
+        AttachmentPlaybackMeta(
+            duration = validDuration,
+            mimeType = entity.mime_type,
+        )
+    val pathSnapshot =
+        attachmentPathPolicy.resolveMessageAttachmentPathSnapshot(
+            sharedPersistPath = entity.file_path,
+            internalCachePath = entity.internal_cached_file_path,
+            fallbackSourceUriStr = entity.external_picked_uristr,
+        ) ?: return@read null
+
+    AttachmentFile(
+        paths = pathSnapshot,
+        metadata = metadata,
     )
   }
 
-  override suspend fun getAttachmentMimeTypeMetaSnapshot(
+  override suspend fun getAttachmentFileWithMimeType(
       messageId: MessageId,
       signInUserId: UserId,
   ): AttachmentFile<AttachmentMimeTypeMeta>? = dbRunner.read {
@@ -121,12 +121,9 @@ class MessageRepositoryImpl(
 
     val paths =
         attachmentPathPolicy.resolveMessageAttachmentPathSnapshot(
-            signInUserId = signInUserId,
-            topicId = entity.topic_id,
-            messageTimestamp = entity.created_at,
-            sharedPersistFilename = entity.raw_filename,
-            cacheFilename = entity.internal_cache_filename,
-            fallbackSourcePath = entity.src_temporary_path,
+            sharedPersistPath = entity.file_path,
+            internalCachePath = entity.internal_cached_file_path,
+            fallbackSourceUriStr = entity.external_picked_uristr,
         ) ?: return@read null
     AttachmentFile(
         paths = paths,
@@ -134,22 +131,18 @@ class MessageRepositoryImpl(
     )
   }
 
-  override suspend fun getAttachmentPathSnapshot(
+  override suspend fun getAttachmentFilePath(
       messageId: MessageId,
       signInUserId: UserId,
   ) = dbRunner.read {
     val entity =
         database.messageQueries.getAttachmentPathSnapshot(messageId).executeAsOneOrNull()
             ?: return@read null
-
     val paths =
         attachmentPathPolicy.resolveMessageAttachmentPathSnapshot(
-            signInUserId = signInUserId,
-            topicId = entity.topic_id,
-            messageTimestamp = entity.created_at,
-            sharedPersistFilename = entity.raw_filename,
-            cacheFilename = entity.internal_cache_filename,
-            fallbackSourcePath = entity.src_temporary_path,
+            sharedPersistPath = entity.file_path,
+            internalCachePath = entity.internal_cached_file_path,
+            fallbackSourceUriStr = entity.external_picked_uristr,
         ) ?: return@read null
     AttachmentFile(
         paths = paths,
@@ -158,13 +151,13 @@ class MessageRepositoryImpl(
   }
 
   override fun syncInsertInitialAttachmentMessage(
-    topicId: TopicId,
-    senderId: UserId,
-    type: MessageType,
-    quotedMessageId: MessageId?,
-    createdAt: Instant,
-    metadata: AttachmentMetadataSnapshot,
-    waveform: Waveform?,
+      topicId: TopicId,
+      senderId: UserId,
+      type: MessageType,
+      quotedMessageId: MessageId?,
+      createdAt: Instant,
+      metadata: AttachmentMetadataSnapshot,
+      waveform: Waveform?,
   ): MessageId {
     val initialMessage =
         createInitialAttachmentMessageEntity(
@@ -190,8 +183,8 @@ class MessageRepositoryImpl(
         AttachmentProcessingTaskStateEntity(
             message_id = messageId,
             external_picked_uristr = externalPickedUriStr,
-            internal_cached_filepath = internalCachePath,
-            task_tart_time = taskStartTime,
+            internal_cached_file_path = internalCachePath,
+            task_start_time = taskStartTime,
             error_stage = null,
             error_user_retryable = null,
         )
@@ -238,68 +231,134 @@ class MessageRepositoryImpl(
             .value > 0L
       }
 
-  override suspend fun setAttachmentMessageRawFilename(
+  override suspend fun updateVoiceRemuxedMetadataAndCachePath(
       messageId: MessageId,
-      filename: String?,
+      newCachePath: AppManagedPathModel.Internal,
+      newMimeType: String,
+      newDisplayName: String,
+  ): Boolean =
+      dbRunner.writeTransaction() {
+        val messageTableUpdated =
+            database.messageQueries
+                .updateVoiceRemuxedMimeAndDisplayName(
+                    mimeType = newMimeType,
+                    displayName = newDisplayName,
+                    attributesUpdatedAt = Clock.System.now(),
+                    messageId = messageId,
+                )
+                .value > 0L
+        val processingTableUpdated =
+            database.messageAttachmentProcessingQueries
+                .setInternalCacheFilepath(
+                    newCachePath,
+                    messageId = messageId,
+                )
+                .value > 0L
+        return@writeTransaction messageTableUpdated && processingTableUpdated
+      }
+
+  override suspend fun setAttachmentFilePersistedPath(
+      messageId: MessageId,
+      filePath: AppManagedPathModel.Shared,
   ): Boolean =
       dbRunner.write(DbRetryModel.TransientError) {
         database.messageQueries
-            .updateMessageRawFilename(
-                filename = filename,
+            .updateAttachmentFilePath(
+                file_path = filePath,
                 messageId = messageId,
             )
             .value > 0L
       }
 
-  override suspend fun setAttachmentThumbnailPath(
+  override suspend fun setThumbnailPath(
       messageId: MessageId,
-      path: AppManagedPathModel.Internal
+      path: AppManagedPathModel.Internal,
   ): Boolean =
       dbRunner.write(DbRetryModel.TransientError) {
         database.messageQueries
-            .updateMessageThumbnailFilename(
-                filename = filename,
+            .updateThumbnailPath(
+                thumbnailPath = path,
                 messageId = messageId,
             )
             .value > 0L
       }
 
   override suspend fun updateAttachmentMetadata(
-    messageId: MessageId,
-    mimeType: String?,
-    fileSize: Long?,
-    width: Int?,
-    height: Int?,
-    duration: Duration?,
-    attributesUpdatedAt: Instant,
+      messageId: MessageId,
+      mimeType: String?,
+      fileSize: Long?,
+      width: Int?,
+      height: Int?,
+      duration: Duration?,
+      attributesUpdatedAt: Instant,
   ) {
     dbRunner.write {
       database.messageQueries.updateAttachmentMetadata(
-        mimeType = mimeType,
-        fileSize = fileSize,
-        width = width,
-        height = height,
-        duration = duration,
-        attributesUpdatedAt = attributesUpdatedAt,
-        messageId = messageId,
+          mimeType = mimeType,
+          fileSize = fileSize,
+          width = width,
+          height = height,
+          duration = duration,
+          attributesUpdatedAt = attributesUpdatedAt,
+          messageId = messageId,
       )
     }
   }
 
   override suspend fun setAttachmentProcessingTaskFail(
       messageId: MessageId,
-      stage: MessageProcessingErrorStage,
+      stage: AttachmentProcessingStage,
       errorUserRetryable: Boolean,
   ) =
       dbRunner.write(DbRetryModel.TransientError) {
         database.messageAttachmentProcessingQueries
             .updateProcessingError(
-                errorStage = stage.value,
+                errorStage = stage,
                 errorUserRetryable = errorUserRetryable,
                 messageId = messageId,
             )
             .value > 0L
       }
+
+  override suspend fun getAttachmentProcessingTaskOrNull(
+      messageId: MessageId,
+  ): AttachmentProcessingTask? = dbRunner.read {
+    val row =
+        database.messageAttachmentProcessingQueries
+            .getAttachmentProcessingTask(messageId)
+            .executeAsOneOrNull() ?: return@read null
+
+    val attachmentType = row.type as? MessageType.Attachment ?: return@read null
+    val displayFileName =
+        row.display_filename
+            ?: run {
+              KermitLoggers.database.w {
+                "Read AttachmentProcessingTask while displayName is null: $row"
+              }
+              return@read null
+            }
+
+    AttachmentProcessingTask(
+        messageId = row.id,
+        messageTimestamp = row.created_at,
+        messageType = attachmentType,
+        fileMetadata =
+            AttachmentMetadataSnapshot(
+                displayName = displayFileName,
+                fileSize = row.file_size,
+                mimeType = row.mime_type,
+                width = row.width,
+                height = row.height,
+                duration = row.duration,
+            ),
+        waveform = row.waveform,
+        externalPickedUriStr = row.external_picked_uristr,
+        internalCachePath = row.internal_cached_file_path,
+        thumbnailPath = row.thumbnail_path,
+        persistedPath = row.file_path,
+        lastErrorStage = row.error_stage,
+    )
+  }
 
   override suspend fun deleteAttachmentProcessingTaskState(
       messageId: MessageId,
@@ -311,13 +370,13 @@ class MessageRepositoryImpl(
       }
 
   private fun createInitialAttachmentMessageEntity(
-    topicId: TopicId,
-    senderId: UserId,
-    messageType: MessageType,
-    quotedMessageId: MessageId?,
-    createdAt: Instant,
-    metadata: AttachmentMetadataSnapshot,
-    waveform: Waveform?,
+      topicId: TopicId,
+      senderId: UserId,
+      messageType: MessageType,
+      quotedMessageId: MessageId?,
+      createdAt: Instant,
+      metadata: AttachmentMetadataSnapshot,
+      waveform: Waveform?,
   ): MessageEntity {
     return MessageEntity(
         id = MessageId.random(),
@@ -333,8 +392,8 @@ class MessageRepositoryImpl(
         duration = metadata.duration,
         file_size = metadata.fileSize,
         display_filename = metadata.displayName,
-        raw_filename = null,
-        thumbnail_filename = null,
+        file_path = null,
+        thumbnail_path = null,
         attributes_updated_at = createdAt,
         is_deleted = false,
         waveform = waveform,
@@ -362,8 +421,8 @@ class MessageRepositoryImpl(
           duration = null,
           file_size = null,
           display_filename = null,
-          raw_filename = null,
-          thumbnail_filename = null,
+          file_path = null,
+          thumbnail_path = null,
           attributes_updated_at = createdAt,
           is_deleted = false,
           waveform = null,

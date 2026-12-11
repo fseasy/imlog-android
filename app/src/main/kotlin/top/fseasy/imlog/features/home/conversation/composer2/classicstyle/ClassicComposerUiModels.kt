@@ -3,7 +3,7 @@ package top.fseasy.imlog.features.home.conversation.composer2.classicstyle
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.media.audio.Waveform
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.ScreenOrientation
 import top.fseasy.imlog.features.home.conversation.timeline.QuotedMessageUiModel
 

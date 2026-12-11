@@ -53,11 +53,11 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.R
-import top.fseasy.imlog.domain.media.audio.Waveform
-import top.fseasy.imlog.domain.media.player.MediaPlaybackState
-import top.fseasy.imlog.domain.media.player.MediaPlaybackTarget
-import top.fseasy.imlog.domain.media.player.PlayerStatus
-import top.fseasy.imlog.domain.media.player.VideoSurfaceSource
+import top.fseasy.imlog.domain.port.audio.Waveform
+import top.fseasy.imlog.domain.port.player.MediaPlaybackState
+import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.port.player.PlayerStatus
+import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.util.safeDivision
 import top.fseasy.imlog.ui.components.waveform.WaveformSlider

@@ -4,8 +4,8 @@ import android.content.Context
 import android.content.Intent
 import java.util.concurrent.atomic.AtomicBoolean
 import timber.log.Timber
-import top.fseasy.imlog.domain.media.audio.RecordingGuardian
-import top.fseasy.imlog.domain.media.audio.RecordingPrompt
+import top.fseasy.imlog.domain.port.audio.RecordingGuardian
+import top.fseasy.imlog.domain.port.audio.RecordingPrompt
 
 class AndroidRecordingGuardian(context: Context) : RecordingGuardian {
 

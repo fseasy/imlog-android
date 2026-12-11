@@ -5,17 +5,17 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
-import top.fseasy.imlog.domain.media.AttachmentFile
-import top.fseasy.imlog.domain.media.audio.Waveform
+import top.fseasy.imlog.domain.model.message.AttachmentFile
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
+import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.model.message.MessageProcessingErrorStage
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
 
@@ -34,37 +34,23 @@ interface MessageRepository {
 
   fun observeStatistics(senderId: UserId): Flow<Statistics>
 
-  /**
-   * Main-thread safe: Run in IO file
-   *
-   * * NOTE: currently we just query the shared path, didn't consider the internal cache location.
-   *   =>
-   * * if we want to fall back to it, we have to introduce the LeaseManager to avoid background
-   *   delete the cache file!
-   */
-  suspend fun getAttachmentFileSharedPath(
-      messageId: MessageId,
-      topicId: TopicId,
-      signInUserId: UserId,
-  ): AppManagedPathModel.Shared?
-
   // === getAttachmentXXXMetaSnapshot serials ===
   /**
    * main-thread safe
    *
    * @throws kotlinx.coroutines.CancellationException
    */
-  suspend fun getAttachmentPlaybackMetaSnapshot(
+  suspend fun getAttachmentFileWithPlaybackMeta(
       messageId: MessageId,
       signInUserId: UserId,
   ): AttachmentFile<AttachmentPlaybackMeta>?
 
-  suspend fun getAttachmentMimeTypeMetaSnapshot(
+  suspend fun getAttachmentFileWithMimeType(
       messageId: MessageId,
       signInUserId: UserId,
   ): AttachmentFile<AttachmentMimeTypeMeta>?
 
-  suspend fun getAttachmentPathSnapshot(
+  suspend fun getAttachmentFilePath(
       messageId: MessageId,
       signInUserId: UserId,
   ): AttachmentFile<Unit>?
@@ -114,13 +100,12 @@ interface MessageRepository {
   /**
    * run IN IO.
    *
-   * @param filename set to null to delete the filed in db
    * @return if set success (based on affected rows)
    * @throws Throwable
    */
-  suspend fun setAttachmentMessageRawFilename(
+  suspend fun setAttachmentFilePersistedPath(
       messageId: MessageId,
-      filename: String?,
+      filePath: AppManagedPathModel.Shared,
   ): Boolean
 
   suspend fun setAttachmentProcessingInternalCachePath(
@@ -152,7 +137,7 @@ interface MessageRepository {
    * @return if set success (based on affected rows)
    * @throws Throwable
    */
-  suspend fun setAttachmentThumbnailPath(
+  suspend fun setThumbnailPath(
       messageId: MessageId,
       path: AppManagedPathModel.Internal,
   ): Boolean
@@ -165,10 +150,11 @@ interface MessageRepository {
    */
   suspend fun setAttachmentProcessingTaskFail(
       messageId: MessageId,
-      stage: MessageProcessingErrorStage,
+      stage: AttachmentProcessingStage,
       errorUserRetryable: Boolean,
   ): Boolean
 
+  /** Retrieval all necessary fields used for attachment processing background task */
   suspend fun getAttachmentProcessingTaskOrNull(messageId: MessageId): AttachmentProcessingTask?
 
   suspend fun deleteAttachmentProcessingTaskState(
