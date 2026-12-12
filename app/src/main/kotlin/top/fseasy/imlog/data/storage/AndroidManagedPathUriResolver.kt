@@ -19,66 +19,9 @@ import top.fseasy.imlog.data.storage.saf.SafTreeUriResolver
 import top.fseasy.imlog.data.storage.saf.toSafUnexpectedStorageException
 import top.fseasy.imlog.domain.StorageException
 import top.fseasy.imlog.domain.model.AppManagedPathModel
-import top.fseasy.imlog.domain.model.AppUniformPathModel
-import top.fseasy.imlog.domain.model.UriStr
-import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
-
-/** Resolve Uri Error 的密封类 */
-internal sealed interface ResolveUriError {
-  val cause: Throwable
-
-  /** SAF 根目录未配置、已失效或 Direct URI 非法 */
-  data class RootUnavailable(override val cause: Throwable) : ResolveUriError
-
-  /** 根目录可访问，但目标文件/路径不存在 */
-  data class NotFound(override val cause: Throwable) : ResolveUriError
-
-  /** 权限不足（SecurityException） */
-  data class PermissionDenied(override val cause: Throwable) : ResolveUriError
-
-  /** 路径非法、类型冲突或其他未预期错误 */
-  data class Unexpected(override val cause: Throwable) : ResolveUriError
-}
-
-/** resolve 返回的通用结果。 */
-internal sealed interface ResolveUriResult<out T> {
-  data class Success<out T>(val data: T) : ResolveUriResult<T>
-
-  data class Error(val error: ResolveUriError) : ResolveUriResult<Nothing>
-}
-
-internal data class PreparedUri<out T : AppManagedPathModel>(
-    val uri: Uri,
-    val actualPath: T,
-)
 
 /**
- * 将 [ResolveUriResult] 解包为成功值；若为 [ResolveUriResult.Error]，则转换为对应的 [StorageException] 抛出。
- *
- * Main-thread safe: 纯内存转换，无 I/O 操作。
- *
- * @throws StorageException 当解析失败时按错误语义抛出对应子类。
- */
-@Throws(StorageException::class)
-internal fun <T> ResolveUriResult<T>.getOrThrow(): T =
-    when (this) {
-      is ResolveUriResult.Success -> data
-      is ResolveUriResult.Error -> throw error.toStorageException()
-    }
-
-internal fun ResolveUriError.toStorageException(): StorageException =
-    when (this) {
-      is ResolveUriError.RootUnavailable ->
-          StorageException.RootUnavailable(cause.message ?: "Storage root is unavailable", cause)
-      is ResolveUriError.NotFound ->
-          StorageException.NotFound(cause.message ?: "Target file not found", cause)
-      is ResolveUriError.PermissionDenied ->
-          StorageException.PermissionDenied(cause.message ?: "Storage permission denied", cause)
-      is ResolveUriError.Unexpected -> cause.toSafUnexpectedStorageException()
-    }
-
-/**
- * Android 平台专属路径解析器：[AppManagedPathModel] -> [Uri]
+ * Android 平台对托管路径的解析器：[AppManagedPathModel] -> [Uri]
  *
  * 不论是 Shared 还是 Internal，在 Android 上，都可以用 [Uri] 来统一表示，且大部分 api 都支持自动解析。
  *
@@ -86,24 +29,13 @@ internal fun ResolveUriError.toStorageException(): StorageException =
  * content://`, and internal `file://` URIs.
  */
 @Singleton
-internal class AppManagedPathToUriResolver
+internal class AndroidManagedPathUriResolver
 @Inject
 constructor(
     @param:ApplicationContext private val context: Context,
     private val sharedStorageRootStore: SharedStorageRootStore,
     private val sarTreeUriResolver: SafTreeUriResolver,
-) : AppUniformPathUriResolver {
-
-  /**
-   * implement the [AppUniformPathUriResolver] interface
-   *
-   * Rule: Main-thread safe; no exception except cancellationException
-   *
-   * @throws CancellationException
-   */
-  override suspend fun resolveExisting(path: AppUniformPathModel): UriStr? {
-    TODO("Not yet implemented")
-  }
+) {
 
   /**
    * 解析已经存在的源 [Uri]（仅查找，不会创建不存在的文件或目录）。
@@ -325,3 +257,57 @@ constructor(
             ResolveUriResult.Error(ResolveUriError.Unexpected(cause))
       }
 }
+
+/** Resolve Uri Error 的密封类 */
+internal sealed interface ResolveUriError {
+  val cause: Throwable
+
+  /** SAF 根目录未配置、已失效或 Direct URI 非法 */
+  data class RootUnavailable(override val cause: Throwable) : ResolveUriError
+
+  /** 根目录可访问，但目标文件/路径不存在 */
+  data class NotFound(override val cause: Throwable) : ResolveUriError
+
+  /** 权限不足（SecurityException） */
+  data class PermissionDenied(override val cause: Throwable) : ResolveUriError
+
+  /** 路径非法、类型冲突或其他未预期错误 */
+  data class Unexpected(override val cause: Throwable) : ResolveUriError
+}
+
+/** resolve 返回的通用结果。 */
+internal sealed interface ResolveUriResult<out T> {
+  data class Success<out T>(val data: T) : ResolveUriResult<T>
+
+  data class Error(val error: ResolveUriError) : ResolveUriResult<Nothing>
+}
+
+internal data class PreparedUri<out T : AppManagedPathModel>(
+    val uri: Uri,
+    val actualPath: T,
+)
+
+/**
+ * 将 [ResolveUriResult] 解包为成功值；若为 [ResolveUriResult.Error]，则转换为对应的 [StorageException] 抛出。
+ *
+ * Main-thread safe: 纯内存转换，无 I/O 操作。
+ *
+ * @throws StorageException 当解析失败时按错误语义抛出对应子类。
+ */
+@Throws(StorageException::class)
+internal fun <T> ResolveUriResult<T>.getOrThrow(): T =
+    when (this) {
+      is ResolveUriResult.Success -> data
+      is ResolveUriResult.Error -> throw error.toStorageException()
+    }
+
+internal fun ResolveUriError.toStorageException(): StorageException =
+    when (this) {
+      is ResolveUriError.RootUnavailable ->
+          StorageException.RootUnavailable(cause.message ?: "Storage root is unavailable", cause)
+      is ResolveUriError.NotFound ->
+          StorageException.NotFound(cause.message ?: "Target file not found", cause)
+      is ResolveUriError.PermissionDenied ->
+          StorageException.PermissionDenied(cause.message ?: "Storage permission denied", cause)
+      is ResolveUriError.Unexpected -> cause.toSafUnexpectedStorageException()
+    }

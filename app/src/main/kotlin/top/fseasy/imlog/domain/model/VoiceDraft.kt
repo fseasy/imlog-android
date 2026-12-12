@@ -5,9 +5,9 @@ import kotlin.time.Duration
 import top.fseasy.imlog.domain.port.audio.Waveform
 
 data class VoiceDraftDetail(
-  val filePath: AppManagedPathModel.Internal,
-  val duration: Duration,
-  val waveform: Waveform, // 直接是规范化的浮点波形对象
+    val filePath: AppManagedPathModel.Internal,
+    val duration: Duration,
+    val waveform: Waveform, // 直接是规范化的浮点波形对象
 )
 
 sealed interface VoiceDraft {
@@ -20,8 +20,8 @@ sealed interface VoiceDraft {
 
     /** 在已提交基线之上，有待合并的新片段 */
     data class Appending(
-      val base: VoiceDraftDetail,
-      override val recordingFilePath: AppManagedPathModel.Internal,
+        val base: VoiceDraftDetail,
+        override val recordingFilePath: AppManagedPathModel.Internal,
     ) : ActiveRecording
   }
 
@@ -36,13 +36,18 @@ sealed interface LoadedVoiceDraft {
   data class Valid(val draft: VoiceDraft) : LoadedVoiceDraft
 
   sealed interface Corrupted : LoadedVoiceDraft {
+
+    /** invalid json */
     data object Json : Corrupted
+
+    /** JSON is valid, while its path valid can't be deserialized. */
+    data object DbPathValueInvalid : Corrupted
 
     // waveform unpack only occurs when base exists
     data class WaveformUnpack(
-      val baseFilePath: AppManagedPathModel.Internal,
-      val baseDuration: kotlin.time.Duration,
-      val recordingFilePath: AppManagedPathModel.Internal?,
+        val baseFilePath: AppManagedPathModel.Internal,
+        val baseDuration: kotlin.time.Duration,
+        val recordingFilePath: AppManagedPathModel.Internal?,
     ) : Corrupted
   }
 }

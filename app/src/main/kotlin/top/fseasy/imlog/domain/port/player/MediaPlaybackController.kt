@@ -2,15 +2,11 @@ package top.fseasy.imlog.domain.port.player
 
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.StateFlow
-import top.fseasy.imlog.domain.model.UserId
 
 /** 仅代表底层视频输出句柄，因为没有不同平台没有公共的画布对象，所以没法定义具体的类似 getPlayer 的接口 */
 interface VideoSurfaceSource
 
-/**
- * MediaPlaybackController 在处理 [MediaPlaybackTarget.MessageAttachment] 时需要内部做路径解析。基于 pathPolicy,
- * 路径解析依赖当前登录的用户和 topic 信息，因此对应建立了一个 Factory 用于接收信息。
- */
+/** 目前设计上，MediaPlaybackController 应该绑定在 viewModel(page) level，而非 singleton, 让资源释放、状态管理更简单。 */
 interface MediaPlaybackController : AutoCloseable {
   val playbackState: StateFlow<MediaPlaybackState>
   val playPositionState: StateFlow<Duration>
@@ -28,10 +24,10 @@ interface MediaPlaybackController : AutoCloseable {
 
   fun stopAndReset()
 
-  interface Factory {
-    /** It needs the [signInUserId] to resolve the PathModel to actual path. */
+  /** Use the factory to instance the Controller that holds the parent's callback */
+  fun interface Factory {
+    /** to enable the holder inject the callback of [onResolveFileFailed]. */
     fun create(
-        signInUserId: UserId,
         onResolveFileFailed: () -> Unit,
     ): MediaPlaybackController
   }

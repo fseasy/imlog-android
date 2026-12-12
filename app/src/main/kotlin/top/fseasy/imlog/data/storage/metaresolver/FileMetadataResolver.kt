@@ -7,9 +7,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.message.MediaDimension
 import top.fseasy.imlog.domain.model.message.VideoStreamInfo
 import top.fseasy.imlog.domain.repository.QueriedFileIndexMetadata
@@ -59,21 +60,38 @@ constructor(
         ContentResolverMetadataQuerier.queryDisplayNameOrNull(context, uri)
       }
 
-  /** NOTE: will open file to read header */
-  suspend fun readImageDimensionOrNull(file: File): MediaDimension? =
-      ImageUtil.readDimensionOrNull(file = file)
+  /**
+   * 获取文件 MIME 类型；文件不存在或无法识别时返回 `null`。Uri 已含 file scheme.
+   *
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
+  suspend fun getMimeTypeOrNull(uri: Uri): String? = MimeTypeUtils.getMimeTypeOrNull(context, uri)
 
-  /** NOTE: will open file to read header */
+  /**
+   * 获取音视频时长；文件不存在或解析失败时返回 `null`。 Uri 已含 file scheme.
+   *
+   * Main-thread safe: 已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
+  suspend fun getMediaDurationOrNull(uri: Uri): Duration? =
+      MediaDurationUtils.getDurationOrNull(context, uri = uri)
+
+  /**
+   * NOTE: will open file to read header
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
   suspend fun readImageDimensionOrNull(uri: Uri): MediaDimension? =
       ImageUtil.readDimensionOrNull(context, uri = uri)
 
-  /** NOTE: will open file to read header */
-  suspend fun readVideoStreamInfoOrNull(file: File): VideoStreamInfo? =
-      VideoUtil.readDimensionOrNull(context, file)
-
-  /** NOTE: will open file to read header */
+  /**
+   * NOTE: will open file to read header
+   *
+   * @throws CancellationException 协程被取消时原样抛出。
+   */
   suspend fun readVideoStreamInfoOrNull(uri: Uri): VideoStreamInfo? =
       VideoUtil.readDimensionOrNull(context, uri = uri)
-
-  private fun defaultDisplayNameProvider() = context.getString(R.string.term_unknown_filename)
 }

@@ -17,6 +17,8 @@ fun initKermitLogger(isDebug: Boolean) {
 
 object KermitLoggers {
   val database = Logger.withTag("Database")
+  val storage = Logger.withTag("Storage")
+  val media = Logger.withTag("Media")
   val repository = Logger.withTag("Repository")
   val usecase = Logger.withTag("UseCase")
   val ui = Logger.withTag("UI")

@@ -42,7 +42,7 @@ sealed interface MediaPlaybackTarget {
   /** 2. 语音草稿 / 任意本地临时文件（不查 DB，直接播放） */
   data class LocalFile(
     val key: String, // 例如 "voice_draft_${topicId.value}"
-    val path: AppManagedPathModel,
+    val path: AppManagedPathModel.Internal,
     val duration: Duration,
     val mimeType: String?,
   ) : MediaPlaybackTarget {

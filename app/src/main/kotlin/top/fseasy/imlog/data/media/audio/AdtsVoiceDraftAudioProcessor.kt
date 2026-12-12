@@ -1,20 +1,29 @@
 package top.fseasy.imlog.data.media.audio
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import timber.log.Timber
-import top.fseasy.imlog.data.commonmain.audio.AdtsDraftScanner
-import top.fseasy.imlog.data.commonmain.audio.AdtsPendingScanResult
-import top.fseasy.imlog.data.commonmain.audio.AdtsQuickCheckResult
-import top.fseasy.imlog.domain.PathResolveException
+import okio.Path.Companion.toOkioPath
+import top.fseasy.imlog.common.KermitLoggers
+import top.fseasy.imlog.common.runSuspendCatching
+import top.fseasy.imlog.data.commonmain.media.audio.AdtsDraftScanner
+import top.fseasy.imlog.data.commonmain.media.audio.AdtsPendingScanResult
+import top.fseasy.imlog.data.commonmain.media.audio.AdtsQuickCheckResult
+import top.fseasy.imlog.data.mapper.toFile
+import top.fseasy.imlog.di.GeneralIoDispatcher
+import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.VoiceDraftDetail
 import top.fseasy.imlog.domain.port.audio.AppendMergeResult
 import top.fseasy.imlog.domain.port.audio.AudioRecordResult
 import top.fseasy.imlog.domain.port.audio.AudioWaveformExtractor
@@ -24,9 +33,6 @@ import top.fseasy.imlog.domain.port.audio.MergeFailureReason
 import top.fseasy.imlog.domain.port.audio.PendingAudioRecoveryResult
 import top.fseasy.imlog.domain.port.audio.VoiceDraftAudioProcessor
 import top.fseasy.imlog.domain.port.audio.Waveform
-import top.fseasy.imlog.domain.model.FileCopyResult
-import top.fseasy.imlog.domain.model.AppManagedPathModel
-import top.fseasy.imlog.domain.model.VoiceDraftDetail
 import top.fseasy.imlog.domain.repository.StorageRepository
 
 class AdtsVoiceDraftAudioProcessor
@@ -34,23 +40,23 @@ class AdtsVoiceDraftAudioProcessor
 constructor(
     private val storageRepository: StorageRepository,
     private val waveformExtractor: AudioWaveformExtractor,
+    private val adtsDraftScanner: AdtsDraftScanner,
+    @GeneralIoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    @ApplicationContext private val context: Context,
 ) : VoiceDraftAudioProcessor {
 
+  private val logger = KermitLoggers.media
+
   /**
-   * Main-thread safe
+   * Main-thread safe.
    *
    * @throws kotlinx.coroutines.CancellationException
    */
   override suspend fun validateCommitted(
-    path: AppManagedPathModel.Internal,
+      path: AppManagedPathModel.Internal,
   ): CommittedAudioCheckResult {
-    val file =
-        try {
-          resolvePathOrThrow(path)
-        } catch (_: PathResolveException) {
-          return CommittedAudioCheckResult.Missing
-        }
-    return when (val result = AdtsDraftScanner.quickValidate(file)) {
+    val file = path.toFile(context)
+    return when (val result = adtsDraftScanner.quickValidate(file.toOkioPath())) {
       is AdtsQuickCheckResult.Valid -> CommittedAudioCheckResult.Valid
       AdtsQuickCheckResult.Missing -> CommittedAudioCheckResult.Missing
       is AdtsQuickCheckResult.Invalid -> CommittedAudioCheckResult.Corrupted(result.reason)
@@ -58,20 +64,18 @@ constructor(
   }
 
   /**
-   * Main-thread safe
+   * Main-thread safe.
    *
    * @throws kotlinx.coroutines.CancellationException
    */
   override suspend fun recoverPending(
-    path: AppManagedPathModel.Internal,
+      path: AppManagedPathModel.Internal,
   ): PendingAudioRecoveryResult {
-    val file =
-        try {
-          resolvePathOrThrow(path)
-        } catch (_: PathResolveException) {
-          return PendingAudioRecoveryResult.Missing
-        }
-    return when (val scan = AdtsDraftScanner.scanAndRepairPending(file, trimCorruptedTail = true)) {
+    val file = path.toFile(context)
+    return when (
+        val scan =
+            adtsDraftScanner.scanAndRepairPending(file.toOkioPath(), trimCorruptedTail = true)
+    ) {
       is AdtsPendingScanResult.Valid -> {
         val waveform = extractWaveform(path, scan.duration)
         PendingAudioRecoveryResult.Ready(duration = scan.duration, waveform = waveform)
@@ -82,36 +86,27 @@ constructor(
   }
 
   /**
-   * Main-thread safe
+   * Main-thread safe.
    *
    * @throws kotlinx.coroutines.CancellationException
    */
   override suspend fun mergeWithRecovery(
-    basePath: AppManagedPathModel.Internal,
-    baseWaveform: Waveform?,
-    baseDuration: Duration,
-    pendingPath: AppManagedPathModel.Internal,
-    destPath: AppManagedPathModel.Internal,
+      basePath: AppManagedPathModel.Internal,
+      baseWaveform: Waveform?,
+      baseDuration: Duration,
+      pendingPath: AppManagedPathModel.Internal,
+      destPath: AppManagedPathModel.Internal,
   ): AppendMergeResult {
-    val baseFile =
-        try {
-          resolvePathOrThrow(basePath)
-        } catch (_: PathResolveException) {
-          return AppendMergeResult.BaseCorrupted("resolve base path failed")
-        }
-    val baseCheck = AdtsDraftScanner.quickValidate(baseFile)
+    val baseFile = basePath.toFile(context)
+    val baseCheck = adtsDraftScanner.quickValidate(baseFile.toOkioPath())
     if (baseCheck !is AdtsQuickCheckResult.Valid) {
       val reason = (baseCheck as? AdtsQuickCheckResult.Invalid)?.reason ?: "Base missing"
       return AppendMergeResult.BaseCorrupted(reason)
     }
 
-    val pendingFile =
-        try {
-          resolvePathOrThrow(pendingPath)
-        } catch (_: PathResolveException) {
-          return AppendMergeResult.PendingUnrecoverableKeepBase("resolve pending file path filed.")
-        }
-    val pendingScan = AdtsDraftScanner.scanAndRepairPending(pendingFile, trimCorruptedTail = true)
+    val pendingFile = pendingPath.toFile(context)
+    val pendingScan =
+        adtsDraftScanner.scanAndRepairPending(pendingFile.toOkioPath(), trimCorruptedTail = true)
     if (pendingScan !is AdtsPendingScanResult.Valid) {
       val reason = (pendingScan as? AdtsPendingScanResult.Corrupted)?.reason ?: "Pending missing"
       return AppendMergeResult.PendingUnrecoverableKeepBase(reason)
@@ -121,12 +116,7 @@ constructor(
       return AppendMergeResult.IncompatibleFormat
     }
 
-    val destFile =
-        try {
-          resolvePathOrThrow(destPath)
-        } catch (_: PathResolveException) {
-          return AppendMergeResult.OutputPathInvalid
-        }
+    val destFile = destPath.toFile(context)
     val committed =
         mergeAndCommit(
             baseFile = baseFile,
@@ -141,7 +131,7 @@ constructor(
     val newDuration = baseDuration + pendingScan.duration
     val newWaveform =
         if (baseWaveform != null && !baseWaveform.isEmpty && baseDuration > Duration.ZERO) {
-          // 到这里时，base audio 肯定是非空的，所以这里也同意对 baseWaveform 做内容非空的判定
+          // 到这里时，base audio 肯定是非空的，所以这里也同步对 baseWaveform 做内容非空的判定
           // 只对已修复的短 pending 段抽取波形，再纯内存拼接
           val pendingWaveform = extractWaveform(pendingPath, pendingScan.duration)
           baseWaveform.appendWaveform(
@@ -162,74 +152,63 @@ constructor(
   /**
    * Main-thread safe.
    *
-   * @throws
+   * @throws kotlinx.coroutines.CancellationException
    */
   override suspend fun mergeAudioRecording(
-    base: VoiceDraftDetail,
-    recordingResult: AudioRecordResult.Success,
-    destPath: AppManagedPathModel.Internal,
+      base: VoiceDraftDetail,
+      recordingResult: AudioRecordResult.Success,
+      destPath: AppManagedPathModel.Internal,
   ): MergeAudioRecordingResult {
-    val (baseFile, pendingFile, destFile) =
-        try {
-          listOf(base.filePath, recordingResult.filePath, destPath).map { resolvePathOrThrow(it) }
-        } catch (e: PathResolveException) {
-          Timber.w(e)
-          return MergeAudioRecordingResult.Failure(MergeFailureReason.FilePathInvalid)
-        }
+    val baseFile = base.filePath.toFile(context)
+    val pendingFile = recordingResult.filePath.toFile(context)
+    val destFile = destPath.toFile(context)
 
-    /** 当 pending 文件为空：将 base 音频复制到 dest, 复用 base 的 duration + waveform */
-    fun handleEmptyAppending(): MergeAudioRecordingResult {
-      if (!baseFile.exists() || baseFile.length() == 0L) {
-        return MergeAudioRecordingResult.Failure(MergeFailureReason.BothFileMissingOrEmpty)
-      }
-      if (baseFile.canonicalFile != destFile.canonicalFile) {
-        // copy base -> tmp, atomic move tmp to dest.
-        // WHY not copy base -> dest? => to make sure dest will always be identity to the baseFile,
-        // 避免复制到一半时 crash/强杀导致文件不完整； 整个流程效率一样，因为 atomic move 基本没开销
-        val tempFile = createMergingTempFile(destFile)
-        try {
-          tempFile.parentFile?.mkdirs()
-          baseFile.copyTo(tempFile, overwrite = true)
-          if (!commitTempFile(tempFile, destFile)) {
-            return MergeAudioRecordingResult.Failure(MergeFailureReason.FileIo)
-          }
-        } catch (e: Exception) {
-          Timber.w(e, "Copy base to $destFile failed")
-          tempFile.delete()
-          return MergeAudioRecordingResult.Failure(MergeFailureReason.FileIo)
-        }
-      }
-      return MergeAudioRecordingResult.Success(duration = base.duration, waveform = base.waveform)
-    }
-
-    return withContext(Dispatchers.IO + NonCancellable) {
-      // 1) 快速处理空 appending（正常流程中短按秒停的常见情况）
+    return withContext(ioDispatcher + NonCancellable) {
+      // 1) 快速处理空 appending（正常流程中短按秒停、未写盘或 0 字节的常见情况）
       if (!pendingFile.exists() || pendingFile.length() == 0L) {
-        return@withContext handleEmptyAppending()
+        return@withContext handleEmptyAppending(
+            base = base,
+            baseFile = baseFile,
+            destFile = destFile,
+        )
       }
 
       // 2) O(1) 轻量检查（共读 ~28 bytes）：确保文件合法且采样率/声道一致
-      val baseCheck = AdtsDraftScanner.quickValidate(baseFile)
+      val baseCheck = adtsDraftScanner.quickValidate(baseFile.toOkioPath())
       if (baseCheck !is AdtsQuickCheckResult.Valid) {
-        val checkInvalidReason = (baseCheck as? AdtsQuickCheckResult.Invalid)?.reason
-        if (checkInvalidReason != null) {
-          Timber.w("ADTS check base found invalid: $checkInvalidReason")
-        }
         val reason =
-            if (checkInvalidReason != null) MergeFailureReason.BaseAudioContentCorrupted
-            else MergeFailureReason.BaseFileMissingOrEmpty
+            when (baseCheck) {
+              is AdtsQuickCheckResult.Invalid -> {
+                logger.w { "ADTS check base found invalid: ${baseCheck.reason}" }
+                MergeFailureReason.BaseAudioContentCorrupted
+              }
+              AdtsQuickCheckResult.Missing -> MergeFailureReason.BaseFileMissingOrEmpty
+              is AdtsQuickCheckResult.Valid -> error("Unreachable")
+            }
         return@withContext MergeAudioRecordingResult.Failure(reason)
       }
-      val pendingCheck = AdtsDraftScanner.quickValidate(pendingFile)
+
+      val pendingCheck = adtsDraftScanner.quickValidate(pendingFile.toOkioPath())
       if (pendingCheck !is AdtsQuickCheckResult.Valid) {
-        val checkInvalidReason = (pendingCheck as? AdtsQuickCheckResult.Invalid)?.reason
-        if (checkInvalidReason != null) {
-          Timber.w("ADTS check pending found invalid: $checkInvalidReason")
-        }
-        return@withContext MergeAudioRecordingResult.Failure(
-            MergeFailureReason.PendingAudioContentCorrupted,
-        )
+        val reason =
+            when (pendingCheck) {
+              is AdtsQuickCheckResult.Invalid -> {
+                logger.w { "ADTS check pending found invalid: ${pendingCheck.reason}" }
+                MergeFailureReason.PendingAudioContentCorrupted
+              }
+              AdtsQuickCheckResult.Missing -> {
+                // 前一步已检查过 exists()，此处仅作并发删文件兜底
+                return@withContext handleEmptyAppending(
+                    base = base,
+                    baseFile = baseFile,
+                    destFile = destFile,
+                )
+              }
+              is AdtsQuickCheckResult.Valid -> error("Unreachable")
+            }
+        return@withContext MergeAudioRecordingResult.Failure(reason)
       }
+
       if (baseCheck.config != pendingCheck.config) {
         return@withContext MergeAudioRecordingResult.Failure(
             MergeFailureReason.IncompatibleFormat,
@@ -260,54 +239,90 @@ constructor(
   }
 
   /**
-   * Safe for main-tread.
+   * Main-thread safe. No exception.
    *
-   * No exception.
+   * @return if file has been quarantined. If false, it can be:
+   *     1. deleted due to too short
+   *     2. file is invalid or missing
    */
   override suspend fun quarantineOrDelete(
-    path: AppManagedPathModel.Internal,
-    quarantinePath: AppManagedPathModel.Shared,
+      path: AppManagedPathModel.Internal,
+      quarantinePath: AppManagedPathModel.Shared,
   ): Boolean =
-      withContext(Dispatchers.IO + NonCancellable) {
-        try {
-          val file = resolvePathOrThrow(path)
-          if (!file.exists() || !file.isFile) return@withContext false
+      withContext(ioDispatcher + NonCancellable) {
+        runSuspendCatching {
+          val file = path.toFile(context)
+          if (!file.isFile) return@withContext false
           if (file.length() < MIN_QUARANTINE_BYTES) {
             file.delete()
             return@withContext false
           }
-          val copyResult = storageRepository.copyFile(path, quarantinePath)
-          storageRepository.deleteFile(path)
-          copyResult is FileCopyResult.Success
-        } catch (e: Exception) {
-          Timber.w(e)
-          false
+          storageRepository.copyFile(path, quarantinePath)
+          runSuspendCatching { file.delete() }
+          true // 只要 copyFile 成功即认为已完成隔离，忽略原文件删除失败
         }
+            .getOrElse { e ->
+              logger.w(e) { "quarantineOrDelete failed for $path" }
+              false
+            }
       }
 
   /**
-   * Main-thread safe.
+   * 当 pending 文件不存在或为空：将 base 音频复制到 dest, 复用 base 的 duration + waveform。
    *
-   * NO exception.
+   * Must be called in IO context. No exception.
    */
+  private fun handleEmptyAppending(
+      base: VoiceDraftDetail,
+      baseFile: File,
+      destFile: File,
+  ): MergeAudioRecordingResult {
+    if (!baseFile.exists() || baseFile.length() == 0L) {
+      return MergeAudioRecordingResult.Failure(MergeFailureReason.BothFileMissingOrEmpty)
+    }
+
+    return try {
+      if (baseFile.canonicalFile != destFile.canonicalFile) {
+        // copy base -> tmp (with fsync), atomic move tmp -> dest,
+        // 避免直接覆盖 dest 时复制到一半发生强杀导致原音频损坏
+        val tempFile = createMergingTempFile(destFile)
+        try {
+          copyFileWithSync(src = baseFile, dst = tempFile)
+          if (!commitTempFile(tempFile, destFile)) {
+            return MergeAudioRecordingResult.Failure(MergeFailureReason.FileIo)
+          }
+        } finally {
+          runCatching { Files.deleteIfExists(tempFile.toPath()) }
+        }
+      }
+      MergeAudioRecordingResult.Success(duration = base.duration, waveform = base.waveform)
+    } catch (e: Exception) {
+      logger.w(e) { "Copy base to ${destFile.name} failed" }
+      MergeAudioRecordingResult.Failure(MergeFailureReason.FileIo)
+    }
+  }
+
+  /** Main-thread safe. No exception. */
   private suspend fun mergeAndCommit(
       baseFile: File,
       pendingFile: File,
       pendingValidByteLength: Long,
       destFile: File,
   ): Boolean =
-      withContext(Dispatchers.IO + NonCancellable) {
+      withContext(ioDispatcher + NonCancellable) {
         val tempFile = createMergingTempFile(destFile)
         val mergeResult =
-            AdtsDraftScanner.mergeAdtsFiles(
-                baseFile = baseFile,
-                pendingFile = pendingFile,
+            adtsDraftScanner.mergeAdtsFiles(
+                basePath = baseFile.toOkioPath(),
+                pendingPath = pendingFile.toOkioPath(),
                 pendingValidByteLength = pendingValidByteLength,
-                destTempFile = tempFile,
+                destTempPath = tempFile.toOkioPath(),
             )
 
         if (mergeResult.isFailure) {
-          Timber.w(mergeResult.exceptionOrNull(), "mergeAdtsFiles failed for ${destFile.name}")
+          logger.w(mergeResult.exceptionOrNull()) {
+            "mergeAdtsFiles failed for ${destFile.name}"
+          }
           runCatching { Files.deleteIfExists(tempFile.toPath()) }
           return@withContext false
         }
@@ -315,11 +330,17 @@ constructor(
         commitTempFile(tempFile, destFile)
       }
 
-  /**
-   * NOT Main-thread safe, need to be put in `IO` context.
-   *
-   * NO exception.
-   */
+  private fun copyFileWithSync(src: File, dst: File) {
+    dst.parentFile?.mkdirs()
+    FileInputStream(src).use { input ->
+      FileOutputStream(dst).use { output ->
+        input.copyTo(output)
+        output.fd.sync()
+      }
+    }
+  }
+
+  /** NOT Main-thread safe, must be called in IO context. No exception. */
   private fun commitTempFile(tempFile: File, destFile: File): Boolean {
     return try {
       destFile.parentFile?.mkdirs()
@@ -339,7 +360,7 @@ constructor(
       }
       true
     } catch (e: Exception) {
-      Timber.w(e, "Move merged file ${tempFile.name} -> ${destFile.name} failed")
+      logger.w(e) { "Move merged file ${tempFile.name} -> ${destFile.name} failed" }
       false
     } finally {
       runCatching { Files.deleteIfExists(tempFile.toPath()) }
@@ -350,10 +371,6 @@ constructor(
     val parent = destFile.parentFile ?: destFile.absoluteFile.parentFile
     return File(parent, "${destFile.name}.${Uuid.random()}.merging.tmp")
   }
-
-  /** @throws top.fseasy.imlog.domain.PathResolveException */
-  private fun resolvePathOrThrow(path: AppManagedPathModel.Internal) =
-      storageRepository.resolveInternalPathOrThrow(path).value.toFile()
 
   /** Main-thread safe. */
   private suspend fun extractWaveform(path: AppManagedPathModel.Internal, duration: Duration) =

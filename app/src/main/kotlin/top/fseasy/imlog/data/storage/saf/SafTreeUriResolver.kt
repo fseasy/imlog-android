@@ -59,6 +59,8 @@ constructor(
    * 查找给定相对路径对应的 SAF Document URI（不区分叶子是文件还是目录，无锁）。
    *
    * Main-thread safe: 内部已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException
    */
   suspend fun findUri(
       rootTreeUri: Uri,
@@ -115,6 +117,8 @@ constructor(
    * 检查目标路径是否存在且可访问（IO/权限异常时返回 `false`，需要区分错误请使用 [findUri]）。
    *
    * Main-thread safe: 内部已切至 [Dispatchers.IO]。
+   *
+   * @throws CancellationException
    */
   suspend fun exists(
       rootTreeUri: Uri,

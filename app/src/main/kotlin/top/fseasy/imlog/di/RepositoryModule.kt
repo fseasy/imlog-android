@@ -1,6 +1,5 @@
 package top.fseasy.imlog.di
 
-import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -12,12 +11,10 @@ import top.fseasy.imlog.data.commonmain.repository.AppStateRepositoryImpl
 import top.fseasy.imlog.data.commonmain.repository.MessageRepositoryImpl
 import top.fseasy.imlog.data.commonmain.repository.TopicRepositoryImpl
 import top.fseasy.imlog.data.commonmain.repository.UserRepositoryImpl
-import top.fseasy.imlog.data.storage.StorageRepositoryImpl
 import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
 import top.fseasy.imlog.sqldelight.SqlDelightDb
@@ -88,12 +85,3 @@ class CommonMainRepositoryModule {
   }
 }
 
-@Module
-@InstallIn(SingletonComponent::class)
-abstract class AndroidRepositoryModule {
-
-  @Binds
-  abstract fun bindStorageRepository(
-      storageRepositoryImpl: StorageRepositoryImpl,
-  ): StorageRepository
-}

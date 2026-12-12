@@ -5,19 +5,19 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
-import top.fseasy.imlog.domain.model.message.AttachmentFile
-import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.AttachmentFile
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.TimelineMessage
+import top.fseasy.imlog.domain.port.audio.Waveform
 
 data class AttachmentPlaybackMeta(
     val duration: Duration,
@@ -30,30 +30,9 @@ data class AttachmentMimeTypeMeta(
 
 interface MessageRepository {
   /** NOTE: now we are dependent on paging-common, so it's ok for KMP */
-  fun pagedTopicMessages(signInUserId: UserId, topicId: TopicId): Flow<PagingData<TimelineMessage>>
+  fun pagedTopicMessages(topicId: TopicId): Flow<PagingData<TimelineMessage>>
 
   fun observeStatistics(senderId: UserId): Flow<Statistics>
-
-  // === getAttachmentXXXMetaSnapshot serials ===
-  /**
-   * main-thread safe
-   *
-   * @throws kotlinx.coroutines.CancellationException
-   */
-  suspend fun getAttachmentFileWithPlaybackMeta(
-      messageId: MessageId,
-      signInUserId: UserId,
-  ): AttachmentFile<AttachmentPlaybackMeta>?
-
-  suspend fun getAttachmentFileWithMimeType(
-      messageId: MessageId,
-      signInUserId: UserId,
-  ): AttachmentFile<AttachmentMimeTypeMeta>?
-
-  suspend fun getAttachmentFilePath(
-      messageId: MessageId,
-      signInUserId: UserId,
-  ): AttachmentFile<Unit>?
 
   fun syncInsertTextMessage(
       topicId: TopicId,
@@ -65,6 +44,42 @@ interface MessageRepository {
 
   /** Run in IO */
   suspend fun delete(messageId: MessageId): Boolean
+
+  // =====================
+  // getAttachmentFileXXX serials
+  // =====================
+  /**
+   * main-thread safe
+   *
+   * @throws kotlinx.coroutines.CancellationException
+   *
+   * or SQL driver related error
+   */
+  suspend fun getAttachmentFileWithPlaybackMeta(
+      messageId: MessageId,
+  ): AttachmentFile<AttachmentPlaybackMeta>?
+
+  /**
+   * main-thread safe
+   *
+   * @throws kotlinx.coroutines.CancellationException
+   *
+   * or SQL driver related error
+   */
+  suspend fun getAttachmentFileWithMimeType(
+      messageId: MessageId,
+  ): AttachmentFile<AttachmentMimeTypeMeta>?
+
+  /**
+   * main-thread safe
+   *
+   * @throws kotlinx.coroutines.CancellationException
+   *
+   * or SQL driver related error
+   */
+  suspend fun getAttachmentFilePath(
+      messageId: MessageId,
+  ): AttachmentFile<Unit>?
 
   // ==============
   // Attachment Message related Apis.

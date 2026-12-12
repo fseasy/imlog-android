@@ -24,8 +24,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import top.fseasy.imlog.data.commonmain.player.PlayerMediaInput
-import top.fseasy.imlog.data.commonmain.player.PlayerStateHolder
+import top.fseasy.imlog.data.commonmain.media.player.PlayerMediaInput
+import top.fseasy.imlog.data.commonmain.media.player.PlayerStateHolder
 import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.PlayerStatus
 import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
@@ -103,7 +103,7 @@ class ExoPlayerStateHolder(
         MediaItem.Builder()
             .setMediaId(input.id)
             .setTag(input)
-            .setUri(input.uri.value)
+            .setUri(input.uriStr.value) // it can support uri string
             // 加一个 ?.takeIf { it.isNotBlank() } 只是为了防呆，避免上游传进空字符串 ""
             // 在 Media3 里只有 null 才会回退到按 URI 推断类型
             .setMimeType(input.mimeType?.takeIf { it.isNotBlank() })

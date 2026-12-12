@@ -1,12 +1,11 @@
 package top.fseasy.imlog.data.commonmain.repository.entitymapper
 
 import kotlin.time.Duration
-import kotlin.time.Instant
 import top.fseasy.imlog.data.storage.metaresolver.MimeTypeUtils
-import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.AppManagedPathModel
-import top.fseasy.imlog.domain.model.TopicId
-import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.AppUniformPathModel
+import top.fseasy.imlog.domain.model.AvatarModel
+import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.message.LoadedDisplayName
 import top.fseasy.imlog.domain.model.message.LoadedUsername
 import top.fseasy.imlog.domain.model.message.MessageContent
@@ -20,9 +19,7 @@ import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.sqldelight.GetPagedMessages as PagedMessageEntity
 
 fun PagedMessageEntity.toDomain(
-  pathPolicy: AttachmentPathPolicy,
-  signInUserId: UserId,
-  topicId: TopicId,
+    pathPolicy: AttachmentPathPolicy,
 ): TimelineMessage {
 
   val sender =
@@ -35,19 +32,9 @@ fun PagedMessageEntity.toDomain(
   return TimelineMessage(
       id = id,
       sender = sender,
-      quotedMessage =
-          buildQuotedMessage(
-              pathPolicy = pathPolicy,
-              signInUserId = signInUserId,
-              topicId = topicId,
-          ),
+      quotedMessage = buildQuotedMessage(pathPolicy = pathPolicy),
       createdAt = created_at,
-      content =
-          buildMessageContent(
-              pathPolicy = pathPolicy,
-              signInUserId = signInUserId,
-              topicId = topicId,
-          ),
+      content = buildMessageContent(pathPolicy = pathPolicy),
   )
 }
 
@@ -71,43 +58,31 @@ private fun buildDisplayName(dbName: String?) =
  * - first build the path snapshot,
  * - then decide the final path
  *
- * 子所以这样，是因为对 thumbnail 的 path，我们不考虑 cache 文件异步被删导致的 UI 渲染出问题：
- *
- * 1. UI 是基于此字段渲染的； db 字段的更新，会推送到 UI 侧，所以 UI 总是能拿到当前合法的path
- * 2. 在删除文件前，我们总是先向 db 插入新数据字段，所以 UI 能先一步拿到新字段更新，此时我们才会删文件；万一 UI 更新的延迟比后台删除更快， 我们会在后台删除前 delay
- *    一段时间，这基本可以消除大部分竞态
- * 3. 此外，UI 是用 memory cache，所以其实字段更新，ui 不一定会重新渲染
+ * 之所以这样，是因为对 thumbnail 的 path，我们不考虑 cache 文件异步被删导致的 UI 渲染出问题, 见
+ * [ARD/NO.03](/design/ADR/NO.03-message-attachment-cache-file-lease.md)
  */
 private fun buildThumbnailPath(
-  pathPolicy: AttachmentPathPolicy,
-  messageType: MessageType,
-  signInUserId: UserId,
-  topicId: TopicId,
-  messageTimestamp: Instant,
-  thumbnailFilename: String?,
-  rawFileSharedPersistedFilename: String? = null,
-  rawFileCacheFilename: String? = null,
-  rawFileFallbackSourcePath: AppManagedPathModel? = null,
-): AppManagedPathModel? {
+    pathPolicy: AttachmentPathPolicy,
+    messageType: MessageType,
+    thumbnailPath: AppManagedPathModel.Internal?,
+    rawFileSharedPersistedPath: AppManagedPathModel.Shared? = null,
+    rawFileInternalCachePath: AppManagedPathModel.Internal? = null,
+    rawFileFallbackSourceUriStr: UriStr? = null,
+): AppUniformPathModel? {
 
   val snapshot =
       pathPolicy.resolveThumbnailPathSnapshot(
           messageType = messageType,
-          signInUserId = signInUserId,
-          topicId = topicId,
-          messageTimestamp = messageTimestamp,
-          thumbnailFilename = thumbnailFilename,
-          rawFileSharedPersistedFilename = rawFileSharedPersistedFilename,
-          rawFileCacheFilename = rawFileCacheFilename,
-          rawFileFallbackSourcePath = rawFileFallbackSourcePath,
+          thumbnailPath = thumbnailPath,
+          rawFileSharedPersistedPath = rawFileSharedPersistedPath,
+          rawFileInternalCachePath = rawFileInternalCachePath,
+          rawFileFallbackSourceUriStr = rawFileFallbackSourceUriStr,
       )
   return pathPolicy.decideCurrentThumbnailPath(snapshot)
 }
 
 private fun PagedMessageEntity.buildQuotedMessage(
-  pathPolicy: AttachmentPathPolicy,
-  signInUserId: UserId,
-  topicId: TopicId,
+    pathPolicy: AttachmentPathPolicy,
 ): QuotedMessage? {
   if (quoted_message_id == null) {
     // No quoted message
@@ -124,11 +99,8 @@ private fun PagedMessageEntity.buildQuotedMessage(
   val buildQuotedThumbnailPath = {
     buildThumbnailPath(
         pathPolicy = pathPolicy,
-        messageType = this.type,
-        signInUserId = signInUserId,
-        topicId = topicId,
-        messageTimestamp = quoted_created_at,
-        thumbnailFilename = quoted_attachment_thumbnail_filename,
+        messageType = quoted_type,
+        thumbnailPath = quoted_attachment_thumbnail_path,
     )
   }
   val quotedContent =
@@ -153,16 +125,14 @@ private fun PagedMessageEntity.buildQuotedMessage(
       }
   return QuotedMessage.Matched(
       id = quoted_message_id,
-      sender = QuotedMessageSender(quoted_sender_id, senderName),
+      sender = QuotedMessageSender(quoted_sender_id, name = senderName),
       createdAt = quoted_created_at,
       content = quotedContent,
   )
 }
 
 private fun PagedMessageEntity.buildMessageContent(
-  pathPolicy: AttachmentPathPolicy,
-  signInUserId: UserId,
-  topicId: TopicId,
+    pathPolicy: AttachmentPathPolicy,
 ): MessageContent {
   fun getAttachmentDisplayFilename() = buildDisplayName(attachment_display_filename)
 
@@ -175,13 +145,10 @@ private fun PagedMessageEntity.buildMessageContent(
                 buildThumbnailPath(
                     pathPolicy = pathPolicy,
                     messageType = type,
-                    signInUserId = signInUserId,
-                    topicId = topicId,
-                    messageTimestamp = createdAt,
-                    thumbnailFilename = quoted_attachment_thumbnail_filename,
-                    rawFileSharedPersistedFilename = attachment_stored_filename,
-                    rawFileCacheFilename = attachment_internal_cache_filename,
-                    rawFileFallbackSourcePath = attachment_src_temporary_path,
+                    thumbnailPath = attachment_thumbnail_path,
+                    rawFileSharedPersistedPath = attachment_shared_file_path,
+                    rawFileInternalCachePath = attachment_internal_cache_file_path,
+                    rawFileFallbackSourceUriStr = attachment_external_uri_str,
                 ),
             width = attachment_width ?: 0,
             height = attachment_height ?: 0,
@@ -192,10 +159,7 @@ private fun PagedMessageEntity.buildMessageContent(
                 buildThumbnailPath(
                     pathPolicy = pathPolicy,
                     messageType = type,
-                    signInUserId = signInUserId,
-                    topicId = topicId,
-                    messageTimestamp = createdAt,
-                    thumbnailFilename = quoted_attachment_thumbnail_filename,
+                    thumbnailPath = attachment_thumbnail_path,
                     // Disable raw files in video condition
                 ),
             width = attachment_width,

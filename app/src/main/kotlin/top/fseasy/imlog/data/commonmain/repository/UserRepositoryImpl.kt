@@ -26,6 +26,7 @@ import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.domain.repository.UserRepository
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 import top.fseasy.imlog.sqldelight.User_init_data as UserInitDataEntity
+import top.fseasy.imlog.sqldelight.GetUserInitData as GetUserInitDataEntity
 import top.fseasy.imlog.sqldelight.User_preference as UserPreferenceEntity
 import top.fseasy.imlog.sqldelight.Users as UserEntity
 
@@ -141,7 +142,7 @@ class UserRepositoryImpl(
           themeMode = theme_mode,
       )
 
-  private fun UserInitDataEntity.toDomain(): UserInitData {
+  private fun GetUserInitDataEntity.toDomain(): UserInitData {
     return UserInitData(
         userId = user_id,
         firstTopicCreated = first_topic_created,
@@ -173,6 +174,7 @@ class UserRepositoryImpl(
             user_id = userId,
             first_topic_created = false,
             welcome_shown = false,
+            singleton_guard = 1L, // MUST be 1 to guard singleton
         ),
     )
   }

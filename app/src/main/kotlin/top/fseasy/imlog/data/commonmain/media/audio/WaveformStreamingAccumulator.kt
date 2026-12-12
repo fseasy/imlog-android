@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.commonmain.audio
+package top.fseasy.imlog.data.commonmain.media.audio
 
 import kotlin.math.abs
 import kotlin.math.max

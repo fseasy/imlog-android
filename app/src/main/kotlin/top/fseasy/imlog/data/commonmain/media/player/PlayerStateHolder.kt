@@ -1,17 +1,17 @@
-package top.fseasy.imlog.data.commonmain.player
+package top.fseasy.imlog.data.commonmain.media.player
 
 import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import top.fseasy.imlog.domain.media.MediaUri
+import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
 
 data class PlayerMediaInput(
-    val id: String,
-    val uri: MediaUri,
-    val mimeType: String?,
-    val fileDuration: Duration, // it's the prior duration.
+  val id: String,
+  val uriStr: UriStr,
+  val mimeType: String?,
+  val fileDuration: Duration, // it's the prior duration.
 )
 
 // 抽出播放器状态持有者接口（纯接口，不暴露 ExoPlayer 和 Context）

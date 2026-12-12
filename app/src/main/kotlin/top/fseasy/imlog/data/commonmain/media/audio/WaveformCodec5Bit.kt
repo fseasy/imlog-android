@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.commonmain.audio
+package top.fseasy.imlog.data.commonmain.media.audio
 
 import kotlin.math.roundToInt
 import top.fseasy.imlog.domain.port.audio.Waveform

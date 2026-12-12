@@ -16,7 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import top.fseasy.imlog.data.commonmain.audio.AdtsFrameParser
+import top.fseasy.imlog.data.commonmain.media.audio.AdtsFrameParser
 
 object MediaDurationUtils {
 

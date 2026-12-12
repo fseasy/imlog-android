@@ -61,7 +61,7 @@ object SqlDelightDbFactory {
           message_attachment_processing_task_statesAdapter =
               AttachmentProcessingTaskStatesAdapter(
                   message_idAdapter = messageIdAdapter,
-                  external_picked_uristrAdapter = uriStrAdapter,
+                  external_picked_uri_strAdapter = uriStrAdapter,
                   internal_cached_file_pathAdapter = AppManagedInternalPathColumnAdapter,
                   task_start_timeAdapter = instantAdapter,
                   error_stageAdapter = AttachmentProcessingStageAdapter,

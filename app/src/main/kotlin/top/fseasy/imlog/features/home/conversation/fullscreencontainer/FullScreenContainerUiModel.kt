@@ -3,7 +3,7 @@ package top.fseasy.imlog.features.home.conversation.fullscreencontainer
 import androidx.compose.runtime.Immutable
 import kotlin.time.Duration
 import kotlinx.serialization.Serializable
-import top.fseasy.imlog.data.commonmain.audio.WaveformBase64Serializer
+import top.fseasy.imlog.data.commonmain.media.audio.WaveformBase64Serializer
 import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.message.MessageId
 

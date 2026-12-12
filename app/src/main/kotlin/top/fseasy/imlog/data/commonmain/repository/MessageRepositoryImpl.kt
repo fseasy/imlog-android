@@ -45,7 +45,6 @@ class MessageRepositoryImpl(
 
   /** To render the timeline message list. */
   override fun pagedTopicMessages(
-      signInUserId: UserId,
       topicId: TopicId,
   ): Flow<PagingData<TimelineMessage>> =
       Pager(
@@ -70,8 +69,6 @@ class MessageRepositoryImpl(
             pagingData.map { messageEntity ->
               messageEntity.toDomain(
                   pathPolicy = attachmentPathPolicy,
-                  signInUserId = signInUserId,
-                  topicId = topicId,
               )
             }
           }
@@ -87,7 +84,6 @@ class MessageRepositoryImpl(
 
   override suspend fun getAttachmentFileWithPlaybackMeta(
       messageId: MessageId,
-      signInUserId: UserId,
   ): AttachmentFile<AttachmentPlaybackMeta>? = dbRunner.read {
     val entity =
         database.messageQueries.getAttachmentPlaybackMeta(messageId).executeAsOneOrNull()
@@ -100,9 +96,9 @@ class MessageRepositoryImpl(
         )
     val pathSnapshot =
         attachmentPathPolicy.resolveMessageAttachmentPathSnapshot(
-            sharedPersistPath = entity.file_path,
-            internalCachePath = entity.internal_cached_file_path,
-            fallbackSourceUriStr = entity.external_picked_uristr,
+          sharedPersistPath = entity.file_path,
+          internalCachePath = entity.internal_cached_file_path,
+          fallbackSourceUriStr = entity.external_picked_uri_str,
         ) ?: return@read null
 
     AttachmentFile(
@@ -113,7 +109,6 @@ class MessageRepositoryImpl(
 
   override suspend fun getAttachmentFileWithMimeType(
       messageId: MessageId,
-      signInUserId: UserId,
   ): AttachmentFile<AttachmentMimeTypeMeta>? = dbRunner.read {
     val entity =
         database.messageQueries.getAttachmentMimeTypeSnapshot(messageId).executeAsOneOrNull()
@@ -121,9 +116,9 @@ class MessageRepositoryImpl(
 
     val paths =
         attachmentPathPolicy.resolveMessageAttachmentPathSnapshot(
-            sharedPersistPath = entity.file_path,
-            internalCachePath = entity.internal_cached_file_path,
-            fallbackSourceUriStr = entity.external_picked_uristr,
+          sharedPersistPath = entity.file_path,
+          internalCachePath = entity.internal_cached_file_path,
+          fallbackSourceUriStr = entity.external_picked_uri_str,
         ) ?: return@read null
     AttachmentFile(
         paths = paths,
@@ -133,16 +128,15 @@ class MessageRepositoryImpl(
 
   override suspend fun getAttachmentFilePath(
       messageId: MessageId,
-      signInUserId: UserId,
   ) = dbRunner.read {
     val entity =
         database.messageQueries.getAttachmentPathSnapshot(messageId).executeAsOneOrNull()
             ?: return@read null
     val paths =
         attachmentPathPolicy.resolveMessageAttachmentPathSnapshot(
-            sharedPersistPath = entity.file_path,
-            internalCachePath = entity.internal_cached_file_path,
-            fallbackSourceUriStr = entity.external_picked_uristr,
+          sharedPersistPath = entity.file_path,
+          internalCachePath = entity.internal_cached_file_path,
+          fallbackSourceUriStr = entity.external_picked_uri_str,
         ) ?: return@read null
     AttachmentFile(
         paths = paths,
@@ -181,12 +175,12 @@ class MessageRepositoryImpl(
   ) {
     val initialStateEntity =
         AttachmentProcessingTaskStateEntity(
-            message_id = messageId,
-            external_picked_uristr = externalPickedUriStr,
-            internal_cached_file_path = internalCachePath,
-            task_start_time = taskStartTime,
-            error_stage = null,
-            error_user_retryable = null,
+          message_id = messageId,
+          external_picked_uri_str = externalPickedUriStr,
+          internal_cached_file_path = internalCachePath,
+          task_start_time = taskStartTime,
+          error_stage = null,
+          error_user_retryable = null,
         )
 
     database.messageAttachmentProcessingQueries.insertAttachmentProcessingState(
@@ -339,10 +333,10 @@ class MessageRepositoryImpl(
             }
 
     AttachmentProcessingTask(
-        messageId = row.id,
-        messageTimestamp = row.created_at,
-        messageType = attachmentType,
-        fileMetadata =
+      messageId = row.id,
+      messageTimestamp = row.created_at,
+      messageType = attachmentType,
+      fileMetadata =
             AttachmentMetadataSnapshot(
                 displayName = displayFileName,
                 fileSize = row.file_size,
@@ -351,12 +345,12 @@ class MessageRepositoryImpl(
                 height = row.height,
                 duration = row.duration,
             ),
-        waveform = row.waveform,
-        externalPickedUriStr = row.external_picked_uristr,
-        internalCachePath = row.internal_cached_file_path,
-        thumbnailPath = row.thumbnail_path,
-        persistedPath = row.file_path,
-        lastErrorStage = row.error_stage,
+      waveform = row.waveform,
+      externalPickedUriStr = row.external_picked_uri_str,
+      internalCachePath = row.internal_cached_file_path,
+      thumbnailPath = row.thumbnail_path,
+      persistedPath = row.file_path,
+      lastErrorStage = row.error_stage,
     )
   }
 

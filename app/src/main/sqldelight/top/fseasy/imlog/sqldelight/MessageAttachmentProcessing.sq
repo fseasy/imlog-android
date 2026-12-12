@@ -34,7 +34,7 @@ SELECT
     m.waveform,
     m.thumbnail_path,
     m.file_path,
-    p.external_picked_uristr,
+    p.external_picked_uri_str,
     p.internal_cached_file_path,
     p.error_stage
 FROM message_attachment_processing_task_states p

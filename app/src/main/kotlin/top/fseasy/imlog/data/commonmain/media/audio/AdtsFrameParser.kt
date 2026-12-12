@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.commonmain.audio
+package top.fseasy.imlog.data.commonmain.media.audio
 
 data class AdtsAudioConfig(
     val profile: Int,

@@ -15,8 +15,8 @@ interface AudioWaveformExtractor {
    *
    * @throws kotlinx.coroutines.CancellationException any other exceptions will lead to null result.
    *
-   * use [top.fseasy.imlog.data.commonmain.audio.WaveformCodec5Bit] and
-   * [top.fseasy.imlog.data.commonmain.audio.WaveformStreamingAccumulator] to do streaming
+   * use [top.fseasy.imlog.data.commonmain.media.audio.WaveformCodec5Bit] and
+   * [top.fseasy.imlog.data.commonmain.media.audio.WaveformStreamingAccumulator] to do streaming
    * extraction.
    */
   suspend fun extractOrNull(

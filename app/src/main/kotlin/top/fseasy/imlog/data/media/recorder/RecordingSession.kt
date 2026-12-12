@@ -214,7 +214,7 @@ private constructor(
         return withContext(Dispatchers.IO) {
           val resolvedPath =
               try {
-                ResolvedStoragePath.syncCreate(destinationPath, context)
+                ResolvedStoragePath.create(destinationPath, context)
               } catch (e: SecurityException) {
                 throw AudioRecordException(AudioRecordError.FileIo, "Cannot create dir", e)
               }

@@ -145,6 +145,7 @@ dependencies {
   implementation(libs.androidx.media3.inspector)
   implementation(libs.androidx.media3.inspector.frame)
   implementation(libs.coil.compose)
+  implementation(libs.squareup.okio)
   implementation(libs.hilt.android)
   ksp(libs.hilt.compiler) // for hilt kernel compile
   ksp(libs.androidx.hilt.compiler) // for Hilt-worker annotation compile

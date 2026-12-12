@@ -10,7 +10,7 @@ import top.fseasy.imlog.domain.model.UriStr
 /**
  * 校验并解析为通用合法 [Uri]（非空白、含有效 scheme 与内容），不合法返回 `null`。
  *
- * Pure CPU.
+ * Pure CPU. No exception.
  */
 fun UriStr?.toValidUriOrNull(): Uri? {
   val raw = this?.value
@@ -22,7 +22,7 @@ fun UriStr?.toValidUriOrNull(): Uri? {
 /**
  * 校验并解析为当前支持的 [Uri]（仅允许有效的 `content://` (SAF/MediaStore) 或 `file://`），否则返回 `null`。
  *
- * Pure CPU.
+ * Pure CPU. No exception.
  */
 fun UriStr?.toSupportedUriOrNull(): Uri? {
   val uri = toValidUriOrNull() ?: return null

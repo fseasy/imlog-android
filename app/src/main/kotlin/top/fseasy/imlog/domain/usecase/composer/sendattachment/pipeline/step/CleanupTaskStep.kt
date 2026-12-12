@@ -3,11 +3,11 @@ package top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.step
 import javax.inject.Inject
 import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching
+import top.fseasy.imlog.data.commonmain.storage.FileLeaseManager
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.AttachmentProcessingStep
 
 internal fun missingCacheFailure(): StageResult.Failure =
@@ -21,22 +21,20 @@ class CleanupTaskStep
 @Inject
 constructor(
     private val messageRepository: MessageRepository,
-    private val storageRepository: StorageRepository,
+    private val globalLeaseManager: FileLeaseManager,
 ) : AttachmentProcessingStep {
 
   override suspend fun execute(task: AttachmentProcessingTask): StageResult {
     val internalCachePath = task.internalCachePath
-    var deleteFileResult: Boolean? = null
     var deleteDbResult: Boolean? = null
     if (internalCachePath != null) {
       runSuspendCatching {
-        deleteFileResult = storageRepository.deleteFile(internalCachePath)
+        globalLeaseManager.requestDelete(internalCachePath)
         deleteDbResult = messageRepository.deleteAttachmentProcessingTaskState(task.messageId)
       }
           .getOrElse { e ->
             KermitLoggers.usecase.w(e) {
-              "Clean up internalCache $internalCachePath failed: " +
-                  "delFileResult=$deleteFileResult, delDbResult=$deleteDbResult"
+              "Clean up internalCache $internalCachePath failed, and delDbResult=$deleteDbResult"
             }
             return StageResult.Failure(
                 stage = AttachmentProcessingStage.Cleanup,

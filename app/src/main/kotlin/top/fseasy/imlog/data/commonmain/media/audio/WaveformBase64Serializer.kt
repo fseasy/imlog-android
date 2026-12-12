@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.commonmain.audio
+package top.fseasy.imlog.data.commonmain.media.audio
 
 import kotlin.io.encoding.Base64
 import kotlinx.serialization.KSerializer

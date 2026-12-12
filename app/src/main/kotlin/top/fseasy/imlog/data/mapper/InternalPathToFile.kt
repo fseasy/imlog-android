@@ -6,11 +6,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.fseasy.imlog.data.storage.ioutils.resolve
-import top.fseasy.imlog.domain.model.InternalStorageRootSource
 import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.InternalStorageRootSource
 
 /**
- * 解析 App 内部存储对应的 [File] 对象（不会创建文件或父目录）。
+ * 解析 App 内部存储对应的 [File] 对象（不会创建文件或父目录）。如果要转成通用 Uri, 使用
+ * [top.fseasy.imlog.data.storage.AndroidManagedPathUriResolver]
  *
  * main-thread safe
  *

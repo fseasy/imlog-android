@@ -3,7 +3,9 @@ package top.fseasy.imlog.data.media.recorder
 import android.content.Context
 import android.os.StatFs
 import java.io.File
-import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.fseasy.imlog.data.mapper.toFile
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 fun syncGetAvailableBytes(dir: File): Long {
@@ -16,14 +18,15 @@ fun syncIsStorageCriticallyLow(dir: File): Boolean {
 }
 
 internal data class ResolvedStoragePath(
-  val path: AppManagedPathModel.Internal,
-  val file: File,
+    val path: AppManagedPathModel.Internal,
+    val file: File,
 ) {
   companion object {
     /** @throws SecurityException */
-    fun syncCreate(path: AppManagedPathModel.Internal, context: Context): ResolvedStoragePath {
-      val file = path.toNioPathOrThrow(context).toFile().apply { parentFile?.mkdirs() }
-      return ResolvedStoragePath(path = path, file = file)
-    }
+    suspend fun create(path: AppManagedPathModel.Internal, context: Context): ResolvedStoragePath =
+        withContext(Dispatchers.IO) {
+          val file = path.toFile(context).apply { parentFile?.mkdirs() }
+          ResolvedStoragePath(path = path, file = file)
+        }
   }
 }

@@ -10,6 +10,8 @@ import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.MediaDimension
 import top.fseasy.imlog.domain.model.message.VideoStreamInfo
+import top.fseasy.imlog.domain.port.FileMetadataInspector
+import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
 
 /**
  * 设置成功后返回最终的显示名称（列表，因为可能有子目录）.
@@ -44,40 +46,18 @@ interface StorageRepository {
   ): SetupSharedStorageRootResult
 
   /**
-   * 仅查询文件索引/轻量属性（严格不打开文件内容流，不会触发云端文件下载）。
-   *
-   * 适用于系统选文件后快速入库；未在索引中提供的宽高或时长将返回 null，待后续本地解码补全。
-   *
-   * Main-thread safe.
-   *
-   * @return Uri 无效则返回 null, 否则返回 [QueriedFileIndexMetadata]
-   */
-  suspend fun queryIndexMetadataOrNull(uriStr: UriStr): QueriedFileIndexMetadata?
-
-  /**
-   * 解析 URI 的显示名称，解析失败或 URI 无效时返回 null。
+   * 检查目标**文件或目录**是否存在。
    *
    * Main-thread safe: 已切至 [Dispatchers.IO]。
    *
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  suspend fun queryDisplayName(uriStr: UriStr): String?
-
-  suspend fun getMimetypeOrNull(path: AppManagedPathModel): String?
-
-  suspend fun getMediaDurationOrNull(path: AppManagedPathModel): Duration?
-
-  suspend fun getImageDimensionOrNull(path: AppManagedPathModel): MediaDimension?
-
-  suspend fun getVideoStreamInfoOrNull(path: AppManagedPathModel): VideoStreamInfo?
-
   suspend fun fileExists(path: AppManagedPathModel): Boolean
 
   suspend fun fileSizeOrNull(path: AppManagedPathModel.Internal): Long?
 
   /**
-   * 递归创建目录（若已存在则直接复用），并返回实际落盘后的 [AppManagedPathModel]。 若为 [AppManagedPathModel.Dual]，先确保 Shared（同步
-   * SAF 实际目录名），再创建对应的 Internal 目录。
+   * 递归创建目录（若已存在则直接复用），并返回实际落盘后的 [AppManagedPathModel]。
    *
    * 之所以要返回实际的路径，是因为 Android SAF 在写/创建文件时，可能在文件名非法、重复等情况下自动改名！
    *
@@ -86,11 +66,10 @@ interface StorageRepository {
    * @throws StorageException 目录创建或 SAF 路径解析失败时抛出。
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  suspend fun <T : AppManagedPathModel> mkdirs(filePath: T): T
+  suspend fun <T : AppManagedPathModel> mkdirs(dirPath: T): T
 
   /**
-   * 将字节数组覆盖写入目标路径（若父目录或文件不存在会自动创建），并返回实际落盘后的 [AppManagedPathModel]。 若为
-   * [AppManagedPathModel.Dual]，先写 Shared 拿到实际文件名，再写入对齐路径的 Internal。
+   * 将字节数组覆盖写入目标路径（若父目录或文件不存在会自动创建），并返回实际落盘后的 [AppManagedPathModel].
    *
    * 之所以要返回实际的路径，是因为 Android SAF 在写/创建文件时，可能在文件名非法、重复等情况下自动改名！
    *

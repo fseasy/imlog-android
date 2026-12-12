@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.map
 import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
-import top.fseasy.imlog.data.model.VoiceDraftEntity
-import top.fseasy.imlog.data.model.toEntity
+import top.fseasy.imlog.data.model.VoiceDraftDto
+import top.fseasy.imlog.data.model.toDto
 import top.fseasy.imlog.data.model.toLoadedVoiceDraft
 import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
@@ -300,7 +300,7 @@ class TopicRepositoryImpl(
     val wrapperValue =
         when (draft) {
           null -> null
-          is VoiceDraft -> Result.success(draft.toEntity())
+          is VoiceDraft -> Result.success(draft.toDto())
         }
     database.topicUpdateQueries
         .updateTopicMessageDraftVoice(
@@ -413,9 +413,9 @@ class TopicRepositoryImpl(
   }
 
   private fun buildMessageDraftPreview(
-      quotedMessageId: MessageId?,
-      text: String?,
-      voiceEntityResult: Result<VoiceDraftEntity>?,
+    quotedMessageId: MessageId?,
+    text: String?,
+    voiceEntityResult: Result<VoiceDraftDto>?,
   ): MessageDraftPreview? {
     return if (text.isNullOrEmpty() && quotedMessageId == null && voiceEntityResult == null) {
       null
@@ -430,8 +430,8 @@ class TopicRepositoryImpl(
   }
 
   private fun buildLoadedVoiceDraft(
-      userId: UserId,
-      voiceEntityResult: Result<VoiceDraftEntity>?,
+    userId: UserId,
+    voiceEntityResult: Result<VoiceDraftDto>?,
   ): LoadedVoiceDraft {
     if (voiceEntityResult == null) return LoadedVoiceDraft.None
     val voiceEntity =

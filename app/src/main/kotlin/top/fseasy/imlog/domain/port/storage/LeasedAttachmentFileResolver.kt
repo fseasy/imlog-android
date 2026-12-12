@@ -6,9 +6,18 @@ import top.fseasy.imlog.domain.model.message.AttachmentFile
 import top.fseasy.imlog.domain.model.message.MessageId
 
 /**
- * Leased Attachment File resolver. 不仅仅局限在 Message Attachment, 也支持 Local file.
+ * Leased AttachmentFile resolver. 支持 Message Attachment, 也支持 Local file.
  *
  * 在 file 之上，增加 Lease management.
+ *
+ * Background：UI 前端渲染读取的文件（如视频、音频、图片）背后可能只是一个临时文件
+ *
+ * （典型例子就是 message timeline 里随后台任务而不断变化的文件地址，也就是 [AttachmentFile] 解决的问题），
+ *
+ * 为了防止播放途中文件被删掉，需要一个 lease 逻辑——返回临时文件时需要 acquire, 后台任务删除时，不能直接删，而是要用同一个 lease manager
+ * 做标记删除。这样前台释放后，被标记的文件会被删除。
+ *
+ * 不做这套逻辑的话，cache 文件就只能等后台轮询等方式删掉； 这套逻辑提升了文件释放的效率。
  */
 interface LeasedAttachmentFileResolver {
   /**
@@ -23,7 +32,7 @@ interface LeasedAttachmentFileResolver {
    */
   suspend fun <Meta> acquireMessageAttachment(
       messageId: MessageId,
-      fileResolver: MessageAttachmentResolver<Meta>,
+      fileResolver: MessageAttachmentFileResolver<Meta>,
   ): AcquiredAttachmentMeta<Meta>?
 
   /**
@@ -35,7 +44,7 @@ interface LeasedAttachmentFileResolver {
    */
   suspend fun <Meta> tryUpgradeMessageAttachmentToPersisted(
       messageId: MessageId,
-      fileResolver: MessageAttachmentResolver<Meta>,
+      fileResolver: MessageAttachmentFileResolver<Meta>,
   ): AcquiredAttachmentMeta<Meta>?
 
   /**
@@ -46,7 +55,7 @@ interface LeasedAttachmentFileResolver {
    * @throws kotlinx.coroutines.CancellationException
    */
   suspend fun <Meta> acquireLocalCache(
-      path: AppManagedPathModel,
+      path: AppManagedPathModel.Internal,
       metadata: Meta,
   ): AcquiredAttachmentMeta<Meta>?
 }
@@ -64,10 +73,11 @@ class AcquiredAttachmentMeta<out Meta>(
 /**
  * 获取 message attachment file(path + metadata) 的接口；内部要查数据库
  *
- * 因为是泛型，所以它并不会有一个单例的实现，而是在调用 [LeasedAttachmentFileResolver.acquireMessageAttachment]
- * 之前，用一个函数来实例化——通过捕获 [top.fseasy.imlog.domain.repository.MessageRepository] 来实现具体的需求。
+ * 因为 metadata 要求不同，所以这里做了泛型。
+ *
+ * 实现时，Android 侧是 di 注入。
  */
-fun interface MessageAttachmentResolver<Meta> {
+fun interface MessageAttachmentFileResolver<Meta> {
   /**
    * rule: main-thread safe
    *

@@ -6,9 +6,11 @@ import top.fseasy.imlog.domain.model.UriStr
 /** Resolve [AppUniformPathModel] to [UriStr]. */
 interface AppUniformPathUriResolver {
   /**
-   * Rule: Main-thread safe; no exception except cancellationException
+   * Main-thread safe;
+   *
+   * no exception except cancellationException
    *
    * @throws kotlinx.coroutines.CancellationException
    */
-  suspend fun resolveExisting(path: AppUniformPathModel): UriStr?
+  suspend fun resolveExistingOrNull(path: AppUniformPathModel): UriStr?
 }

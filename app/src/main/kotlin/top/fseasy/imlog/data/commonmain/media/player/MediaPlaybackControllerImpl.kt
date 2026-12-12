@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.commonmain.player
+package top.fseasy.imlog.data.commonmain.media.player
 
 import androidx.annotation.MainThread
 import kotlin.time.Duration
@@ -14,15 +14,15 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import top.fseasy.imlog.domain.port.storage.AcquiredAttachmentMeta
-import top.fseasy.imlog.domain.port.storage.LeasedAttachmentFileResolver
-import top.fseasy.imlog.domain.media.MediaUri
-import top.fseasy.imlog.domain.media.MediaUriResolver
-import top.fseasy.imlog.domain.port.storage.MessageAttachmentResolver
+import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.port.player.MediaPlaybackController
 import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
+import top.fseasy.imlog.domain.port.storage.AcquiredAttachmentMeta
+import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
+import top.fseasy.imlog.domain.port.storage.LeasedAttachmentFileResolver
+import top.fseasy.imlog.domain.port.storage.MessageAttachmentFileResolver
 import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
 
 /**
@@ -31,16 +31,14 @@ import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
  * 注意：当前对内部状态的操作是没有加锁的——全部依赖结构化并发；同时 ExoPlayer 也要求必须在 MainThread 操作，所以这里必须限定它在 MainThread.
  *
  * `@MainThread` 已经是 KMP 的 annotation 了。
- *
- * 它依赖的 [messageAttachmentResolver] 需要依赖额外的上下文信息（signInUserId）, 所以 它本身无法直接构建，而是用
- * [DefaultMediaPlaybackControllerFactory] 来创建。
  */
 @MainThread
-class DefaultMediaPlaybackController
+class MediaPlaybackControllerImpl
 internal constructor(
     private val leasedAttachmentFileResolver: LeasedAttachmentFileResolver,
-    private val messageAttachmentResolver: MessageAttachmentResolver<AttachmentPlaybackMeta>,
-    private val mediaUriResolver: MediaUriResolver,
+    private val uriResolver: AppUniformPathUriResolver,
+    private val messageAttachmentFileWithPlaybackMetaResolver:
+        MessageAttachmentFileResolver<AttachmentPlaybackMeta>,
     playerStateHolderFactory: PlayerStateHolderFactory,
     private val onResolveFileFailed: () -> Unit,
     mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
@@ -106,13 +104,13 @@ internal constructor(
           try {
             val upgraded =
                 leasedAttachmentFileResolver.tryUpgradeMessageAttachmentToPersisted(
-                    target.messageId,
-                    messageAttachmentResolver,
+                  target.messageId,
+                  messageAttachmentFileWithPlaybackMetaResolver,
                 )
             pendingUpgrade = upgraded
             if (!isActive) return@launch
             if (upgraded != null) {
-              val uri = mediaUriResolver.resolve(upgraded.path)
+              val uri = uriResolver.resolveExistingOrNull(upgraded.path)
               if (!isActive) return@launch
               if (uri != null) {
                 val durationMs =
@@ -211,7 +209,7 @@ internal constructor(
           return@launch
         }
 
-        val uri = mediaUriResolver.resolve(newSource.path)
+        val uri = uriResolver.resolveExistingOrNull(newSource.path)
         if (!isActive) return@launch
         if (uri == null) {
           pendingTargetId = null
@@ -244,7 +242,7 @@ internal constructor(
   private fun switchSourceAndPlay(
       targetId: String,
       newSource: AcquiredAttachmentMeta<AttachmentPlaybackMeta>,
-      uri: MediaUri,
+      uri: UriStr,
       initialPositionMs: Long,
   ) {
     pendingTargetId = null
@@ -256,7 +254,7 @@ internal constructor(
         input =
             PlayerMediaInput(
                 id = targetId,
-                uri = uri,
+                uriStr = uri,
                 fileDuration = newSource.metadata.duration,
                 mimeType = newSource.metadata.mimeType,
             ),
@@ -273,8 +271,8 @@ internal constructor(
       when (target) {
         is MediaPlaybackTarget.MessageAttachment ->
             leasedAttachmentFileResolver.acquireMessageAttachment(
-                target.messageId,
-                fileResolver = messageAttachmentResolver,
+              target.messageId,
+              fileResolver = messageAttachmentFileWithPlaybackMetaResolver,
             )
         is MediaPlaybackTarget.LocalFile ->
             leasedAttachmentFileResolver.acquireLocalCache(

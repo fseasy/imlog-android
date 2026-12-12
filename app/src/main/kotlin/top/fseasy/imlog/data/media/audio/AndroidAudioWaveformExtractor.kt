@@ -23,9 +23,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import top.fseasy.imlog.data.commonmain.audio.WaveformStreamingAccumulator
+import top.fseasy.imlog.data.commonmain.media.audio.WaveformStreamingAccumulator
 import top.fseasy.imlog.data.storage.ResolveUriResult
-import top.fseasy.imlog.data.storage.AppManagedPathToUriResolver
+import top.fseasy.imlog.data.storage.AndroidManagedPathUriResolver
 import top.fseasy.imlog.data.mapper.toSupportedUriOrNull
 import top.fseasy.imlog.domain.port.audio.AudioWaveformExtractor
 import top.fseasy.imlog.domain.port.audio.AudioWaveformResult
@@ -35,9 +35,9 @@ import top.fseasy.imlog.domain.model.UriStr
 @Singleton
 class AndroidAudioWaveformExtractor
 @Inject
-constructor(
+internal constructor(
   @param:ApplicationContext private val context: Context,
-  private val uriResolver: AppManagedPathToUriResolver,
+  private val uriResolver: AndroidManagedPathUriResolver,
 ) : AudioWaveformExtractor {
 
   /**
@@ -50,15 +50,12 @@ constructor(
     knownDuration: Duration?,
   ): AudioWaveformResult? =
       withContext(Dispatchers.IO) {
-        if (path is AppManagedPathModel.Dual) {
-          return@withContext extractOrNull(path.toInternal(), knownDuration)
-        }
         when (val sourceUriResolveResult = uriResolver.resolveExisting(path)) {
           is ResolveUriResult.Error -> {
             Timber.w(sourceUriResolveResult.error.cause, "Failed to resolve path $path to uri")
             null
           }
-          is ResolveUriResult.Success<Uri> ->
+          is ResolveUriResult.Success ->
               doExtractOrNull(sourceUriResolveResult.data, knownDuration)
         }
       }

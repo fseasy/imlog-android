@@ -11,31 +11,32 @@ import coil3.toUri as toCoil3Uri
 import okio.ForwardingSource
 import okio.buffer
 import top.fseasy.imlog.domain.PathResolveException
-import top.fseasy.imlog.domain.port.storage.AcquiredAttachmentMeta
-import top.fseasy.imlog.domain.port.storage.LeasedAttachmentFileResolver
-import top.fseasy.imlog.domain.media.MediaUriResolver
-import top.fseasy.imlog.domain.port.storage.MessageAttachmentResolver
-import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.port.storage.AcquiredAttachmentMeta
+import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
+import top.fseasy.imlog.domain.port.storage.LeasedAttachmentFileResolver
+import top.fseasy.imlog.domain.port.storage.MessageAttachmentFileResolver
 import top.fseasy.imlog.domain.repository.AttachmentMimeTypeMeta
-import top.fseasy.imlog.domain.repository.MessageRepository
 
-/**
- * NOTE: it additionally requires the [signInUserId] and `topicId` to generate the path, while
- * `topicId` can be acquired from db row.
- */
+/** 之前还有别的字段，现在只剩 MessageId 了，先留着吧，万一后面还要改呢 */
 data class CoilMessageIdModel(
     val messageId: MessageId,
-    val signInUserId: UserId,
 )
 
-class CoilImageMessageIdSourceFetcher(
+/**
+ * 注意，这个会读取 message id 此刻的 file location path, 即
+ * [top.fseasy.imlog.domain.model.message.AttachmentFile].
+ *
+ * 只适合用在 show full screen image 的场景，因为没法动态动态刷新获得新的 location snapshot, 同时要引入 LeasedManager 来防止 文件失效。
+ */
+class CoilFetcherOnMessageId(
     private val data: CoilMessageIdModel,
     private val options: Options,
     private val imageLoader: ImageLoader,
-    private val uriResolver: MediaUriResolver,
+    private val pathUriResolver: AppUniformPathUriResolver,
     private val leasedFileResolver: LeasedAttachmentFileResolver,
-    private val messageRepository: MessageRepository,
+    private val messageAttachmentFileWithMimeResolver:
+        MessageAttachmentFileResolver<AttachmentMimeTypeMeta>,
 ) : Fetcher {
 
   /**
@@ -43,25 +44,22 @@ class CoilImageMessageIdSourceFetcher(
    * @throws PathResolveException
    */
   override suspend fun fetch(): FetchResult? {
-    val fileResolver = MessageAttachmentResolver { messageId ->
-      messageRepository.getAttachmentFileWithMimeType(
-          messageId,
-          signInUserId = data.signInUserId,
-      )
-    }
 
     val acquired =
-        leasedFileResolver.acquireMessageAttachment(data.messageId, fileResolver)
+        leasedFileResolver.acquireMessageAttachment(
+            data.messageId,
+            messageAttachmentFileWithMimeResolver,
+        )
             ?: throw PathResolveException(
                 "Cannot acquire image file for message: ${data.messageId}",
             )
 
     try {
-      val mediaUri =
-          uriResolver.resolve(acquired.path)
+      val fileUriStr =
+          pathUriResolver.resolveExistingOrNull(acquired.path)
               ?: throw PathResolveException("Cannot resolve StoragePathModel: ${acquired.path}")
 
-      val coilUri = mediaUri.value.toCoil3Uri()
+      val coilUri = fileUriStr.value.toCoil3Uri()
       val mappedData = imageLoader.components.map(coilUri, options)
       val (fetcher, _) =
           imageLoader.components.newFetcher(mappedData, options, imageLoader)
@@ -152,22 +150,23 @@ class CoilImageMessageIdSourceFetcher(
   }
 
   class Factory(
-      private val uriResolver: MediaUriResolver,
+      private val pathUriResolver: AppUniformPathUriResolver,
       private val leasedFileResolver: LeasedAttachmentFileResolver,
-      private val messageRepository: MessageRepository,
+      private val messageAttachmentFileWithMimeResolver:
+          MessageAttachmentFileResolver<AttachmentMimeTypeMeta>,
   ) : Fetcher.Factory<CoilMessageIdModel> {
     override fun create(
         data: CoilMessageIdModel,
         options: Options,
         imageLoader: ImageLoader,
     ): Fetcher =
-        CoilImageMessageIdSourceFetcher(
+        CoilFetcherOnMessageId(
             data,
             options,
             imageLoader,
-            uriResolver = uriResolver,
+            pathUriResolver = pathUriResolver,
             leasedFileResolver = leasedFileResolver,
-            messageRepository = messageRepository,
+            messageAttachmentFileWithMimeResolver = messageAttachmentFileWithMimeResolver,
         )
   }
 }

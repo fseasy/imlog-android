@@ -1,8 +1,8 @@
 package top.fseasy.imlog.domain.model.message
 
 import kotlin.time.Duration
+import top.fseasy.imlog.domain.model.AppUniformPathModel
 import top.fseasy.imlog.domain.port.audio.Waveform
-import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 sealed interface MessageContent {
   val type: MessageType // 用来和 MessageType 内部的继承关系绑定，防止那边改了这边忘了；不增加内存消耗
@@ -28,7 +28,7 @@ sealed interface MessageContent {
      *
      * Keep it be null and do fallback in UI component
      */
-    val thumbnailPath: AppManagedPathModel?
+    val thumbnailPath: AppUniformPathModel?
     val width: Int? // nullable, so UI can decide their own strategy
     val height: Int?
   }
@@ -46,7 +46,7 @@ sealed interface MessageContent {
   }
 
   data class Image(
-      override val thumbnailPath: AppManagedPathModel?,
+      override val thumbnailPath: AppUniformPathModel?,
       override val width: Int?,
       override val height: Int?,
   ) : WithDimension {
@@ -55,7 +55,7 @@ sealed interface MessageContent {
   }
 
   data class Video(
-      override val thumbnailPath: AppManagedPathModel?,
+      override val thumbnailPath: AppUniformPathModel?,
       override val width: Int?,
       override val height: Int?,
       override val duration: Duration?,

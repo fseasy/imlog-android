@@ -14,7 +14,7 @@ import top.fseasy.imlog.domain.repository.DbRunner
 
 /**
  * App 级 SAF 共享存储根目录 URI 的内存缓存与数据库持久化中心。 线程安全，供
- * [top.fseasy.imlog.data.storage.AppManagedPathToUriResolver] 与 [top.fseasy.imlog.data.storage.StorageRepositoryImpl] 等共享。
+ * [top.fseasy.imlog.data.storage.AndroidManagedPathUriResolver] 与 [top.fseasy.imlog.data.storage.AndroidStorageRepository] 等共享。
  */
 @Singleton
 internal class SharedStorageRootStore

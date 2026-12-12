@@ -3,6 +3,7 @@ package top.fseasy.imlog.domain.model.message
 import kotlin.time.Duration
 import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.AppUniformPathModel
 import top.fseasy.imlog.domain.model.UserId
 
 data class QuotedMessageSender(val id: UserId?, val name: LoadedUsername)
@@ -21,9 +22,9 @@ sealed interface QuotedMessageContent {
 
   data class Voice(val duration: Duration) : QuotedMessageContent
 
-  data class Image(val thumbnailPath: AppManagedPathModel?) : QuotedMessageContent
+  data class Image(val thumbnailPath: AppUniformPathModel?) : QuotedMessageContent
 
-  data class Video(val thumbnailPath: AppManagedPathModel?) : QuotedMessageContent
+  data class Video(val thumbnailPath: AppUniformPathModel?) : QuotedMessageContent
 }
 
 sealed interface QuotedMessage {

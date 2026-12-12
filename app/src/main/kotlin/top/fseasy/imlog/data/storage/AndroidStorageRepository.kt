@@ -1,6 +1,5 @@
 package top.fseasy.imlog.data.storage
 
-import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -9,7 +8,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.nio.file.Files
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,13 +17,6 @@ import top.fseasy.imlog.data.mapper.toFile
 import top.fseasy.imlog.data.mapper.toSupportedUriOrNull
 import top.fseasy.imlog.data.mapper.toUriStr
 import top.fseasy.imlog.data.repository.SharedStorageRootStore
-import top.fseasy.imlog.data.storage.metaresolver.FileMetadataResolver
-import top.fseasy.imlog.data.storage.metaresolver.MediaDurationUtils
-import top.fseasy.imlog.data.storage.metaresolver.MimeTypeUtils
-import top.fseasy.imlog.data.storage.saf.EnsureUriResult
-import top.fseasy.imlog.data.storage.saf.FindUriResult
-import top.fseasy.imlog.data.storage.saf.SafTreeUriResolver
-import top.fseasy.imlog.data.storage.saf.toStorageException
 import top.fseasy.imlog.data.storage.ioutils.DeleteFileResult
 import top.fseasy.imlog.data.storage.ioutils.FileCopyResult
 import top.fseasy.imlog.data.storage.ioutils.FileWriteMode
@@ -33,15 +24,15 @@ import top.fseasy.imlog.data.storage.ioutils.WriteDataResult
 import top.fseasy.imlog.data.storage.ioutils.copyOnUri
 import top.fseasy.imlog.data.storage.ioutils.deleteUri
 import top.fseasy.imlog.data.storage.ioutils.writeData2Uri
+import top.fseasy.imlog.data.storage.metaresolver.MimeTypeUtils
+import top.fseasy.imlog.data.storage.saf.EnsureUriResult
+import top.fseasy.imlog.data.storage.saf.FindUriResult
+import top.fseasy.imlog.data.storage.saf.SafTreeUriResolver
+import top.fseasy.imlog.data.storage.saf.toStorageException
 import top.fseasy.imlog.domain.StorageException
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.CopiedStorageFile
 import top.fseasy.imlog.domain.model.UriStr
-import top.fseasy.imlog.domain.model.message.AudioMetadata
-import top.fseasy.imlog.domain.model.message.GenericFileMetadata
-import top.fseasy.imlog.domain.model.message.ImageMetadata
-import top.fseasy.imlog.domain.model.message.VideoMetadata
-import top.fseasy.imlog.domain.repository.QueriedFileIndexMetadata
 import top.fseasy.imlog.domain.repository.SetupSharedStorageRootResult
 import top.fseasy.imlog.domain.repository.StorageRepository
 
@@ -51,14 +42,13 @@ private data class WriteExecutionResult<out T : AppManagedPathModel, out R>(
 )
 
 @Singleton
-class StorageRepositoryImpl
+class AndroidStorageRepository
 @Inject
 internal constructor(
-  @param:ApplicationContext private val context: Context,
-  private val sharedStorageRootStore: SharedStorageRootStore,
-  private val uriResolver: AppManagedPathToUriResolver,
-  private val metadataResolver: FileMetadataResolver,
-  private val safTreeUriResolver: SafTreeUriResolver,
+    @param:ApplicationContext private val context: Context,
+    private val sharedStorageRootStore: SharedStorageRootStore,
+    private val uriResolver: AndroidManagedPathUriResolver, // it's not an interface
+    private val safTreeUriResolver: SafTreeUriResolver,
 ) : StorageRepository {
 
   /**
@@ -110,138 +100,6 @@ internal constructor(
       }
 
   /**
-   * 仅查询文件索引/轻量属性（严格不打开文件内容流，不会触发云端文件下载）。
-   *
-   * Main-thread safe: 内部已切至 [Dispatchers.IO]。
-   *
-   * @throws CancellationException 协程被取消时原样抛出。
-   * @return Uri 无效则返回 null, 否则返回 [QueriedFileIndexMetadata]
-   */
-  override suspend fun queryIndexMetadataOrNull(uriStr: UriStr): QueriedFileIndexMetadata? {
-    val uri = uriStr.toSupportedUriOrNull() ?: return null
-    return metadataResolver.queryIndexOnly(uri)
-  }
-
-  /**
-   * 解析 URI 的显示名称，解析失败或 URI 无效时返回 null。
-   *
-   * Main-thread safe: 已切至 [Dispatchers.IO]。
-   *
-   * @throws CancellationException 协程被取消时原样抛出。
-   */
-  override suspend fun queryDisplayName(uriStr: UriStr): String? =
-      withContext(Dispatchers.IO) {
-        uriStr.toSupportedUriOrNull()?.let {
-          metadataResolver.getDisplayNameOrNull(context, it)
-        }
-      }
-
-  /**
-   * 获取音频元数据；文件不存在或解析失败时返回 `null`。
-   *
-   * Main-thread safe: 已切至 [Dispatchers.IO]。
-   *
-   * @throws CancellationException 协程被取消时原样抛出。
-   */
-  override suspend fun getAudioMetadataOrNull(path: AppManagedPathModel): AudioMetadata? =
-      withContext(Dispatchers.IO) {
-        uriResolver.resolveExistingOrNull(path)?.let {
-          metadataResolver.resolveAudio(context, it)
-        }
-      }
-
-  /**
-   * 获取图片元数据；文件不存在或解析失败时返回 `null`。
-   *
-   * Main-thread safe: 已切至 [Dispatchers.IO]。
-   *
-   * @throws CancellationException 协程被取消时原样抛出。
-   */
-  override suspend fun getImageMetadataOrNull(path: AppManagedPathModel): ImageMetadata? =
-      withContext(Dispatchers.IO) {
-        uriResolver.resolveExistingOrNull(path)?.let {
-          metadataResolver.resolveImage(context, it)
-        }
-      }
-
-  /**
-   * 获取视频元数据；文件不存在或解析失败时返回 `null`。
-   *
-   * Main-thread safe: 已切至 [Dispatchers.IO]。
-   *
-   * @throws CancellationException 协程被取消时原样抛出。
-   */
-  override suspend fun getVideoMetadataOrNull(path: AppManagedPathModel): VideoMetadata? =
-      withContext(Dispatchers.IO) {
-        uriResolver.resolveExistingOrNull(path)?.let {
-          metadataResolver.resolveVideo(context, it)
-        }
-      }
-
-  /**
-   * 获取通用文件元数据；文件不存在或解析失败时返回 `null`。
-   *
-   * Main-thread safe: 已切至 [Dispatchers.IO]。
-   *
-   * @throws CancellationException 协程被取消时原样抛出。
-   */
-  override suspend fun getGenericFileMetadataOrNull(
-      path: AppManagedPathModel,
-  ): GenericFileMetadata? =
-      withContext(Dispatchers.IO) {
-        uriResolver.resolveExistingOrNull(path)?.let {
-          metadataResolver.resolveGenericFile(context, it)
-        }
-      }
-
-  /**
-   * 获取文件 MIME 类型；文件不存在或无法识别时返回 `null`。
-   *
-   * Main-thread safe: 已切至 [Dispatchers.IO]。
-   *
-   * @throws CancellationException 协程被取消时原样抛出。
-   */
-  override suspend fun getMimetypeOrNull(path: AppManagedPathModel): String? =
-      withContext(Dispatchers.IO) {
-        uriResolver.resolveExistingOrNull(path)?.let {
-          MimeTypeUtils.getMimeTypeOrNull(context, it)
-        }
-      }
-
-  /**
-   * 获取音视频时长；[AppManagedPathModel.Dual] 优先读取 Internal，不可用时回退到 Shared。 文件不存在或解析失败时返回 `null`。
-   *
-   * Main-thread safe: 已切至 [Dispatchers.IO]。
-   *
-   * @throws CancellationException 协程被取消时原样抛出。
-   */
-  override suspend fun getMediaDurationOrNull(path: AppManagedPathModel): Duration? =
-      withContext(Dispatchers.IO) {
-        when (path) {
-          is AppManagedPathModel.Internal -> getInternalMediaDurationOrNull(path)
-          is AppManagedPathModel.Shared ->
-              uriResolver.resolveExistingOrNull(path)?.let {
-                MediaDurationUtils.getDurationOrNull(context, uri = it)
-              }
-        }
-      }
-
-  private suspend fun getInternalMediaDurationOrNull(
-      path: AppManagedPathModel.Internal,
-  ): Duration? =
-      withContext(Dispatchers.IO) {
-        try {
-          val file = path.toFile(context)
-          MediaDurationUtils.getDurationOrNull(file)
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          Timber.w(e, "Failed to get media duration for path: $path")
-          null
-        }
-      }
-
-  /**
    * 递归创建目录（若已存在则直接复用），并返回实际落盘后的 [T]。
    *
    * Main-thread safe: 内部已切至 [Dispatchers.IO]。
@@ -253,7 +111,7 @@ internal constructor(
       uriResolver.ensureDirectory(dirPath).getOrThrow().actualPath
 
   /**
-   * 检查目标文件或目录是否存在。 若为 [AppManagedPathModel.Dual]，需 Internal 与 Shared 两端均存在才返回 `true`。
+   * 检查目标**文件或目录**是否存在。
    *
    * Main-thread safe: 已切至 [Dispatchers.IO]。
    *
@@ -292,8 +150,7 @@ internal constructor(
       }
 
   /**
-   * 将 [append] 文件的内容追加到已存在的 [base] 文件末尾。 若 [base] 为 [AppManagedPathModel.Dual]，两端都会执行追加，任一端失败均会抛出
-   * [StorageException]。
+   * 将 [append] 文件的内容追加到已存在的 [base] 文件末尾。
    *
    * Main-thread safe: 已切至 [Dispatchers.IO]。
    *
@@ -326,8 +183,7 @@ internal constructor(
   }
 
   /**
-   * 将字节数组覆盖写入目标路径（若父目录或文件不存在会自动创建），并返回实际落盘后的 [T]。 若为 [AppManagedPathModel.Dual]，先写 Shared
-   * 拿到实际文件名，再写入对齐路径的 Internal。
+   * 将字节数组覆盖写入目标路径（若父目录或文件不存在会自动创建），并返回实际落盘后的 [T]。
    *
    * Main-thread safe: 内部已切至 [Dispatchers.IO]。
    *
@@ -343,12 +199,12 @@ internal constructor(
   ): T =
       executeWrite(
               targetPath = filePath,
-              mimeTypeProvider = {
+              mimeTypeProviderForSharedOnly = {
                 requireNotNull(mimeType) {
-                  "Must set mimeType for SharedStorageOnly or DualWrite path"
+                  "Must set mimeType for Shared path"
                 }
               },
-          ) { tgtUri, _ ->
+          ) { tgtUri ->
             writeBytesToUriOrThrow(tgtUri, content)
           }
           .actualPath
@@ -413,16 +269,11 @@ internal constructor(
     val execResult =
         executeWrite(
             targetPath = targetPath,
-            mimeTypeProvider = { srcMimeType ?: MimeTypeUtils.getMimeType(context, srcUri) },
-        ) { tgtUri, writtenSharedUri ->
-          // Dual 且源为 content://（可能来自云端）时，直接复用已落盘的本地 SAF 文件写 Internal，避免拉两次云端流
-          val effectiveSrc =
-              if (srcUri.scheme != ContentResolver.SCHEME_FILE && writtenSharedUri != null) {
-                writtenSharedUri
-              } else {
-                srcUri
-              }
-          copyOnUri(context, effectiveSrc, tgtUri).getOrThrowStorageException()
+            mimeTypeProviderForSharedOnly = {
+              srcMimeType ?: MimeTypeUtils.getMimeType(context, srcUri)
+            },
+        ) { tgtUri ->
+          copyOnUri(context, srcUri, tgtUri).getOrThrowStorageException()
         }
 
     return CopiedStorageFile(
@@ -431,11 +282,11 @@ internal constructor(
     )
   }
 
-  /** 统一收口写入编排：负责处理 Internal / Shared / Dual 的分支逻辑、 Shared-first 对齐策略，以及唯一一处受控的泛型强转。 */
+  /** 统一收口写入编排：负责处理 Internal / Shared 对齐策略，以及唯一一处受控的泛型强转。 */
   private suspend fun <T : AppManagedPathModel, R> executeWrite(
       targetPath: T,
-      mimeTypeProvider: suspend () -> String,
-      block: suspend (tgtUri: Uri, writtenSharedUri: Uri?) -> R,
+      mimeTypeProviderForSharedOnly: suspend () -> String,
+      block: suspend (tgtUri: Uri) -> R,
   ): WriteExecutionResult<T, R> =
       withContext(Dispatchers.IO) {
         val actualPath: AppManagedPathModel
@@ -444,29 +295,25 @@ internal constructor(
         when (targetPath) {
           is AppManagedPathModel.Internal -> {
             val uri = uriResolver.prepareInternalFileForWrite(targetPath).getOrThrow()
-            blockResult = block(uri, null)
+            blockResult = block(uri)
             actualPath = targetPath
           }
 
           is AppManagedPathModel.Shared -> {
-            val mimeType = mimeTypeProvider()
+            val mimeType = mimeTypeProviderForSharedOnly()
             val prepared = uriResolver.prepareSharedFileForWrite(targetPath, mimeType).getOrThrow()
-            blockResult = block(prepared.uri, null)
+            blockResult = block(prepared.uri)
             actualPath = prepared.actualPath
           }
         }
 
-        // 因为 Internal/Shared/Dual 均为 final data class 且 when 覆盖了全部分支，此处强转绝对安全
+        // 因为 Internal/Shared 均为 final data class 且 when 覆盖了全部分支，此处强转绝对安全
         @Suppress("UNCHECKED_CAST")
-        WriteExecutionResult(
-            actualPath = actualPath as T,
-            result = blockResult,
-        )
+        WriteExecutionResult(actualPath = actualPath as T, result = blockResult)
       }
 
   /**
-   * 删除指定逻辑路径对应的文件或目录。 若文件原本不存在，视为正常幂等状态并返回 `false`（不会抛出异常）。 若为
-   * [AppManagedPathModel.Dual]，两端都会尝试删除，互不阻塞；任意一端发生真实错误时会抛出 [StorageException]。
+   * 删除指定逻辑路径对应的文件或目录。 若文件原本不存在，视为正常幂等状态并返回 `false`（不会抛出异常）。
    *
    * Main-thread safe: 已切至 [Dispatchers.IO]。
    *
