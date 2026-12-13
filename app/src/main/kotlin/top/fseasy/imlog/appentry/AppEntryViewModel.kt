@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import timber.log.Timber
-import top.fseasy.imlog.data.commonmain.util.ObserveResult
+import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.UserInitData

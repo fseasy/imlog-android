@@ -2,7 +2,7 @@ package top.fseasy.imlog.domain.model
 
 import kotlin.enums.enumEntries
 
-interface PresetAvatar
+sealed interface PresetAvatar
 
 enum class UserPresetAvatar : PresetAvatar {
   Rabbit,
@@ -28,6 +28,10 @@ sealed interface AvatarModel<out T : PresetAvatar> {
       inline fun <reified T> random(): Preset<T> where T : Enum<T>, T : PresetAvatar {
         return Preset(enumEntries<T>().random())
       }
+
+      inline fun <reified T> all(): List<Preset<T>> where T : Enum<T>, T : PresetAvatar {
+        return enumEntries<T>().map { Preset(it) }
+      }
     }
   }
 }
@@ -35,7 +39,3 @@ sealed interface AvatarModel<out T : PresetAvatar> {
 typealias UserAvatarModel = AvatarModel<UserPresetAvatar>
 
 typealias TopicAvatarModel = AvatarModel<TopicPresetAvatar>
-
-fun defaultUserPresetAvatar(): UserAvatarModel = AvatarModel.Preset.default()
-
-fun defaultTopicPresetAvatar(): TopicAvatarModel = AvatarModel.Preset.default()

@@ -6,11 +6,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import timber.log.Timber
 import top.fseasy.imlog.common.KermitLoggers
+import top.fseasy.imlog.data.commonmain.mapper.VoiceDraftJson
 import top.fseasy.imlog.data.commonmain.mapper.createAvatarAdapter
 import top.fseasy.imlog.data.commonmain.media.audio.WaveformCodec5Bit
-import top.fseasy.imlog.data.commonmain.util.defaultJson
-import top.fseasy.imlog.data.model.VoiceDraftDto
-import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.TopicMemberRole
 import top.fseasy.imlog.domain.model.TopicPresetAvatar
@@ -20,6 +18,7 @@ import top.fseasy.imlog.domain.model.UserPresetAvatar
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
+import top.fseasy.imlog.domain.port.audio.Waveform
 
 val userIdAdapter =
     object : ColumnAdapter<UserId, String> {
@@ -67,19 +66,12 @@ val messageTypeAdapter =
       override fun encode(value: MessageType): String = value.value
     }
 
-val voiceDraftEntityAdapter =
-    object : ColumnAdapter<Result<VoiceDraftDto>, String> {
+object VoiceDraftJsonAdapter : ColumnAdapter<VoiceDraftJson, String> {
 
-      override fun decode(databaseValue: String) = runCatching {
-        defaultJson.decodeFromString<VoiceDraftDto>(databaseValue)
-      }
+  override fun decode(databaseValue: String) = VoiceDraftJson(databaseValue)
 
-      override fun encode(value: Result<VoiceDraftDto>): String =
-          value.fold(
-              onSuccess = { defaultJson.encodeToString(it) },
-              onFailure = { error("Encode must pass the actual value!") },
-          )
-    }
+  override fun encode(value: VoiceDraftJson): String = value.raw
+}
 
 val uriStrAdapter =
     object : ColumnAdapter<UriStr, String> {

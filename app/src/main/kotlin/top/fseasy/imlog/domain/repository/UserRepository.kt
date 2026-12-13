@@ -2,7 +2,7 @@ package top.fseasy.imlog.domain.repository
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import top.fseasy.imlog.data.commonmain.util.ObserveResult
+import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.domain.model.UserInitData
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.User

@@ -17,22 +17,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.domain.model.message.MessageContent
-import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
+import top.fseasy.imlog.features.home.conversation.OpenFileAction
 import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRenderForMessage
 import top.fseasy.imlog.features.home.conversation.ShowFullScreenMessageUiModelAction
-import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiItem
+import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiModel
 import top.fseasy.imlog.features.home.conversation.timeline.isOwn
 import top.fseasy.imlog.ui.components.contextmenu.contextMenuClickable
 
 @Composable
 fun MessageBubble(
-    messageItem: TimelineMessageUiItem,
-    mediaPlaybackUiBridge: MediaPlaybackUiBridge,
-    onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
-    onOpenFile: (messageId: MessageId, content: MessageContent.GenericFile) -> Unit,
-    onShowContextMenu: (IntOffset) -> Unit,
-    modifier: Modifier = Modifier,
+  messageItem: TimelineMessageUiModel,
+  mediaPlaybackUiBridge: MediaPlaybackUiBridge,
+  onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
+  onOpenFile: OpenFileAction,
+  onShowContextMenu: (IntOffset) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   val isOwn = messageItem.sender.isOwn()
 
@@ -139,7 +139,7 @@ fun MessageBubble(
 
       is MessageContent.GenericFile -> {
         BubbleCard(
-            onClick = { onOpenFile(messageItem.id, content) },
+            onClick = { onOpenFile(messageItem.id) },
             onShowContextMenu = onShowContextMenu,
             containerColor = getCardContainerColor(isOwn),
         ) {

@@ -13,11 +13,13 @@ import top.fseasy.imlog.domain.port.StringConstantId
 import top.fseasy.imlog.domain.port.StringResId
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
+import top.fseasy.imlog.domain.port.FileMetadataInspector
 
 class InitializeSharedStorageRootUseCase(
     private val resourceProvider: ResourceProvider,
     private val storagePathPolicy: StoragePathPolicy,
     private val storageRepository: StorageRepository,
+    private val metadataInspector: FileMetadataInspector,
     private val localizedTimeFormatter: LocalizedTimeFormatter,
 ) {
 
@@ -44,7 +46,7 @@ class InitializeSharedStorageRootUseCase(
       pickedUriStr: UriStr,
   ) = runSuspendCatching {
     withContext(Dispatchers.IO) {
-      val pickedDirName = storageRepository.queryDisplayName(pickedUriStr)
+      val pickedDirName = metadataInspector.queryDisplayName(pickedUriStr)
 
       val subDirs =
           if (pickedDirName.isNullOrBlank() || needsCreateSubDirForRoot(pickedDirName)) {

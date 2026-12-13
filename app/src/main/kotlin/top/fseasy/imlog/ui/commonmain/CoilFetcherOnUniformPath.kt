@@ -3,9 +3,12 @@ package top.fseasy.imlog.ui.commonmain
 import coil3.ImageLoader
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
+import coil3.key.Keyer
 import coil3.request.Options
 import top.fseasy.imlog.domain.PathResolveException
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.AppUniformPathModel
+import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
 
 /**
@@ -52,5 +55,21 @@ class CoilFetcherOnUniformPath(
         options: Options,
         imageLoader: ImageLoader,
     ): Fetcher = CoilFetcherOnUniformPath(data, options, imageLoader, pathUriResolver)
+  }
+}
+
+/**
+ * Here we define a default keyer on AppUniformPathModel, it can be override on UI side with
+ * explicitly cacheKey setting
+ */
+class CoilKeyerOnUniformPath : Keyer<AppUniformPathModel> {
+  override fun key(data: AppUniformPathModel, options: Options): String {
+    return when (data) {
+      // use `/` is safe as our path is sanitized.
+      is AppManagedPathModel.Shared -> "shared:${data.fullRelativePath.joinToString("/")}"
+      is AppManagedPathModel.Internal ->
+          "internal:${data.root.name}:${data.fullRelativePath.joinToString("/")}"
+      is UriStr -> data.value
+    }
   }
 }

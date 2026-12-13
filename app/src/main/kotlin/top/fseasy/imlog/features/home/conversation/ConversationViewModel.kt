@@ -18,13 +18,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
-import top.fseasy.imlog.domain.port.player.MediaPlaybackController
-import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.port.player.MediaPlaybackController
+import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposerUiStateHolder
@@ -65,7 +66,7 @@ import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.Classi
  *   └─────────────────────────────┘ └───────────────────────────┘
  * ```
  *
- * @param userIdRaw 因为 value class 阻碍了 hilt @AssitedInject，会报错 ([ksp]
+ * @param userIdRaw 因为 value class 阻碍了 hilt @AssitedInject，会报错 (ksp
  *   java.lang.IllegalArgumentException: not a valid name: create-6kZWPVc)，只能用非 value class.
  *   这里用的原生串。
  */
@@ -77,7 +78,7 @@ constructor(
     @Assisted("userId") userIdRaw: String,
     @Assisted("topicId") topicIdRaw: String,
     topicRepository: TopicRepository,
-    private val attachmentPathPolicy: AttachmentPathPolicy,
+    private val messageRepository: MessageRepository,
     mediaPlaybackControllerFactory: MediaPlaybackController.Factory,
     composerCoordinatorFactory: ComposerCoordinator.Factory,
 ) : ViewModel() {
@@ -100,7 +101,6 @@ constructor(
   private val mediaPlaybackController: MediaPlaybackController =
       mediaPlaybackControllerFactory
           .create(
-              signInUserId = userId,
               onResolveFileFailed = {
                 _uiEvents.trySend(
                     ConversationUiEvent.ShowGeneralNotice(GeneralNotice.FailedToResolveFile),
@@ -198,22 +198,20 @@ constructor(
   }
 
   /** query storage path, if not null then sending UI Effect */
-  fun requestOpenGenericFile(messageId: MessageId, content: MessageContent.GenericFile) {
+  fun requestOpenGenericFile(messageId: MessageId) {
     viewModelScope.launch {
-      val storagePath =
-          attachmentPathPolicy.queryStoredRawFilePath(
-              messageId,
-              userId = userId,
-              topicId = topicId,
+      val attachmentFile =
+          messageRepository.getAttachmentFilePath(
+              messageId = messageId,
           )
-      if (storagePath == null) {
+      val persistedPath = attachmentFile?.paths?.persistedPath
+      // Only open when persisted file is ready, to skip the leased cache file condition
+      if (persistedPath == null) {
         _uiEvents.trySend(
-            ConversationUiEvent.ShowGeneralNotice(
-                GeneralNotice.FailedToResolveFileWithName(content.displayFilename),
-            ),
+            ConversationUiEvent.ShowGeneralNotice(GeneralNotice.AttachmentFileIsProcessing),
         )
       } else {
-        _uiEvents.trySend(ConversationUiEvent.OpenFileWithChooser(storagePath))
+        _uiEvents.trySend(ConversationUiEvent.OpenFileWithChooser(persistedPath))
       }
     }
   }

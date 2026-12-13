@@ -38,7 +38,7 @@ object SqlDelightDbFactory {
                   user_idAdapter = userIdAdapter,
                   last_read_message_idAdapter = messageIdAdapter,
                   draft_quoted_message_idAdapter = messageIdAdapter,
-                  draft_voice_contentAdapter = voiceDraftEntityAdapter,
+                  draft_voice_contentAdapter = VoiceDraftJsonAdapter,
               ),
           topic_membersAdapter =
               TopicMembersAdapter(

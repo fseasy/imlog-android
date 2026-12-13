@@ -4,16 +4,14 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
-import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
-import top.fseasy.imlog.data.model.VoiceDraftDto
-import top.fseasy.imlog.data.model.toDto
-import top.fseasy.imlog.data.model.toLoadedVoiceDraft
+import top.fseasy.imlog.data.commonmain.mapper.VoiceDraftJson
+import top.fseasy.imlog.data.commonmain.mapper.toLoadedVoiceDraft
+import top.fseasy.imlog.data.commonmain.mapper.toVoiceDraftJson
+import top.fseasy.imlog.common.safeObserveFlowOrNull
 import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
 import top.fseasy.imlog.domain.model.MessageBasicDraft
@@ -27,8 +25,8 @@ import top.fseasy.imlog.domain.model.TopicPreference
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
+import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.sqldelight.GetCurrentUserHomeScreenTopics as HomeTopicEntity
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 import top.fseasy.imlog.sqldelight.Topic_members as TopicMemberEntity
@@ -37,9 +35,9 @@ import top.fseasy.imlog.sqldelight.Topic_preference as TopicPreferenceEntity
 import top.fseasy.imlog.sqldelight.Topics as TopicEntity
 
 class TopicRepositoryImpl(
-  private val database: SqlDelightDb,
-  private val voiceDraftPathPolicy: VoiceDraftPathPolicy,
-  private val dbRunner: SqlDelightRunner,
+    private val database: SqlDelightDb,
+    private val voiceDraftPathPolicy: VoiceDraftPathPolicy,
+    private val dbRunner: SqlDelightRunner,
 ) : TopicRepository {
 
   override fun observeTopicOrNull(topicId: TopicId): Flow<Topic?> =
@@ -270,12 +268,11 @@ class TopicRepositoryImpl(
 
   override suspend fun getMessageVoiceDraft(userId: UserId, topicId: TopicId): LoadedVoiceDraft =
       dbRunner.read {
-        val entityResult =
-            database.topicSelectQueries
-                .getMessageVoiceDraft(topicId = topicId, userId = userId)
-                .executeAsOneOrNull()
-                ?.draft_voice_content
-        buildLoadedVoiceDraft(userId, entityResult)
+        database.topicSelectQueries
+            .getMessageVoiceDraft(topicId = topicId, userId = userId)
+            .executeAsOneOrNull()
+            ?.draft_voice_content
+            .toLoadedVoiceDraft()
       }
 
   override suspend fun setMessageDraftQuotedMessageId(
@@ -297,14 +294,9 @@ class TopicRepositoryImpl(
       topicId: TopicId,
       draft: VoiceDraft?,
   ): Boolean = dbRunner.write {
-    val wrapperValue =
-        when (draft) {
-          null -> null
-          is VoiceDraft -> Result.success(draft.toDto())
-        }
     database.topicUpdateQueries
         .updateTopicMessageDraftVoice(
-            wrapperValue,
+            draft?.toVoiceDraftJson(),
             topicId = topicId,
             triggerUserId = userId,
         )
@@ -382,7 +374,7 @@ class TopicRepositoryImpl(
         buildMessageDraftPreview(
             quotedMessageId = draft_quoted_message_id,
             text = draft_text_content,
-            voiceEntityResult = draft_voice_content,
+            voiceDraftJson = draft_voice_content,
         )
     return HomeTopic(
         id = id,
@@ -413,33 +405,18 @@ class TopicRepositoryImpl(
   }
 
   private fun buildMessageDraftPreview(
-    quotedMessageId: MessageId?,
-    text: String?,
-    voiceEntityResult: Result<VoiceDraftDto>?,
+      quotedMessageId: MessageId?,
+      text: String?,
+      voiceDraftJson: VoiceDraftJson?,
   ): MessageDraftPreview? {
-    return if (text.isNullOrEmpty() && quotedMessageId == null && voiceEntityResult == null) {
+    return if (text.isNullOrEmpty() && quotedMessageId == null && voiceDraftJson == null) {
       null
     } else {
-      val durationMs = voiceEntityResult?.getOrNull()?.base?.durationMs
       MessageDraftPreview(
           quotedMessageId = quotedMessageId,
           text = text,
-          voiceDuration = durationMs?.milliseconds,
+          hasVoice = voiceDraftJson != null,
       )
     }
-  }
-
-  private fun buildLoadedVoiceDraft(
-    userId: UserId,
-    voiceEntityResult: Result<VoiceDraftDto>?,
-  ): LoadedVoiceDraft {
-    if (voiceEntityResult == null) return LoadedVoiceDraft.None
-    val voiceEntity =
-        voiceEntityResult
-            .onFailure { e ->
-              Timber.w(e, "VoiceDraft: parse JSON failed")
-            }
-            .getOrNull() ?: return LoadedVoiceDraft.Corrupted.Json
-    return voiceEntity.toLoadedVoiceDraft(voiceDraftPathPolicy, userId)
   }
 }

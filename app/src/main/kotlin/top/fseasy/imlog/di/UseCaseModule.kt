@@ -34,11 +34,9 @@ class UseCaseModule {
   @Provides
   @Singleton
   fun provideVoiceDraftPathPolicy(
-      attachmentPathPolicy: AttachmentPathPolicy,
       storagePathPolicy: StoragePathPolicy,
   ): VoiceDraftPathPolicy =
       VoiceDraftPathPolicy(
-          attachmentPathPolicy = attachmentPathPolicy,
           storagePathPolicy = storagePathPolicy,
       )
 

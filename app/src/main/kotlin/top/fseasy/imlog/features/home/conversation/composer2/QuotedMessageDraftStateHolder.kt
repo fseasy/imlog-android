@@ -10,14 +10,17 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import timber.log.Timber
+import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.common.PersistTarget
 import top.fseasy.imlog.common.PersistedStateStore
 import top.fseasy.imlog.common.TransitionDecision
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.features.home.conversation.timeline.QuotedMessageUiModel
+import top.fseasy.imlog.features.home.conversation.timeline.toUiModel
 
 sealed interface QuoteDraftUiState {
   data object Initializing : QuoteDraftUiState
@@ -81,6 +84,7 @@ class QuoteDraftStateHolder(
     private val userId: UserId,
     private val topicId: TopicId,
     private val topicRepository: TopicRepository,
+    private val messageRepository: MessageRepository,
     viewModelScope: CoroutineScope,
     appScope: CoroutineScope,
 ) {
@@ -108,7 +112,14 @@ class QuoteDraftStateHolder(
           .distinctUntilChanged()
           .flatMapLatest { messageId ->
             if (messageId == null) flowOf(null)
-            else topicRepository.observeQuotedMessage(userId, topicId, messageId)
+            else
+                messageRepository.observeQuotedMessage(messageId).map {
+                  when (it) {
+                    is ObserveResult.Error -> null
+                    is ObserveResult.Success ->
+                        it.data.toUiModel(signInUserId = userId, messageId = messageId)
+                  }
+                }
           }
           .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 

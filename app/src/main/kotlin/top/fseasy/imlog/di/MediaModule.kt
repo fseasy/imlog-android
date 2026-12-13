@@ -21,12 +21,14 @@ import top.fseasy.imlog.data.media.recorder.AndroidAudioRecorder
 import top.fseasy.imlog.data.media.recorder.AndroidRecordingGuardian
 import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
 import top.fseasy.imlog.domain.port.player.MediaPlaybackController
+import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
 import top.fseasy.imlog.domain.port.storage.LeasedAttachmentFileResolver
 import top.fseasy.imlog.domain.port.storage.MessageAttachmentFileResolver
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.domain.repository.StorageRepository
-import top.fseasy.imlog.ui.commonmain.CoilFetcherOnMessageId
+import top.fseasy.imlog.ui.commonmain.CoilFetcherOnMessageIdModel
 import top.fseasy.imlog.ui.commonmain.CoilFetcherOnUniformPath
+import top.fseasy.imlog.ui.commonmain.CoilKeyerOnMessageIdModel
+import top.fseasy.imlog.ui.commonmain.CoilKeyerOnUniformPath
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -92,7 +94,7 @@ class MediaProviderModule {
   fun provideMediaPlaybackControllerFactory(
       leasedAttachmentFileResolver: LeasedAttachmentFileResolver,
       messageRepository: MessageRepository,
-      storageRepository: StorageRepository,
+      appUniformPathUriResolver: AppUniformPathUriResolver,
       holderFactory: PlayerStateHolderFactory,
   ): MediaPlaybackController.Factory {
 
@@ -105,7 +107,7 @@ class MediaProviderModule {
     return MediaPlaybackController.Factory { onResolveFileFailed ->
       MediaPlaybackControllerImpl(
           leasedAttachmentFileResolver = leasedAttachmentFileResolver,
-          uriResolver = storageRepository,
+          uriResolver = appUniformPathUriResolver,
           messageAttachmentFileWithPlaybackMetaResolver =
               messageAttachmentFileWithPlaybackMetaResolver,
           playerStateHolderFactory = holderFactory,
@@ -123,9 +125,9 @@ class MediaProviderModule {
   @Singleton
   fun provideCoil3ImageLoader(
       @ApplicationContext context: Context,
-      storageRepository: StorageRepository,
       leasedAttachmentFileResolver: LeasedAttachmentFileResolver,
       messageRepository: MessageRepository,
+      appUniformPathUriResolver: AppUniformPathUriResolver,
   ): ImageLoader {
 
     val fileWithMimeResolver = MessageAttachmentFileResolver { messageId ->
@@ -137,10 +139,12 @@ class MediaProviderModule {
     return ImageLoader.Builder(context)
         .crossfade(true)
         .components {
-          add(CoilFetcherOnUniformPath.Factory(storageRepository))
+          add(CoilKeyerOnUniformPath()) // default keyer for UniformPath
+          add(CoilFetcherOnUniformPath.Factory(appUniformPathUriResolver))
+          add(CoilKeyerOnMessageIdModel()) // default keyer for UniformPath
           add(
-              CoilFetcherOnMessageId.Factory(
-                  pathUriResolver = storageRepository,
+              CoilFetcherOnMessageIdModel.Factory(
+                  pathUriResolver = appUniformPathUriResolver,
                   leasedFileResolver = leasedAttachmentFileResolver,
                   messageAttachmentFileWithMimeResolver = fileWithMimeResolver,
               ),

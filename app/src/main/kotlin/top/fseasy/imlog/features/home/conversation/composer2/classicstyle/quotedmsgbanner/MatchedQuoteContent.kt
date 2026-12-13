@@ -43,7 +43,7 @@ internal fun MatchedQuoteContent(
       Text(
           text =
               buildAnnotatedString {
-                if (sender is QuotedMessageSenderUiModel.Other) {
+                if (sender is QuotedMessageSenderUiModel.OtherFounded) {
                   withStyle(SpanStyle(color = senderColor, fontWeight = FontWeight.SemiBold)) {
                     append("${sender.name}: ")
                   }
@@ -94,7 +94,7 @@ internal fun MatchedQuoteContent(
       Text(
           text =
               buildAnnotatedString {
-                if (sender is QuotedMessageSenderUiModel.Other) {
+                if (sender is QuotedMessageSenderUiModel.OtherFounded) {
                   withStyle(SpanStyle(color = senderColor, fontWeight = FontWeight.SemiBold)) {
                     append("${sender.name}: ")
                   }
@@ -162,7 +162,7 @@ internal fun MatchedQuoteContent(
 
 @Composable
 private fun SenderPrefixText(sender: QuotedMessageSenderUiModel) {
-  if (sender is QuotedMessageSenderUiModel.Other) {
+  if (sender is QuotedMessageSenderUiModel.OtherFounded) {
     Text(
         text = "${sender.name}: ",
         style =

@@ -84,10 +84,13 @@ CREATE TABLE message_attachment_processing_task_states (
    error_user_retryable INTEGER AS kotlin.Boolean DEFAULT NULL
 );
 
+-- Insert Queries
+
 insertMessage:
 INSERT INTO messages
 VALUES ?;
 
+-- Read Queries
 
 getAttachmentPlaybackMeta:
 SELECT
@@ -117,6 +120,28 @@ SELECT
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
 WHERE id = :messageId;
+
+-- to observe quoted message
+getQuotedMessageSnapshot:
+SELECT
+    -- quoted message
+    m.type AS quoted_type,
+    m.text AS quoted_text,
+    m.display_filename AS quoted_attachment_display_filename,
+    m.mime_type AS quoted_attachment_mime_type,
+    m.duration AS quoted_attachment_duration,
+    m.thumbnail_path AS quoted_attachment_thumbnail_path,
+    m.created_at AS quoted_created_at,
+    -- quoted message user info (id + extra)
+    m.sender_id AS quoted_sender_id, -- use messages'id to handle user-delete condition
+    quoted_users.username AS quoted_sender_name
+FROM messages m
+LEFT JOIN users quoted_users ON m.sender_id = quoted_users.id
+WHERE
+   m.id = :messageId
+   AND m.is_deleted = 0 -- ignore deleted
+;
+-- Update queries
 
 updateAttachmentFilePath:
 UPDATE messages
@@ -148,6 +173,8 @@ SET
     display_filename = :displayName,
     attributes_updated_at = :attributesUpdatedAt
 WHERE id = :messageId;
+
+-- Delete
 
 deleteMessageLogical:
 UPDATE messages

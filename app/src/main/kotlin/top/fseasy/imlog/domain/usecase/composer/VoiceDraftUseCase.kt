@@ -5,6 +5,13 @@ import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.LoadedVoiceDraft
+import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.VoiceDraft
+import top.fseasy.imlog.domain.model.VoiceDraftDetail
+import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.domain.port.audio.AppendMergeResult
 import top.fseasy.imlog.domain.port.audio.AudioRecordResult
 import top.fseasy.imlog.domain.port.audio.CommittedAudioCheckResult
@@ -13,13 +20,6 @@ import top.fseasy.imlog.domain.port.audio.MergeFailureReason
 import top.fseasy.imlog.domain.port.audio.PendingAudioRecoveryResult
 import top.fseasy.imlog.domain.port.audio.VoiceDraftAudioProcessor
 import top.fseasy.imlog.domain.port.audio.Waveform
-import top.fseasy.imlog.domain.model.AppManagedPathModel
-import top.fseasy.imlog.domain.model.LoadedVoiceDraft
-import top.fseasy.imlog.domain.model.TopicId
-import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.VoiceDraft
-import top.fseasy.imlog.domain.model.VoiceDraftDetail
-import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.CommitOnRecordingSuccessResult.Success
@@ -170,7 +170,8 @@ class VoiceDraftUseCase(
         when (val loaded = topicRepository.getMessageVoiceDraft(userId, topicId)) {
           LoadedVoiceDraft.None -> PreparedVoiceDraft(draft = null)
 
-          LoadedVoiceDraft.Corrupted.Json -> {
+          LoadedVoiceDraft.Corrupted.Json,
+          LoadedVoiceDraft.Corrupted.DbPathValueInvalid -> {
             saveDraftToDb(userId, topicId = topicId, draft = null)
             PreparedVoiceDraft(
                 draft = null,

@@ -1,7 +1,5 @@
 package top.fseasy.imlog.features.home.conversation.composer2
 
-import android.net.Uri
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -11,12 +9,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import top.fseasy.imlog.common.CloseableScope
 import top.fseasy.imlog.common.launchCatching
 import top.fseasy.imlog.di.ApplicationDefaultScope
-import top.fseasy.imlog.domain.port.audio.VoiceDraftAudioProcessor
-import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
 import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
+import top.fseasy.imlog.domain.port.audio.VoiceDraftAudioProcessor
+import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
+import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.SendTextMessageUseCase
@@ -51,6 +52,7 @@ constructor(
     private val sendTextMessageUseCase: SendTextMessageUseCase,
     sendVoiceMessageUseCase: SendVoiceMessageUseCase,
     private val topicRepository: TopicRepository,
+    private val messageRepository: MessageRepository,
     private val sendPickedAttachmentsUseCase: SendPickedAttachmentsUseCase,
     storageRepository: StorageRepository,
     voiceDraftPathPolicy: VoiceDraftPathPolicy,
@@ -95,6 +97,7 @@ constructor(
           userId = userId,
           topicId = topicId,
           topicRepository = topicRepository,
+          messageRepository = messageRepository,
           viewModelScope = viewModelScope,
           appScope = applicationDefaultScope,
       )
@@ -131,12 +134,14 @@ constructor(
    * @param unifiedMessageType if it has the same messageType, set it to avoid get-metadata logic,
    *   else leave it null
    */
-  @OptIn(ExperimentalCoroutinesApi::class)
-  fun sendMultipleAttachments(uris: List<Uri>, unifiedMessageType: MessageType? = null) {
+  fun sendMultipleAttachments(
+      uriStrs: List<UriStr>,
+      unifiedMessageType: MessageType.Attachment? = null,
+  ) {
     applicationDefaultScope.launchCatching {
-      val inputs = uris.map { uri ->
+      val inputs = uriStrs.map { uriStr ->
         PickedAttachmentInput(
-            uriStr = uri.toStoragePathModel(),
+            uriStr = uriStr,
             hintMessageType = unifiedMessageType,
         )
       }
@@ -150,19 +155,23 @@ constructor(
   }
 
   fun sendTextMessage() {
-    val currentText = textFieldState.text.toString()
+    val currentText = textDraftStateHolder.textFieldState.text.toString()
+    val quotedMessageId = quotedMessageDraftStateHolder.currentQuotedMessageId
     applicationDefaultScope.launchCatching {
       // 1. save to db
       sendTextMessageUseCase(
           topicId = topicId,
           senderId = userId,
-          quotedMessageId = null,
+          quotedMessageId = quotedMessageId,
           text = currentText,
           createdAt = Clock.System.now(),
       )
 
-      // 2. clean the inputText
-      textFieldState.setTextAndPlaceCursorAtEnd("")
+      // 2. clean the text & quoted
+      textDraftStateHolder.clearAfterSent()
+      quotedMessageDraftStateHolder.clearQuotedMessage()
     }
   }
+
+  fun quoteMessage(messageId: MessageId) = quotedMessageDraftStateHolder.quoteMessage(messageId)
 }

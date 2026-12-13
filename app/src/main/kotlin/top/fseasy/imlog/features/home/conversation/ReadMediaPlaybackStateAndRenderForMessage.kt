@@ -18,7 +18,7 @@ import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 fun ReadMediaPlaybackStateAndRenderForMessage(
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
     messageId: MessageId,
-    totalDuration: Duration,
+    totalDuration: Duration?,
     renderContent:
         @Composable
         (

@@ -26,11 +26,21 @@ class StorageModule {
     // 局部 object 实现 StagingFileOperator
     val fileOperator =
         object : StagingFileOperator {
-          override suspend fun exists(path: AppManagedPathModel): Boolean {
+          /**
+           * main-thread safe
+           *
+           * @throws CancellationException
+           */
+          override suspend fun exists(path: AppManagedPathModel.Internal): kotlin.Boolean {
             return storageRepository.fileExists(path)
           }
 
-          override suspend fun delete(path: AppManagedPathModel): Boolean {
+          /**
+           * main-thread safe
+           *
+           * @throws CancellationException
+           */
+          override suspend fun delete(path: AppManagedPathModel.Internal): Boolean {
             return runSuspendCatching { storageRepository.deleteFile(path) }.getOrDefault(false)
           }
         }

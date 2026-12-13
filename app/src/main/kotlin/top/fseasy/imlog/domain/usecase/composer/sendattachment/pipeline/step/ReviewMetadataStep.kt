@@ -7,12 +7,14 @@ import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.StageResult
+import top.fseasy.imlog.domain.port.FileMetadataInspector
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.AttachmentProcessingStep
 
 class ReviewMetadataStep(
     private val storageRepository: StorageRepository,
+    private val metadataInspector: FileMetadataInspector,
     private val messageRepository: MessageRepository,
 ) : AttachmentProcessingStep {
 
@@ -46,7 +48,7 @@ class ReviewMetadataStep(
 
       val finalMime =
           if (needsMime) {
-            storageRepository.getMimetypeOrNull(cachePath)?.takeUnless(::isMissingOrGenericMime)
+            metadataInspector.getMimetypeOrNull(cachePath)?.takeUnless(::isMissingOrGenericMime)
                 ?: current.mimeType
           } else {
             current.mimeType
@@ -59,8 +61,8 @@ class ReviewMetadataStep(
       when (task.messageType) {
         MessageType.Image -> {
           if (needsDim) {
-            storageRepository
-                .getImageDimensionOrNull(cachePath)
+            metadataInspector
+                .readImageDimensionOrNull(cachePath)
                 ?.takeIf { it.width > 0 && it.height > 0 }
                 ?.let {
                   finalWidth = it.width
@@ -71,7 +73,7 @@ class ReviewMetadataStep(
 
         MessageType.Video -> {
           if (needsDim || needsDuration) {
-            storageRepository.getVideoStreamInfoOrNull(cachePath)?.let { info ->
+            metadataInspector.readVideoStreamInfoOrNull(cachePath)?.let { info ->
               if (needsDim && info.width > 0 && info.height > 0) {
                 finalWidth = info.width
                 finalHeight = info.height
@@ -86,7 +88,7 @@ class ReviewMetadataStep(
         MessageType.Audio,
         MessageType.Voice -> {
           if (needsDuration) {
-            storageRepository
+            metadataInspector
                 .getMediaDurationOrNull(cachePath)
                 ?.takeIf { it > Duration.ZERO }
                 ?.let { finalDuration = it }

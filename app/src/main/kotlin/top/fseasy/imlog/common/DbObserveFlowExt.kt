@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.commonmain.util
+package top.fseasy.imlog.common
 
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow

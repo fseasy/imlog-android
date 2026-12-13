@@ -1,7 +1,7 @@
 package top.fseasy.imlog.domain.repository
 
 import kotlinx.coroutines.flow.Flow
-import top.fseasy.imlog.data.commonmain.util.ObserveResult
+import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
 

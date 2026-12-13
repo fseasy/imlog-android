@@ -39,9 +39,10 @@ import androidx.paging.compose.itemKey
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import timber.log.Timber
-import top.fseasy.imlog.domain.model.message.MessageContent
-import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
+import top.fseasy.imlog.features.home.conversation.OpenFileAction
 import top.fseasy.imlog.features.home.conversation.ShowFullScreenMessageUiModelAction
 import top.fseasy.imlog.features.home.conversation.timeline.contextmenu.MessageContextMenu
 import top.fseasy.imlog.features.home.conversation.timeline.messagebubble.MessageBubble
@@ -49,15 +50,25 @@ import top.fseasy.imlog.ui.components.contextmenu.rememberContextMenuState
 import top.fseasy.imlog.ui.components.overlaylayout.overlayRegisterViewport
 
 @Composable
-fun MessageTimeline(
+fun MessageTimelineRoute(
+    topicId: TopicId,
+    userId: UserId,
     composerBaseHeightPx: Int, // 传入输入框无键盘时的基准像素高
     onTapEmptyArea: () -> Unit,
     onDragList: () -> Unit,
     onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
-    onOpenFile: (messageId: MessageId, content: MessageContent.GenericFile) -> Unit,
+    onOpenFile: OpenFileAction,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
     modifier: Modifier = Modifier,
-    viewModel: MessageTimelineViewModel = hiltViewModel(),
+    viewModel: MessageTimelineViewModel =
+        hiltViewModel<MessageTimelineViewModel, MessageTimelineViewModel.Factory>(
+            key = "msg-timeline-${topicId.value}-${userId.value}",
+        ) { factory ->
+          factory.create(
+              userIdRaw = userId.value,
+              topicIdRaw = topicId.value,
+          )
+        },
 ) {
   val lazyPagingMessages = viewModel.pagedMessagesStateFlow.collectAsLazyPagingItems()
 
@@ -82,7 +93,7 @@ fun TimelineContent(
     onDragList: () -> Unit,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
     onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
-    onOpenFile: (messageId: MessageId, content: MessageContent.GenericFile) -> Unit,
+    onOpenFile: OpenFileAction,
     modifier: Modifier = Modifier,
 ) {
   val messageListState = rememberLazyListState()
@@ -135,7 +146,7 @@ fun TimelineContent(
   val isListEmpty =
       pagedItems.loadState.refresh is LoadState.NotLoading && pagedItems.itemCount == 0
 
-  val contextMenuState = rememberContextMenuState<TimelineMessageUiItem>()
+  val contextMenuState = rememberContextMenuState<TimelineMessageUiModel>()
 
   val density = LocalDensity.current
   val imeInsets = WindowInsets.ime

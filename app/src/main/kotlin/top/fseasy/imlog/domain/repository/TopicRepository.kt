@@ -25,7 +25,7 @@ interface TopicRepository {
   fun observeTopicPreferenceOrNull(userId: UserId, topicId: TopicId): Flow<TopicPreference?>
 
   fun observeHomeTopics(userId: UserId): Flow<List<HomeTopic>>
-
+  
   /**
    * Use this if you need some extra operation after/before create topic In Transaction guarantee.
    * Need wrap it in withContext(IO) and transaction!!

@@ -17,10 +17,10 @@ import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.StageResult
+import top.fseasy.imlog.domain.port.FileMetadataInspector
 import top.fseasy.imlog.domain.port.ResourceProvider
 import top.fseasy.imlog.domain.port.StringResId
 import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
-import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.AttachmentInitialSourcePath
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.InitializeAttachmentMessagesUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.InitializedAttachmentRecord
@@ -43,7 +43,7 @@ data class SendPickedAttachmentsResult(
 )
 
 class SendPickedAttachmentsUseCase(
-    private val storageRepository: StorageRepository,
+    private val metadataInspector: FileMetadataInspector,
     private val initializeAttachmentMessagesUseCase: InitializeAttachmentMessagesUseCase,
     private val stagePickedFileToCacheUseCase: StagePickedFileToCacheUseCase,
     private val markAttachmentTaskFailedUseCase: MarkAttachmentTaskFailedUseCase,
@@ -129,7 +129,7 @@ class SendPickedAttachmentsUseCase(
       messageTimestamp: Instant,
   ): PendingAttachmentInitItem? {
     val queriedMetadata =
-        storageRepository.queryIndexMetadataOrNull(input.uriStr)
+        metadataInspector.queryIndexMetadataOrNull(input.uriStr)
             ?: run {
               Timber.w("Failed to resolve metadata as uri is invalid: ${input.uriStr}")
               return null

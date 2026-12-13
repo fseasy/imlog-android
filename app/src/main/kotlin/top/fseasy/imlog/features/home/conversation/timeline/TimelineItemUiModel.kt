@@ -3,9 +3,9 @@ package top.fseasy.imlog.features.home.conversation.timeline
 sealed interface TimelineItemUiModel {
   val key: String
 
-  data class MessageItem(val message: TimelineMessageUiItem) : TimelineItemUiModel {
+  data class MessageItem(val message: TimelineMessageUiModel) : TimelineItemUiModel {
     override val key: String
-      get() = message.message.id.value
+      get() = message.id.value
   }
 
   /**

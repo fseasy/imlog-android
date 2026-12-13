@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,8 +26,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -38,13 +39,12 @@ import androidx.media3.common.util.UnstableApi
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.features.home.conversation.composer.COMPOSER_MIN_ACTION_HEIGHT_IN_DP
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposer
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toActionLabel
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
 import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainer
 import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainerUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.MessageTimeline
+import top.fseasy.imlog.features.home.conversation.timeline.MessageTimelineRoute
 import top.fseasy.imlog.ui.commonmain.LocalCurrentUserId
 import top.fseasy.imlog.ui.commonmain.LocalExternalFileActions
 import top.fseasy.imlog.ui.components.overlaylayout.OverlayLayout
@@ -93,6 +93,7 @@ fun ConversationRoute(
   var currentFullScreenViewMessage by
       rememberSerializable(userId, topicId) { mutableStateOf<FullScreenContainerUiModel?>(null) }
   val externalFileActions = LocalExternalFileActions.current
+  val haptic = LocalHapticFeedback.current
   // Effect listener, belongs to Smart level
   ObserveAsEvents(viewModel.uiEvents, viewModel) { event ->
     when (event) {
@@ -131,6 +132,11 @@ fun ConversationRoute(
             val message = event.notice.toMessage(resources)
             snackbarHostState.showSnackbar(message)
           }
+
+      ConversationUiEvent.PopBackStack -> onNavigateBack() // TODO: CHECK
+      ConversationUiEvent.Vibrate -> {
+        haptic.performHapticFeedback(HapticFeedbackType.Confirm) // TODO: CHECK
+      }
     }
   }
 
@@ -192,7 +198,9 @@ fun ConversationRoute(
               onNavigateBack = onNavigateBack, // 直接使用路由返回的 onNavigateBack
               onSettingsClick = onSettingsClick,
               timelineSection = { modifier, composerBaseHeightPx ->
-                MessageTimeline(
+                MessageTimelineRoute(
+                    topicId = topicId,
+                    userId = userId,
                     composerBaseHeightPx = composerBaseHeightPx,
                     onTapEmptyArea = handleComposerDismiss,
                     onDragList = handleComposerDismiss,
@@ -226,7 +234,6 @@ fun ConversationRoute(
 }
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ConversationContent(
     topicId: TopicId,
@@ -284,3 +291,5 @@ private fun ConversationContent(
     composerBaseHeightPx = baseHeight
   }
 }
+
+private const val COMPOSER_MIN_ACTION_HEIGHT_IN_DP = 60

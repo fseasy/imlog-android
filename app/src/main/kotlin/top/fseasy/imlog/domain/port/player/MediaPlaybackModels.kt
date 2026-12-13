@@ -18,8 +18,7 @@ enum class PlayerStatus {
 data class MediaPlaybackState(
     val playingId: String? = null,
     val status: PlayerStatus = PlayerStatus.Idle,
-    // It's the duration that will be updated by the player (more accurate)
-    val totalDuration: Duration = Duration.ZERO,
+    val totalDuration: Duration? = null,
     val speed: Float = 1.0f,
     val error: String? = null,
 ) {
@@ -41,10 +40,10 @@ sealed interface MediaPlaybackTarget {
 
   /** 2. 语音草稿 / 任意本地临时文件（不查 DB，直接播放） */
   data class LocalFile(
-    val key: String, // 例如 "voice_draft_${topicId.value}"
-    val path: AppManagedPathModel.Internal,
-    val duration: Duration,
-    val mimeType: String?,
+      val key: String, // 例如 "voice_draft_${topicId.value}"
+      val path: AppManagedPathModel.Internal,
+      val duration: Duration,
+      val mimeType: String?,
   ) : MediaPlaybackTarget {
     override val playbackId: String
       get() = "file:$key"

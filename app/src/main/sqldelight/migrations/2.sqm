@@ -17,7 +17,7 @@ import top.fseasy.imlog.domain.model.message.MessageId;
 -- 1. create new temp table
 CREATE TABLE message_attachment_processing_task_states_new (
    message_id TEXT AS MessageId NOT NULL PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
-   external_picked_uristr TEXT AS UriStr,
+   external_picked_uri_str TEXT AS UriStr,
    internal_cached_file_path TEXT AS AppManagedPathModel.Internal,
    task_start_time INTEGER AS kotlin.time.Instant NOT NULL,
    error_stage TEXT DEFAULT NULL,

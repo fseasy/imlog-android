@@ -38,16 +38,16 @@ data class HomeTopicUiModel(
 )
 
 fun HomeTopic.toUiModel(
-  currentUserId: UserId,
-  storagePathPolicy: StoragePathPolicy,
-  context: Context,
+    currentUserId: UserId,
+    storagePathPolicy: StoragePathPolicy,
+    context: Context,
 ): HomeTopicUiModel {
   val avatarUiModel = avatarModel.toUiModel { filename ->
     buildTopicAvatarNioPath(
-      signInUserId = currentUserId,
-      storagePathPolicy = storagePathPolicy,
-      context = context,
-      filename = filename,
+        signInUserId = currentUserId,
+        storagePathPolicy = storagePathPolicy,
+        context = context,
+        filename = filename,
     )
   }
   val messageSnippet =
@@ -94,14 +94,12 @@ private fun buildMessageSnippet(
 /** Mimic WeChat logic */
 fun MessageDraftPreview.toMessageSnippet(context: Context): MessageSnippet? {
   val header = "[${context.getString(R.string.home_topic_message_snippet_draft_header)}]"
-  return if (text.isNullOrBlank()) {
-    if (quotedMessageId != null) {
-      MessageSnippet(header = header, content = "")
-    } else {
-      null
-    }
-  } else {
-    MessageSnippet(header = header, content = text)
+  return when {
+    hasVoice ->
+        MessageSnippet(header = header, content = context.getString(R.string.term_voice_draft))
+    !text.isNullOrBlank() -> MessageSnippet(header = header, content = text)
+    quotedMessageId != null -> MessageSnippet(header = header, content = "")
+    else -> null
   }
 }
 

@@ -26,8 +26,8 @@ sealed interface FullScreenContainerUiModel {
   @Serializable
   data class VideoShow(
       override val id: MessageId,
-      val totalDuration: Duration,
-      @Serializable(with = WaveformBase64Serializer::class) val waveform: Waveform,
+      val totalDuration: Duration?,
+      @Serializable(with = WaveformBase64Serializer::class) val waveform: Waveform?,
   ) : FullScreenContainerUiModel
 
   @Immutable

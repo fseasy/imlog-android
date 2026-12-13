@@ -5,6 +5,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.TopicId
@@ -16,6 +17,7 @@ import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
+import top.fseasy.imlog.domain.model.message.QuotedMessage
 import top.fseasy.imlog.domain.model.message.TimelineMessage
 import top.fseasy.imlog.domain.port.audio.Waveform
 
@@ -33,6 +35,8 @@ interface MessageRepository {
   fun pagedTopicMessages(topicId: TopicId): Flow<PagingData<TimelineMessage>>
 
   fun observeStatistics(senderId: UserId): Flow<Statistics>
+
+  fun observeQuotedMessage(messageId: MessageId): Flow<ObserveResult<QuotedMessage>>
 
   fun syncInsertTextMessage(
       topicId: TopicId,

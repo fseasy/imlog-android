@@ -1,7 +1,7 @@
 package top.fseasy.imlog.domain.model.message
 
 sealed interface LoadedUsername {
-  data class Found(val name: String) : LoadedUsername
+  data class Found(val value: String) : LoadedUsername
 
   data object Deleted : LoadedUsername
 }

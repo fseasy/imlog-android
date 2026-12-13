@@ -129,9 +129,9 @@ private fun QuotedMessageBannerPreview() {
         QuotedMessageBanner(
             quotedMessage =
                 QuotedMessageUiModel.Matched(
-                    messageId = MessageId.random(),
-                    sender = QuotedMessageSenderUiModel.Other("Alice"),
-                    content =
+                  messageId = MessageId.random(),
+                  sender = QuotedMessageSenderUiModel.OtherFounded("Alice"),
+                  content =
                         QuotedMessageContent.Text(
                             "这是一段很长很长的被引用文本，用来测试两行截断以及右上角关闭按钮不会发生遮挡的情况。",
                         ),
@@ -152,9 +152,9 @@ private fun QuotedMessageBannerPreview() {
         QuotedMessageBanner(
             quotedMessage =
                 QuotedMessageUiModel.Matched(
-                    messageId = MessageId.random(),
-                    sender = QuotedMessageSenderUiModel.Other("Bob"),
-                    content =
+                  messageId = MessageId.random(),
+                  sender = QuotedMessageSenderUiModel.OtherFounded("Bob"),
+                  content =
                         QuotedMessageContent.Audio(
                             displayFilename = "2026_12_05_very_long_meeting_recording_final.m4a",
                             duration = 128.seconds,

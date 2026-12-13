@@ -6,3 +6,10 @@ val defaultJson = Json {
   ignoreUnknownKeys = true
   encodeDefaults = true
 }
+
+/** For db serialization config */
+val dbSerializationJson = Json {
+  ignoreUnknownKeys = true
+  encodeDefaults = true
+  coerceInputValues = true
+}

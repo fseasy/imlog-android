@@ -1,80 +1,75 @@
 package top.fseasy.imlog.features.home.conversation.timeline
 
 import android.content.Context
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.insertSeparators
 import androidx.paging.map
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
-import top.fseasy.imlog.navigation.MainScreen
 import top.fseasy.imlog.ui.util.ImTimeUtils
 import top.fseasy.imlog.ui.util.toLocaleEpochDays
 
-@HiltViewModel
+@HiltViewModel(assistedFactory = MessageTimelineViewModel.Factory::class)
 class MessageTimelineViewModel
-@Inject
+@AssistedInject
 constructor(
-  savedStateHandle: SavedStateHandle,
-  private val userRepository: UserRepository,
-  private val messageRepository: MessageRepository,
-  private val storagePathPolicy: StoragePathPolicy,
-  @param:ApplicationContext private val context: Context,
+    @Assisted("userId") userIdRaw: String,
+    @Assisted("topicId") topicIdRaw: String,
+    messageRepository: MessageRepository,
+    @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
-  val topicId: TopicId = TopicId(savedStateHandle.toRoute<MainScreen.Conversation>().topicId)
+
+  /** For Hilt injection on assisted param */
+  @AssistedFactory
+  interface Factory {
+    fun create(
+        @Assisted("userId") userIdRaw: String,
+        @Assisted("topicId") topicIdRaw: String,
+    ): MessageTimelineViewModel
+  }
+
+  val userId: UserId = UserId(userIdRaw)
+  val topicId: TopicId = TopicId(topicIdRaw)
 
   // Item is sorted in DESC order => in Timeline LazyColumn view, should be rendered reversely.
-  @OptIn(ExperimentalCoroutinesApi::class)
   val pagedMessagesStateFlow: Flow<PagingData<TimelineItemUiModel>> =
-      userRepository.authState.filterIsInstance<AuthState.Authenticated>().flatMapLatest { state ->
-        messageRepository
-            .pagedTopicMessages(topicId)
-            .map { pagingTimelineMessage ->
-              pagingTimelineMessage.map { timelineMessage ->
-                val messageUiModel =
-                    timelineMessage.toUiModel(
-                      signInUserId = state.userId,
-                      topicId = topicId,
-                      storagePathUseCase = storagePathPolicy,
-                      context = context,
-                    )
-                // NOTE: needs the `as` to cast to the base type, or will get error
-                TimelineItemUiModel.MessageItem(messageUiModel) as TimelineItemUiModel
-              }
+      messageRepository
+          .pagedTopicMessages(topicId)
+          .map { pagingTimelineMessage ->
+            pagingTimelineMessage.map { timelineMessage ->
+              val messageUiModel = timelineMessage.toUiModel(signInUserId = userId)
+              TimelineItemUiModel.MessageItem(messageUiModel)
             }
-            .map { pagingMessageUiModel ->
-              pagingMessageUiModel.insertSeparators { newer, older ->
-                pagingDataInsertSeparators(
-                    context,
-                    newerMessageItem = newer,
-                    olderMessageItem = older,
-                )
-              }
+          }
+          .map { pagingMessageUiModel ->
+            pagingMessageUiModel.insertSeparators { newer, older ->
+              pagingDataInsertSeparators(
+                  context,
+                  newerMessageItem = newer,
+                  olderMessageItem = older,
+              )
             }
-            .cachedIn(viewModelScope)
-      }
+          }
+          .cachedIn(viewModelScope)
 }
 
 /**
- * @param newerMessage the before item of this paging. if it's null, means the [olderMessage] is the
- *   first item of this paging
- * @param olderMessage the after item of this paging. if it's null, means the [newerMessage] is the
- *   last item of this paging
+ * @param newerMessageItem the before item of this paging. if it's null, means the
+ *   [olderMessageItem] is the first item of this paging
+ * @param olderMessageItem the after item of this paging. if it's null, means the [newerMessageItem]
+ *   is the last item of this paging
  *
  * NOTE1: demonstrate the logic:
  *

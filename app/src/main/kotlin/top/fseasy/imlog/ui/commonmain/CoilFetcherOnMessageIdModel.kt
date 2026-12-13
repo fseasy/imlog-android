@@ -6,6 +6,7 @@ import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
 import coil3.fetch.SourceFetchResult
+import coil3.key.Keyer
 import coil3.request.Options
 import coil3.toUri as toCoil3Uri
 import okio.ForwardingSource
@@ -29,7 +30,7 @@ data class CoilMessageIdModel(
  *
  * 只适合用在 show full screen image 的场景，因为没法动态动态刷新获得新的 location snapshot, 同时要引入 LeasedManager 来防止 文件失效。
  */
-class CoilFetcherOnMessageId(
+class CoilFetcherOnMessageIdModel(
     private val data: CoilMessageIdModel,
     private val options: Options,
     private val imageLoader: ImageLoader,
@@ -160,7 +161,7 @@ class CoilFetcherOnMessageId(
         options: Options,
         imageLoader: ImageLoader,
     ): Fetcher =
-        CoilFetcherOnMessageId(
+        CoilFetcherOnMessageIdModel(
             data,
             options,
             imageLoader,
@@ -168,5 +169,12 @@ class CoilFetcherOnMessageId(
             leasedFileResolver = leasedFileResolver,
             messageAttachmentFileWithMimeResolver = messageAttachmentFileWithMimeResolver,
         )
+  }
+}
+
+
+class CoilKeyerOnMessageIdModel : Keyer<CoilMessageIdModel> {
+  override fun key(data: CoilMessageIdModel, options: Options): String {
+    return data.messageId.value
   }
 }

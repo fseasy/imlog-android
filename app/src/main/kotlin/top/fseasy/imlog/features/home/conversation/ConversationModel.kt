@@ -2,13 +2,13 @@ package top.fseasy.imlog.features.home.conversation
 
 import androidx.compose.runtime.Immutable
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.port.player.MediaPlaybackState
-import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
-import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.Topic
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.port.player.MediaPlaybackState
+import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
+import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.usecase.composer.DraftRecoveryNotice
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposerUiStateHolder
@@ -41,6 +41,8 @@ sealed interface GeneralNotice {
   data object FailedToResolveFile : GeneralNotice
 
   data class FailedToResolveFileWithName(val displayName: String) : GeneralNotice
+
+  data object AttachmentFileIsProcessing : GeneralNotice
 }
 
 sealed interface ConversationUiEvent {
@@ -76,3 +78,5 @@ data class ShowFullScreenMessageUiModelAction(
     val showVideo: (MessageId, MessageContent.Video) -> Unit,
     val showTextSelection: (MessageId, text: String) -> Unit,
 )
+
+typealias OpenFileAction = (messageId: MessageId) -> Unit

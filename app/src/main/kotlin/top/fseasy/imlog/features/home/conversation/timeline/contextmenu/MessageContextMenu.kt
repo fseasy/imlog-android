@@ -22,7 +22,7 @@ import timber.log.Timber
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiItem
+import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiModel
 import top.fseasy.imlog.features.home.conversation.timeline.messagebubble.BUBBLE_MAX_WIDTH_IN_DP
 import top.fseasy.imlog.features.home.conversation.timeline.messagebubble.TextMessageTypograph
 import top.fseasy.imlog.ui.components.contextmenu.ContextMenuItem
@@ -33,8 +33,8 @@ import top.fseasy.imlog.ui.util.rememberPx
 /** @param contextMenuState define it in the parent component */
 @Composable
 fun MessageContextMenu(
-    contextMenuState: ContextMenuState<TimelineMessageUiItem>,
-    onShowFullScreenTextSelection: (messageId: MessageId, text: String) -> Unit,
+  contextMenuState: ContextMenuState<TimelineMessageUiModel>,
+  onShowFullScreenTextSelection: (messageId: MessageId, text: String) -> Unit,
 ) {
   val clipboard = LocalClipboard.current
   val coroutineScope = rememberCoroutineScope()

@@ -6,6 +6,7 @@ import androidx.paging.PagingData
 import androidx.paging.map
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOne
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import app.cash.sqldelight.paging3.QueryPagingSource
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -15,21 +16,25 @@ import kotlinx.coroutines.flow.map
 import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.repository.entitymapper.toDomain
-import top.fseasy.imlog.domain.model.message.AttachmentFile
-import top.fseasy.imlog.domain.port.audio.Waveform
+import top.fseasy.imlog.data.commonmain.repository.entitymapper.toMatchedDomain
+import top.fseasy.imlog.common.ObserveResult
+import top.fseasy.imlog.common.safeObserveFlow
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.AttachmentFile
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
+import top.fseasy.imlog.domain.model.message.QuotedMessage
 import top.fseasy.imlog.domain.model.message.TimelineMessage
 import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.repository.AttachmentMimeTypeMeta
 import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
 import top.fseasy.imlog.domain.repository.MessageRepository
@@ -82,6 +87,15 @@ class MessageRepositoryImpl(
             Statistics(totalDays = it.total_days, totalMessages = it.total_messages)
           }
 
+  override fun observeQuotedMessage(messageId: MessageId): Flow<ObserveResult<QuotedMessage>> =
+      safeObserveFlow({ "observe quoted message failed" }) {
+        database.messageQueries
+            .getQuotedMessageSnapshot(messageId = messageId)
+            .asFlow()
+            .mapToOneOrNull(dbRunner.readDbDispatcher)
+            .map { e -> if (e == null) QuotedMessage.Deleted else e.toMatchedDomain(messageId) }
+      }
+
   override suspend fun getAttachmentFileWithPlaybackMeta(
       messageId: MessageId,
   ): AttachmentFile<AttachmentPlaybackMeta>? = dbRunner.read {
@@ -96,9 +110,9 @@ class MessageRepositoryImpl(
         )
     val pathSnapshot =
         attachmentPathPolicy.resolveMessageAttachmentPathSnapshot(
-          sharedPersistPath = entity.file_path,
-          internalCachePath = entity.internal_cached_file_path,
-          fallbackSourceUriStr = entity.external_picked_uri_str,
+            sharedPersistPath = entity.file_path,
+            internalCachePath = entity.internal_cached_file_path,
+            fallbackSourceUriStr = entity.external_picked_uri_str,
         ) ?: return@read null
 
     AttachmentFile(
@@ -116,9 +130,9 @@ class MessageRepositoryImpl(
 
     val paths =
         attachmentPathPolicy.resolveMessageAttachmentPathSnapshot(
-          sharedPersistPath = entity.file_path,
-          internalCachePath = entity.internal_cached_file_path,
-          fallbackSourceUriStr = entity.external_picked_uri_str,
+            sharedPersistPath = entity.file_path,
+            internalCachePath = entity.internal_cached_file_path,
+            fallbackSourceUriStr = entity.external_picked_uri_str,
         ) ?: return@read null
     AttachmentFile(
         paths = paths,
@@ -134,9 +148,9 @@ class MessageRepositoryImpl(
             ?: return@read null
     val paths =
         attachmentPathPolicy.resolveMessageAttachmentPathSnapshot(
-          sharedPersistPath = entity.file_path,
-          internalCachePath = entity.internal_cached_file_path,
-          fallbackSourceUriStr = entity.external_picked_uri_str,
+            sharedPersistPath = entity.file_path,
+            internalCachePath = entity.internal_cached_file_path,
+            fallbackSourceUriStr = entity.external_picked_uri_str,
         ) ?: return@read null
     AttachmentFile(
         paths = paths,
@@ -175,12 +189,12 @@ class MessageRepositoryImpl(
   ) {
     val initialStateEntity =
         AttachmentProcessingTaskStateEntity(
-          message_id = messageId,
-          external_picked_uri_str = externalPickedUriStr,
-          internal_cached_file_path = internalCachePath,
-          task_start_time = taskStartTime,
-          error_stage = null,
-          error_user_retryable = null,
+            message_id = messageId,
+            external_picked_uri_str = externalPickedUriStr,
+            internal_cached_file_path = internalCachePath,
+            task_start_time = taskStartTime,
+            error_stage = null,
+            error_user_retryable = null,
         )
 
     database.messageAttachmentProcessingQueries.insertAttachmentProcessingState(
@@ -333,10 +347,10 @@ class MessageRepositoryImpl(
             }
 
     AttachmentProcessingTask(
-      messageId = row.id,
-      messageTimestamp = row.created_at,
-      messageType = attachmentType,
-      fileMetadata =
+        messageId = row.id,
+        messageTimestamp = row.created_at,
+        messageType = attachmentType,
+        fileMetadata =
             AttachmentMetadataSnapshot(
                 displayName = displayFileName,
                 fileSize = row.file_size,
@@ -345,12 +359,12 @@ class MessageRepositoryImpl(
                 height = row.height,
                 duration = row.duration,
             ),
-      waveform = row.waveform,
-      externalPickedUriStr = row.external_picked_uri_str,
-      internalCachePath = row.internal_cached_file_path,
-      thumbnailPath = row.thumbnail_path,
-      persistedPath = row.file_path,
-      lastErrorStage = row.error_stage,
+        waveform = row.waveform,
+        externalPickedUriStr = row.external_picked_uri_str,
+        internalCachePath = row.internal_cached_file_path,
+        thumbnailPath = row.thumbnail_path,
+        persistedPath = row.file_path,
+        lastErrorStage = row.error_stage,
     )
   }
 

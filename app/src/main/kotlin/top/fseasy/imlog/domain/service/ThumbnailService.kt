@@ -64,7 +64,16 @@ data class ThumbnailGenerateRequest(
     val scale: ThumbnailScale,
     val quality: Int = TimelineMediaSpec.THUMBNAIL_COMPRESS_QUALITY,
     val format: AppImageFormat = TimelineMediaSpec.thumbnailCompressFormat,
-)
+) {
+  init {
+    require(inputWidth > 0 && inputHeight > 0) {
+      "Input w=$inputWidth, h=$inputHeight must be positive"
+    }
+    require(quality in 0..100) {
+      "quality must be in 0..100, given $quality"
+    }
+  }
+}
 
 interface ThumbnailService {
   /** @throws Exception won't catch any exception. */

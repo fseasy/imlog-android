@@ -13,9 +13,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
-import top.fseasy.imlog.data.commonmain.util.ObserveResult
-import top.fseasy.imlog.data.commonmain.util.safeObserveFlow
-import top.fseasy.imlog.data.commonmain.util.safeObserveFlowOrNull
+import top.fseasy.imlog.common.ObserveResult
+import top.fseasy.imlog.common.safeObserveFlow
+import top.fseasy.imlog.common.safeObserveFlowOrNull
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.User
 import top.fseasy.imlog.domain.model.UserAvatarModel
