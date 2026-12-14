@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.time.Duration
 import top.fseasy.imlog.R
-import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.message.MessageContent
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.features.home.conversation.timeline.MessageSenderUiModel
@@ -132,11 +132,12 @@ fun VoiceMessageBubble(
   )
 }
 
+/** @param contentDuration duration from message content metadata */
 @Composable
 private fun PlayableAudioBubble(
     playTarget: MediaPlaybackTarget,
-    waveform: Waveform,
-    contentDuration: Duration,
+    waveform: Waveform?,
+    contentDuration: Duration?,
     isOwnMessage: Boolean,
     playbackState: MediaPlaybackState,
     playPositionProvider: () -> Duration,
@@ -150,11 +151,7 @@ private fun PlayableAudioBubble(
   val isPlaying = playbackState.isThisMediaPlaying(playTarget.playbackId)
 
   val totalDuration =
-      if (isActive && playbackState.totalDuration > Duration.ZERO) {
-        playbackState.totalDuration
-      } else {
-        contentDuration
-      }
+      playbackState.totalDuration?.takeIf { isActive && it.isPositive() } ?: contentDuration
 
   val tintColor =
       if (isOwnMessage) {
@@ -207,12 +204,12 @@ private fun PlayableAudioBubble(
 
     // 3. Waveform + Time info
     WaveformWithProgressColumn(
-      waveform = waveform,
-      totalDuration = totalDuration,
-      playPositionProvider = playPositionProvider,
-      onSeek = onSeek,
-      tintColor = tintColor,
-      modifier = Modifier.weight(1f),
+        waveform = waveform,
+        totalDuration = totalDuration,
+        playPositionProvider = playPositionProvider,
+        onSeek = onSeek,
+        tintColor = tintColor,
+        modifier = Modifier.weight(1f),
     )
   }
 }

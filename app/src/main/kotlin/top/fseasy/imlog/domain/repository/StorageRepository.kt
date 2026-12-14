@@ -118,6 +118,8 @@ interface StorageRepository {
   /**
    * 删除单个逻辑路径。
    *
+   * Main-thread safe.
+   *
    * @return `true` 表示实际删除了至少一份文件；`false` 表示文件原本就不存在。
    * @throws StorageException 当根目录失效、无权限或删除发生 I/O 错误时抛出。
    */

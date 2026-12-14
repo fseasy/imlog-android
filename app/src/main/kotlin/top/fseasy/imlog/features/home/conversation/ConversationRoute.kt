@@ -99,7 +99,11 @@ fun ConversationRoute(
     when (event) {
       is ConversationUiEvent.OpenFileWithChooser ->
           launchLatest("externalFile") {
-            externalFileActions.openFile(event.path)
+            externalFileActions.openFile(
+                event.path,
+                displayName = event.displayName,
+                mimeType = event.mimeType,
+            )
           }
 
       is ConversationUiEvent.ShowVoiceRecordingNotice -> {
@@ -123,7 +127,7 @@ fun ConversationRoute(
                   // write it down here
                   quarantinedFilePath != null
           ) {
-            externalFileActions.openAudio(quarantinedFilePath)
+            externalFileActions.openAudio(quarantinedFilePath, displayName = null)
           }
         }
       }

@@ -68,6 +68,12 @@ object SqlDelightDbFactory {
               ),
           user_preferenceAdapter = UserPreferenceAdapter(user_idAdapter = userIdAdapter),
           usersAdapter =
-              UsersAdapter(idAdapter = userIdAdapter, avatar_modelAdapter = userAvatarModelAdapter),
+              UsersAdapter(
+                  idAdapter = userIdAdapter,
+                  avatar_modelAdapter = userAvatarModelAdapter,
+                  last_signin_atAdapter = instantAdapter,
+                  created_atAdapter = instantAdapter,
+                  attributes_updated_atAdapter = instantAdapter,
+              ),
       )
 }

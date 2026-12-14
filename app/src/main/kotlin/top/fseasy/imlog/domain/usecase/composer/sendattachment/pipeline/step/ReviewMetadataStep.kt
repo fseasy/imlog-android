@@ -48,7 +48,7 @@ class ReviewMetadataStep(
 
       val finalMime =
           if (needsMime) {
-            metadataInspector.getMimetypeOrNull(cachePath)?.takeUnless(::isMissingOrGenericMime)
+            metadataInspector.readMimetypeOrNull(cachePath)?.takeUnless(::isMissingOrGenericMime)
                 ?: current.mimeType
           } else {
             current.mimeType
@@ -89,7 +89,7 @@ class ReviewMetadataStep(
         MessageType.Voice -> {
           if (needsDuration) {
             metadataInspector
-                .getMediaDurationOrNull(cachePath)
+                .probeMediaDurationOrNull(cachePath)
                 ?.takeIf { it > Duration.ZERO }
                 ?.let { finalDuration = it }
           }

@@ -7,7 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.fseasy.imlog.data.mapper.toSupportedUriOrNull
-import top.fseasy.imlog.data.storage.metaresolver.FileMetadataResolver
+import top.fseasy.imlog.data.storage.metaresolver.AndroidFileMetadataResolver
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.message.MediaDimension
@@ -15,12 +15,16 @@ import top.fseasy.imlog.domain.model.message.VideoStreamInfo
 import top.fseasy.imlog.domain.port.FileMetadataInspector
 import top.fseasy.imlog.domain.repository.QueriedFileIndexMetadata
 
-/** 内部就是 uriResolver + metadataResolver 的浅封装 */
+/**
+ * 面向 Domain 层的实现；内部就是 uriResolver + metadataResolver 的浅封装.
+ *
+ * Android only 的调用，可以直接用底层的函数。
+ */
 @Singleton
 class AndroidFileMetadataInspector
 @Inject
 internal constructor(
-    private val metadataResolver: FileMetadataResolver,
+    private val metadataResolver: AndroidFileMetadataResolver,
     private val uriResolver: AndroidManagedPathUriResolver,
 ) : FileMetadataInspector {
 
@@ -47,7 +51,7 @@ internal constructor(
   override suspend fun queryDisplayName(uriStr: UriStr): String? =
       withContext(Dispatchers.IO) {
         uriStr.toSupportedUriOrNull()?.let {
-          metadataResolver.getDisplayNameOrNull(it)
+          metadataResolver.queryDisplayNameOrNull(it)
         }
       }
 
@@ -58,23 +62,25 @@ internal constructor(
    *
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  override suspend fun getMimetypeOrNull(path: AppManagedPathModel): String? =
+  override suspend fun readMimetypeOrNull(path: AppManagedPathModel): String? =
       withContext(Dispatchers.IO) {
         uriResolver.resolveExistingOrNull(path)?.let {
-          metadataResolver.getMimeTypeOrNull(it)
+          metadataResolver.readMimeTypeOrNull(it)
         }
       }
 
   /**
-   * 获取音视频时长；文件不存在或解析失败时返回 `null`。
+   * 获取音视频时长(可能打开文件头）；文件不存在或解析失败时返回 `null`。
    *
    * Main-thread safe: 已切至 [Dispatchers.IO]。
    *
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  override suspend fun getMediaDurationOrNull(path: AppManagedPathModel): Duration? =
+  override suspend fun probeMediaDurationOrNull(path: AppManagedPathModel): Duration? =
       withContext(Dispatchers.IO) {
-        uriResolver.resolveExistingOrNull(path)?.let { metadataResolver.getMediaDurationOrNull(it) }
+        uriResolver.resolveExistingOrNull(path)?.let {
+          metadataResolver.probeMediaDurationOrNull(it)
+        }
       }
 
   /**

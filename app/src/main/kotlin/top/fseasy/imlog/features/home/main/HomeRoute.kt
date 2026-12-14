@@ -4,7 +4,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
@@ -14,9 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.TopicId
-import top.fseasy.imlog.ui.model.AvatarUiModel
-import top.fseasy.imlog.ui.model.random
 import top.fseasy.imlog.ui.theme.ImlogTheme
 
 @Composable
@@ -44,7 +42,6 @@ fun HomeRoute(
   )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeContent(
     moreOptionMenuAction: MoreOptionMenuAction,
@@ -105,7 +102,7 @@ fun HomeContentListPreview() {
                       HomeTopicUiModel(
                           id = TopicId.random(),
                           name = "Test Topic1",
-                          avatarUiModel = AvatarUiModel.Preset.random(),
+                          avatarModel = AvatarModel.Preset.random(),
                           isPinned = true,
                           hasUnread = true,
                           messageFormatedUpdatedAt = "Today",
@@ -118,7 +115,7 @@ fun HomeContentListPreview() {
                       HomeTopicUiModel(
                           id = TopicId.random(),
                           name = "Topic2",
-                          avatarUiModel = AvatarUiModel.Preset.random(),
+                          avatarModel = AvatarModel.Preset.random(),
                           isPinned = false,
                           hasUnread = false,
                           messageFormatedUpdatedAt = "Yesterday",

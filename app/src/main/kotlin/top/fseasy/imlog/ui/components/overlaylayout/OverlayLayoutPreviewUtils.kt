@@ -22,11 +22,4 @@ object PreviewOverlayLayoutScope : OverlayLayoutScope {
     // Preview 阶段不跑手势联动，直接返回原 Modifier，保持静态渲染
     return this
   }
-
-  override fun configureBackgroundTap(
-      onTap: (() -> Unit)?,
-      onDoubleTap: ((Offset) -> Unit)?,
-  ) {
-    // 空实现
-  }
 }

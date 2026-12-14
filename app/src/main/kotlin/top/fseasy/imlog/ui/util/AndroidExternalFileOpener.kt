@@ -13,29 +13,32 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.R
-import top.fseasy.imlog.data.mapper.pathmodel.createUserRootUriProviderWithStorageRepository
-import top.fseasy.imlog.data.mapper.pathmodel.toAbsolutePathOrThrow
-import top.fseasy.imlog.data.mapper.pathmodel.toJavaIoFile
-import top.fseasy.imlog.data.mapper.toUri
-import top.fseasy.imlog.data.storage.metaresolver.FileMetadataResolver
-import top.fseasy.imlog.data.storage.metaresolver.MimeTypeUtils
-import top.fseasy.imlog.data.storage.ioutils.toFileProviderUriOrThrow
+import top.fseasy.imlog.common.KermitLoggers
+import top.fseasy.imlog.common.runSuspendCatching
+import top.fseasy.imlog.data.mapper.toFile
+import top.fseasy.imlog.data.storage.AndroidManagedPathUriResolver
+import top.fseasy.imlog.data.storage.ioutils.toFileProviderUri
+import top.fseasy.imlog.data.storage.metaresolver.AndroidFileMetadataResolver
 import top.fseasy.imlog.domain.model.AppManagedPathModel
-import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.ui.commonmain.ExternalFileActions
 import top.fseasy.imlog.ui.commonmain.ExternalFileResult
 
+/**
+ * @param managedPathUriResolver we must need this to resolve the Uri
+ * @param metadataResolver on uri, we can directly use the data layer resolver
+ */
 class AndroidExternalFileActions
 @Inject
-constructor(
+internal constructor(
     @ActivityContext private val context: Context,
-    private val storageRepository: StorageRepository,
+    private val managedPathUriResolver: AndroidManagedPathUriResolver,
+    private val metadataResolver: AndroidFileMetadataResolver,
 ) : ExternalFileActions {
 
   override suspend fun openFile(
-    path: AppManagedPathModel,
-    mimeType: String?,
-    displayName: String?,
+      path: AppManagedPathModel,
+      mimeType: String?,
+      displayName: String?,
   ): ExternalFileResult {
     val uri = resolveShareableUriOrNull(path) ?: return ExternalFileResult.FileNotFound
     val metadata = resolveMetadata(uri, mimeType, displayName)
@@ -55,9 +58,9 @@ constructor(
   }
 
   override suspend fun shareFile(
-    path: AppManagedPathModel,
-    mimeType: String?,
-    displayName: String?,
+      path: AppManagedPathModel,
+      mimeType: String?,
+      displayName: String?,
   ): ExternalFileResult {
     val uri = resolveShareableUriOrNull(path) ?: return ExternalFileResult.FileNotFound
     val metadata = resolveMetadata(uri, mimeType, displayName)
@@ -110,58 +113,58 @@ constructor(
     }
   }
 
-  private suspend fun resolveShareableUriOrNull(path: AppManagedPathModel): Uri? {
-    return try {
+  private suspend fun resolveShareableUriOrNull(path: AppManagedPathModel): Uri? =
       when (path) {
-        is AppManagedPathModel.Dual ->
-            resolveShareableUriOrNull(path.toShared())
-                ?: resolveShareableUriOrNull(path.toInternal())
         is AppManagedPathModel.Internal ->
             withContext(Dispatchers.IO) {
-              val file = path.toJavaIoFile(context)
-              if (file.isFile) file.toFileProviderUriOrThrow(context) else null
+              // NOTE: we need a shareable Uri, so don't use
+              // `managedPathUriResolver.resolveExistingOrNull`
+              // which will return a file scheme Uri suiting for internal usage
+              runSuspendCatching {
+                val file = path.toFile(context)
+                if (file.isFile) file.toFileProviderUri(context) else null
+              }
+                  .onFailure { e ->
+                    KermitLoggers.storage.w(e) {
+                      "Failed to resolve internal $path to uri for sharing"
+                    }
+                  }
+                  .getOrNull()
             }
-        is AppManagedPathModel.Shared ->
-            withContext(Dispatchers.IO) {
-              path
-                  .toAbsolutePathOrThrow(
-                      createUserRootUriProviderWithStorageRepository(storageRepository),
-                      context,
-                  )
-                  .toUri(context)
-            }
+        is AppManagedPathModel.Shared -> managedPathUriResolver.resolveExistingOrNull(path)
       }
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: Exception) {
-      Timber.w(e, "Failed to resolve storage path: $path")
-      null
-    }
-  }
 
   private suspend fun resolveMetadata(
       uri: Uri,
       mimeType: String?,
       displayName: String?,
-  ): FileShareMetadata =
-      withContext(Dispatchers.IO) {
-        val detectedMime =
-            mimeType?.takeIf { it.isNotBlank() }
-                ?: MimeTypeUtils.getMimeTypeOrNull(context, uri)
-                ?: "*/*"
+  ): FileShareMetadata {
+    // Quick return
+    if (!mimeType.isNullOrBlank() && !displayName.isNullOrBlank()) {
+      return FileShareMetadata(
+          mimeType = mimeType,
+          displayName = displayName,
+      )
+    }
+    // Check
+    return withContext(Dispatchers.IO) {
+      val detectedDisplayName =
+          displayName?.takeIf { it.isNotBlank() }
+              /* can be null, and best keep null when we can't query the real name */
+              ?: metadataResolver.queryDisplayNameOrNull(uri)?.takeIf {
+                it.isNotBlank()
+              }
+      val detectedMime =
+          mimeType?.takeIf { it.isNotBlank() }
+              ?: metadataResolver.readMimeTypeOrNull(uri, knownDisplayName = detectedDisplayName)
+              ?: "*/*" // must be a string
 
-        val detectedDisplayName =
-            FileMetadataResolver.getDisplayNameOrDefault(
-                    context = context,
-                    uri = uri,
-                    defaultName = displayName ?: "",
-                )
-                .takeIf { it.isNotBlank() }
-        FileShareMetadata(mimeType = detectedMime, displayName = detectedDisplayName)
-      }
-
-  private data class FileShareMetadata(
-      val mimeType: String,
-      val displayName: String?,
-  )
+      FileShareMetadata(mimeType = detectedMime, displayName = detectedDisplayName)
+    }
+  }
 }
+
+private data class FileShareMetadata(
+    val mimeType: String,
+    val displayName: String?,
+)

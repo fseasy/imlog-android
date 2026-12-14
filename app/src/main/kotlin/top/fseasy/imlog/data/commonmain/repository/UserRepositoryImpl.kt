@@ -2,6 +2,7 @@ package top.fseasy.imlog.data.commonmain.repository
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOneOrNull
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -12,10 +13,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.common.safeObserveFlow
 import top.fseasy.imlog.common.safeObserveFlowOrNull
+import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.User
 import top.fseasy.imlog.domain.model.UserAvatarModel
@@ -24,9 +25,9 @@ import top.fseasy.imlog.domain.model.UserInitData
 import top.fseasy.imlog.domain.model.UserPreference
 import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.domain.repository.UserRepository
+import top.fseasy.imlog.sqldelight.GetUserInitData as GetUserInitDataEntity
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 import top.fseasy.imlog.sqldelight.User_init_data as UserInitDataEntity
-import top.fseasy.imlog.sqldelight.GetUserInitData as GetUserInitDataEntity
 import top.fseasy.imlog.sqldelight.User_preference as UserPreferenceEntity
 import top.fseasy.imlog.sqldelight.Users as UserEntity
 
@@ -119,6 +120,17 @@ class UserRepositoryImpl(
     }
   }
 
+  override suspend fun updateAvatar(userId: UserId, avatar: UserAvatarModel): Boolean =
+      dbRunner.write {
+        database.userQueries
+            .updateAvatarModel(
+                avatarModel = avatar,
+                updatedAt = Clock.System.now(),
+                userId = userId,
+            )
+            .value > 0L
+      }
+
   // === User Preference data
   override suspend fun getUserPreference(userId: UserId): UserPreference? = dbRunner.read {
     database.userPreferenceQueries.getByUserId(userId).executeAsOneOrNull()?.toDomain()
@@ -133,7 +145,6 @@ class UserRepositoryImpl(
           avatarModel = avatar_model,
           lastSignInAt = last_signin_at,
           createdAt = created_at,
-          attributesUpdatedAt = attributes_updated_at,
       )
 
   private fun UserPreferenceEntity.toDomain(): UserPreference =
@@ -154,7 +165,7 @@ class UserRepositoryImpl(
       userId: UserId,
       username: String,
       avatarModel: UserAvatarModel,
-      now: Long = System.currentTimeMillis(),
+      now: kotlin.time.Instant = Clock.System.now(),
   ) {
     database.userQueries.insertUser(
         UserEntity(

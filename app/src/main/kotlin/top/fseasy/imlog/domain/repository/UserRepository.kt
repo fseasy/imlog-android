@@ -28,6 +28,8 @@ interface UserRepository {
 
   suspend fun getUserPreference(userId: UserId): UserPreference?
 
+  suspend fun updateAvatar(userId: UserId, avatar: UserAvatarModel): Boolean
+
   // ---- UserInitData Group
   fun observeUserInitData(userId: UserId): Flow<ObserveResult<UserInitData?>>
 

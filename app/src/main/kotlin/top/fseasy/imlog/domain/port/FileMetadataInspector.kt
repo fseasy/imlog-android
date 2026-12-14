@@ -30,9 +30,9 @@ interface FileMetadataInspector {
    */
   suspend fun queryDisplayName(uriStr: UriStr): String?
 
-  suspend fun getMimetypeOrNull(path: AppManagedPathModel): String?
+  suspend fun readMimetypeOrNull(path: AppManagedPathModel): String?
 
-  suspend fun getMediaDurationOrNull(path: AppManagedPathModel): Duration?
+  suspend fun probeMediaDurationOrNull(path: AppManagedPathModel): Duration?
 
   suspend fun readImageDimensionOrNull(path: AppManagedPathModel): MediaDimension?
 

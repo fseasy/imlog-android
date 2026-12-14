@@ -1,14 +1,31 @@
 package top.fseasy.imlog.di
 
-import dagger.Binds
+import android.content.Context
+import coil3.ImageLoader
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import top.fseasy.imlog.data.service.ThumbnailServiceImpl
+import javax.inject.Singleton
+import top.fseasy.imlog.data.commonmain.media.VideoThumbnailExtractor
+import top.fseasy.imlog.data.commonmain.service.ThumbnailServiceImpl
 import top.fseasy.imlog.domain.service.ThumbnailService
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class ServiceModule {
-  @Binds abstract fun bindThumbnailService(impl: ThumbnailServiceImpl): ThumbnailService
+class ServiceProvideModule {
+  @Provides
+  @Singleton
+  fun provideThumbnailService(
+      @ApplicationContext context: Context,
+      imageLoader: ImageLoader,
+      videoThumbnailExtractor: VideoThumbnailExtractor,
+  ): ThumbnailService {
+    return ThumbnailServiceImpl(
+        platformContext = context,
+        globalImageLoader = imageLoader,
+        videoExtractor = videoThumbnailExtractor,
+    )
+  }
 }

@@ -52,7 +52,11 @@ sealed interface ConversationUiEvent {
 
   data class ShowGeneralNotice(val notice: GeneralNotice) : ConversationUiEvent
 
-  data class OpenFileWithChooser(val path: AppManagedPathModel) : ConversationUiEvent
+  data class OpenFileWithChooser(
+      val path: AppManagedPathModel,
+      val displayName: String,
+      val mimeType: String?,
+  ) : ConversationUiEvent
 
   data object PopBackStack : ConversationUiEvent
 

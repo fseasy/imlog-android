@@ -152,7 +152,7 @@ dependencies {
   ksp(libs.kotlin.metadata.jvm) // explicitly assign to overwrite the default
   implementation(libs.accompanist.permissions)
   implementation(libs.timber)
-  implementation(libs.android.image.cropper)
+  implementation(libs.image.cropper.krop)
   debugImplementation(libs.androidx.compose.ui.tooling)
   // Test parts
   testImplementation(libs.sqldelight.sqlite.driver)

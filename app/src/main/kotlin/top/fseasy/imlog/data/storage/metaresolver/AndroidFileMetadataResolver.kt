@@ -15,8 +15,14 @@ import top.fseasy.imlog.domain.model.message.MediaDimension
 import top.fseasy.imlog.domain.model.message.VideoStreamInfo
 import top.fseasy.imlog.domain.repository.QueriedFileIndexMetadata
 
+/**
+ * Android 层的 FileMetadata resolver 实现。主要面向 [top.fseasy.imlog.domain.port.FileMetadataInspector]
+ * 封装各具体的 Utils.
+ *
+ * 如果 data 层需要更细致的调用，可以直接用具体的 Utils.
+ */
 @Singleton
-class FileMetadataResolver
+class AndroidFileMetadataResolver
 @Inject
 constructor(
     @ApplicationContext private val context: Context,
@@ -35,14 +41,14 @@ constructor(
           return@withContext QueriedFileIndexMetadata(
               displayName = file.name,
               fileSize = file.length(),
-              mimeType = MimeTypeUtils.getMimeTypeOrNull(file),
+              mimeType = MimeTypeUtils.readMimeTypeOrNull(file),
           )
         }
 
         val resolverQueried = ContentResolverMetadataQuerier.queryIndex(context, uri)
         // contentResolver 里面用 query 查 mimetype 可能不准或者查不到，还可以通过 .getType 或者名字后缀映射来获取。
         val finalMimeType =
-            MimeTypeUtils.getMimeTypeIndexOnlyOrNull(
+            MimeTypeUtils.queryMimeTypeIndexOnlyOrNull(
                 context = context,
                 uri = uri,
                 queriedMimeType = resolverQueried.mimeType,
@@ -52,7 +58,7 @@ constructor(
         resolverQueried.copy(mimeType = finalMimeType)
       }
 
-  suspend fun getDisplayNameOrNull(uri: Uri): String? =
+  suspend fun queryDisplayNameOrNull(uri: Uri): String? =
       withContext(Dispatchers.IO) {
         if (uri.scheme == ContentResolver.SCHEME_FILE) {
           return@withContext uri.path?.let { File(it).name.takeIf(String::isNotEmpty) }
@@ -67,7 +73,10 @@ constructor(
    *
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  suspend fun getMimeTypeOrNull(uri: Uri): String? = MimeTypeUtils.getMimeTypeOrNull(context, uri)
+  suspend fun readMimeTypeOrNull(
+      uri: Uri,
+      knownDisplayName: String? = null,
+  ): String? = MimeTypeUtils.readMimeTypeOrNull(context, uri, knownDisplayName = knownDisplayName)
 
   /**
    * 获取音视频时长；文件不存在或解析失败时返回 `null`。 Uri 已含 file scheme.
@@ -76,8 +85,8 @@ constructor(
    *
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  suspend fun getMediaDurationOrNull(uri: Uri): Duration? =
-      MediaDurationUtils.getDurationOrNull(context, uri = uri)
+  suspend fun probeMediaDurationOrNull(uri: Uri): Duration? =
+      MediaDurationUtils.probeDurationOrNull(context, uri = uri)
 
   /**
    * NOTE: will open file to read header

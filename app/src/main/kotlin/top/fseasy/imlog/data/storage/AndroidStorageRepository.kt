@@ -270,7 +270,7 @@ internal constructor(
         executeWrite(
             targetPath = targetPath,
             mimeTypeProviderForSharedOnly = {
-              srcMimeType ?: MimeTypeUtils.getMimeType(context, srcUri)
+              srcMimeType ?: MimeTypeUtils.readMimeType(context, srcUri)
             },
         ) { tgtUri ->
           copyOnUri(context, srcUri, tgtUri).getOrThrowStorageException()

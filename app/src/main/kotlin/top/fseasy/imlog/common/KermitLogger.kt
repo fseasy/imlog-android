@@ -21,5 +21,6 @@ object KermitLoggers {
   val media = Logger.withTag("Media")
   val repository = Logger.withTag("Repository")
   val usecase = Logger.withTag("UseCase")
+  val viewModel = Logger.withTag("ViewModel")
   val ui = Logger.withTag("UI")
 }

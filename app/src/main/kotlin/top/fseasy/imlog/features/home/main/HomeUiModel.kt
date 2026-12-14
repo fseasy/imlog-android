@@ -6,13 +6,10 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.MessageDraftPreview
 import top.fseasy.imlog.domain.model.MessagePreview
+import top.fseasy.imlog.domain.model.TopicAvatarModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageType
-import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
-import top.fseasy.imlog.ui.model.TopicAvatarUiModel
-import top.fseasy.imlog.ui.model.buildTopicAvatarNioPath
-import top.fseasy.imlog.ui.model.toUiModel
 import top.fseasy.imlog.ui.util.ImTimeUtils
 
 /** Used in Home Top Bar More Menu */
@@ -28,28 +25,19 @@ data class MoreOptionMenuAction(
 /** Each Home Topic item */
 @Immutable
 data class HomeTopicUiModel(
-    val id: TopicId,
-    val name: String,
-    val avatarUiModel: TopicAvatarUiModel,
-    val isPinned: Boolean,
-    val hasUnread: Boolean,
-    val messageFormatedUpdatedAt: String,
-    val messageSnippet: MessageSnippet,
+  val id: TopicId,
+  val name: String,
+  val avatarModel: TopicAvatarModel,
+  val isPinned: Boolean,
+  val hasUnread: Boolean,
+  val messageFormatedUpdatedAt: String,
+  val messageSnippet: MessageSnippet,
 )
 
 fun HomeTopic.toUiModel(
     currentUserId: UserId,
-    storagePathPolicy: StoragePathPolicy,
     context: Context,
 ): HomeTopicUiModel {
-  val avatarUiModel = avatarModel.toUiModel { filename ->
-    buildTopicAvatarNioPath(
-        signInUserId = currentUserId,
-        storagePathPolicy = storagePathPolicy,
-        context = context,
-        filename = filename,
-    )
-  }
   val messageSnippet =
       buildMessageSnippet(
           currentUserId = currentUserId,
@@ -59,14 +47,14 @@ fun HomeTopic.toUiModel(
           context = context,
       )
   return HomeTopicUiModel(
-      id = id,
-      name = name,
-      avatarUiModel = avatarUiModel,
-      isPinned = isPinned,
-      hasUnread = hasUnread,
-      messageFormatedUpdatedAt =
+    id = id,
+    name = name,
+    avatarModel = avatarModel,
+    isPinned = isPinned,
+    hasUnread = hasUnread,
+    messageFormatedUpdatedAt =
           ImTimeUtils.formatImTimeSummary(context, instant = messageUpdatedAt),
-      messageSnippet = messageSnippet,
+    messageSnippet = messageSnippet,
   )
 }
 

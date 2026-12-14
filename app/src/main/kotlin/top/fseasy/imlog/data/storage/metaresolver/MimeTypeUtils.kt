@@ -50,7 +50,7 @@ object MimeTypeUtils {
    *
    * Main-thread safe: 内部已切至 [Dispatchers.IO]。
    */
-  suspend fun getMimeTypeIndexOnlyOrNull(
+  suspend fun queryMimeTypeIndexOnlyOrNull(
       context: Context,
       uri: Uri,
       queriedMimeType: String? = null,
@@ -89,13 +89,13 @@ object MimeTypeUtils {
    * 获取本地 [file] 的 MIME Type，无法识别时兜底返回 `application/octet-stream`。 Main-thread safe: 内部已切至
    * [Dispatchers.IO]。
    */
-  suspend fun getMimeType(file: File): String = getMimeTypeOrNull(file) ?: DEFAULT_MIME_TYPE
+  suspend fun readMimeType(file: File): String = readMimeTypeOrNull(file) ?: DEFAULT_MIME_TYPE
 
   /**
    * 获取本地 [file] 的 MIME Type（扩展名 -> 文件头魔数）；无法识别或为占位类型时返回 `null`。 Main-thread safe: 内部已切至
    * [Dispatchers.IO]。
    */
-  suspend fun getMimeTypeOrNull(file: File): String? =
+  suspend fun readMimeTypeOrNull(file: File): String? =
       withContext(Dispatchers.IO) {
         if (!file.exists() || file.isDirectory) return@withContext null
 
@@ -112,11 +112,11 @@ object MimeTypeUtils {
    * 尽全力获取 [uri] 的 MIME Type，无法识别时兜底返回 `application/octet-stream`。 Main-thread safe: 内部已切至
    * [Dispatchers.IO]。
    */
-  suspend fun getMimeType(
+  suspend fun readMimeType(
       context: Context,
       uri: Uri,
       knownDisplayName: String? = null,
-  ): String = getMimeTypeOrNull(context, uri, knownDisplayName) ?: DEFAULT_MIME_TYPE
+  ): String = readMimeTypeOrNull(context, uri, knownDisplayName) ?: DEFAULT_MIME_TYPE
 
   /**
    * 尽全力获取 [uri] 的 MIME Type（索引/扩展名 -> 打开流探测魔数）；无法识别时返回 `null`。
@@ -129,7 +129,7 @@ object MimeTypeUtils {
    *
    * Main-thread safe: 内部已切至 [Dispatchers.IO]。
    */
-  suspend fun getMimeTypeOrNull(
+  suspend fun readMimeTypeOrNull(
       context: Context,
       uri: Uri,
       knownDisplayName: String? = null,
@@ -137,11 +137,11 @@ object MimeTypeUtils {
       withContext(Dispatchers.IO) {
         if (uri.scheme == ContentResolver.SCHEME_FILE) {
           val file = uri.path?.let(::File) ?: return@withContext null
-          return@withContext getMimeTypeOrNull(file)
+          return@withContext readMimeTypeOrNull(file)
         }
 
         // 1. 先走无流开销的索引与扩展名查询
-        getMimeTypeIndexOnlyOrNull(
+        queryMimeTypeIndexOnlyOrNull(
                 context = context,
                 uri = uri,
                 displayName = knownDisplayName,

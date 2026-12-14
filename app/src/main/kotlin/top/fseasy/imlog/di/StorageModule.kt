@@ -4,14 +4,19 @@ import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.components.ViewModelComponent
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.data.commonmain.storage.FileLeaseManager
 import top.fseasy.imlog.data.commonmain.storage.StagingFileOperator
+import top.fseasy.imlog.data.commonmain.storage.TempFileCleaner
+import top.fseasy.imlog.data.storage.AndroidFileMetadataInspector
 import top.fseasy.imlog.data.storage.AndroidStorageRepository
 import top.fseasy.imlog.data.storage.AndroidUniformPathResolver
 import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.port.FileMetadataInspector
 import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
 import top.fseasy.imlog.domain.repository.StorageRepository
 
@@ -62,4 +67,18 @@ abstract class AndroidRepositoryModule {
   abstract fun bindAppUniformPathUriResolver(
       impl: AndroidUniformPathResolver,
   ): AppUniformPathUriResolver
+
+  @Binds
+  abstract fun bindFileMetadataInspector(impl: AndroidFileMetadataInspector): FileMetadataInspector
+}
+
+@Module
+@InstallIn(ViewModelComponent::class)
+object StorageViewModelScopeModule {
+
+  @Provides // 注意：不加 @Singleton，每次注入都是全新实例
+  fun provideTempFileCleaner(
+      storageRepository: StorageRepository,
+      @ApplicationIoScope applicationIoScope: CoroutineScope,
+  ): TempFileCleaner = TempFileCleaner(storageRepository, applicationIoScope)
 }

@@ -1,196 +1,205 @@
 package top.fseasy.imlog.features.home.createtopic
 
-import android.content.Context
-import android.net.Uri
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
+import com.attafitamim.krop.core.crop.CropError
+import com.attafitamim.krop.core.crop.CropResult
+import com.attafitamim.krop.core.crop.ImageCropper
+import com.attafitamim.krop.core.crop.imageCropper
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import timber.log.Timber
-import top.fseasy.imlog.R
-import top.fseasy.imlog.data.mapper.toAppPath
-import top.fseasy.imlog.data.mapper.pathmodel.toNioPathOrThrow
-import top.fseasy.imlog.data.mapper.toUriStr
-import top.fseasy.imlog.data.storage.ioutils.TempFileCleaner
-import top.fseasy.imlog.di.ApplicationIoScope
+import top.fseasy.imlog.common.KermitLoggers
+import top.fseasy.imlog.data.commonmain.storage.TempFileCleaner
 import top.fseasy.imlog.domain.model.AppImageFormat
-import top.fseasy.imlog.domain.model.AuthState
-import top.fseasy.imlog.domain.model.FileCopyResult
-import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.AvatarModel
+import top.fseasy.imlog.domain.model.TopicAvatarModel
 import top.fseasy.imlog.domain.model.TopicPresetAvatar
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.repository.StorageRepository
-import top.fseasy.imlog.domain.repository.TopicRepository
-import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
-import top.fseasy.imlog.common.runSuspendCatching
-import top.fseasy.imlog.ui.model.AvatarUiModel
-import top.fseasy.imlog.ui.model.TaskExecuteWithDefaultState
-import top.fseasy.imlog.ui.model.TopicAvatarUiModel
-import top.fseasy.imlog.ui.model.random
-import top.fseasy.imlog.ui.model.toDomain
-import javax.inject.Inject
-import kotlin.io.path.name
-import kotlin.time.Clock
+import top.fseasy.imlog.domain.usecase.avatar.AvatarStorageUseCase
+import top.fseasy.imlog.domain.usecase.topic.CreateTopicException
+import top.fseasy.imlog.domain.usecase.topic.CreateTopicUseCase
+import top.fseasy.imlog.ui.mapper.encodeToByteArray
+import top.fseasy.imlog.ui.model.TaskExecuteState
 
-@Immutable
-data class CreateTopicUiState(
-    val isCreatingTopic: Boolean = false,
-    val selectAvatarTask: TaskExecuteWithDefaultState<TopicAvatarUiModel> =
-        TaskExecuteWithDefaultState.Idle(AvatarUiModel.Preset.random()),
-)
-
-sealed interface CreateTopicEffect {
-  data class NavigateToTopic(val topicId: TopicId) : CreateTopicEffect
-
-  data class ShowSnackBar(val message: String) : CreateTopicEffect
-}
-
-@HiltViewModel
+@HiltViewModel(assistedFactory = CreateTopicViewModel.Factory::class)
 class CreateTopicViewModel
-@Inject
+@AssistedInject
 constructor(
-  userRepository: UserRepository,
-  private val topicRepository: TopicRepository,
-  private val storagePathPolicy: StoragePathPolicy,
-  private val storageRepository: StorageRepository,
-  @param:ApplicationContext private val context: Context,
-  @ApplicationIoScope applicationIoScope: CoroutineScope,
+    @Assisted val userIdRaw: String,
+    private val avatarStorageUseCase: AvatarStorageUseCase,
+    private val createTopicUseCase: CreateTopicUseCase,
+    private val logger: Logger = KermitLoggers.viewModel,
+    tempFileCleaner: TempFileCleaner,
 ) : ViewModel() {
-  private val _tempFileCleaner = TempFileCleaner(applicationIoScope).also(::addCloseable)
 
-  private val _uiStateFlow: MutableStateFlow<CreateTopicUiState> =
-      MutableStateFlow(value = CreateTopicUiState())
-  private val _authStateFlow = userRepository.authState
-  private val _effect = Channel<CreateTopicEffect>()
+  @AssistedFactory
+  interface Factory {
+    fun create(@Assisted userIdRaw: String): CreateTopicViewModel
+  }
 
+  private val userId = UserId(userIdRaw)
+
+  private val _uiStateFlow =
+      MutableStateFlow(
+          CreateTopicUiState(
+              avatar = AvatarModel.Preset.random(),
+          ),
+      )
   val uiStateFlow = _uiStateFlow.asStateFlow()
+
+  // 作为 ViewModel 的普通成员变量. 内部有 cropState 让 UI 监听
+  /** 它是 KMP 的。 放在 viewModel 而不是在 ui 里——以一点内存为代价，让屏幕旋转等页面重载时 crop 状态能保存。 */
+  val imageCropper: ImageCropper = imageCropper()
+
+  private val _uiEvent = Channel<CreateTopicUiEvent>(Channel.BUFFERED)
+  val uiEvent = _uiEvent.receiveAsFlow()
+
   val avatarOutputFormat = AppImageFormat.Webp
-  val effect = _effect.receiveAsFlow()
 
-  fun createTopic(name: String, description: String?, avatarUiModel: TopicAvatarUiModel) {
-    _uiStateFlow.update { it.copy(isCreatingTopic = true) }
-    launchWithUid { userId ->
-      // Move avatar to follow pathUseCase, if it's file
-      val savedAvatarUiModel =
-          when (avatarUiModel) {
-            is AvatarUiModel.Preset<TopicPresetAvatar> -> avatarUiModel
-            is AvatarUiModel.NioPath -> {
-              // Move the temp file to the persistent path with the StoragePathUseCase
-              // Move = Copy + delete (it's dural write)
-              val tempPath = avatarUiModel.path
-              val targetPath =
-                  storagePathPolicy.buildTopicAvatarStoragePath(userId, filename = tempPath.name)
-              val copyResult =
-                  storageRepository.copyFile(
-                      AbsolutePathModel.AppPathModel(tempPath.toAppPath()),
-                      targetPath = targetPath,
-                      srcMimeType = avatarOutputFormat.mimeType,
-                  )
-              if (copyResult is FileCopyResult.Error) {
-                _uiStateFlow.update { it.copy(isCreatingTopic = false) }
-                _effect.send(
-                    CreateTopicEffect.ShowSnackBar(
-                        context.getString(
-                            R.string.create_topic_err_text_failed_due_to_copy_avatar_error
-                        )
-                    )
+  private var cropAndStageJob: Job? = null
+  private val _tempFileCleaner = tempFileCleaner.also(::addCloseable)
+
+  fun selectPresetAvatar(preset: AvatarModel.Preset<TopicPresetAvatar>) {
+    cropAndStageJob?.cancel()
+    val previousAvatar = _uiStateFlow.value.avatar
+    _uiStateFlow.update {
+      it.copy(
+          avatar = preset,
+          avatarStageState = TaskExecuteState.Idle,
+      )
+    }
+    deleteTempFileAsync(previousAvatar)
+  }
+
+  /**
+   * 执行裁剪
+   *
+   * 为什么要传入一个回调？因为要保持 viewModel 与 platform 无关—— crop 的source，如 Uri 等，是平台无关的。
+   *
+   * 把回调传进来，将输入等隐藏在 UI 侧了！同时让 execution 跑在 viewModel 层，让旋转等发生时 crop 能保持状态！
+   */
+  fun selectAndCropAvatar(cropAction: suspend () -> CropResult) {
+    cropAndStageJob?.cancel()
+
+    cropAndStageJob = viewModelScope.launch {
+      try {
+        when (val cropResult = cropAction()) {
+          CropResult.Cancelled -> Unit
+          is CropError -> {
+            _uiEvent.send(
+                CreateTopicUiEvent.ShowError(CreateTopicError.CropAvatarFailed(cropResult)),
+            )
+          }
+          is CropResult.Success -> {
+            _uiStateFlow.update { it.copy(avatarStageState = TaskExecuteState.Executing) }
+
+            val imageBytes =
+                try {
+                  cropResult.bitmap.encodeToByteArray(avatarOutputFormat, AVATAR_COMPRESS_QUALITY)
+                } catch (e: CancellationException) {
+                  throw e
+                } catch (e: Exception) {
+                  logger.w(e) { "Encode cropped topic avatar failed" }
+                  _uiStateFlow.update {
+                    it.copy(avatarStageState = TaskExecuteState.Failure("ENCODE_FAILED"))
+                  }
+                  _uiEvent.send(CreateTopicUiEvent.ShowError(CreateTopicError.EncodeAvatarFailed))
+                  return@launch
+                }
+
+            val newTempAvatar =
+                avatarStorageUseCase.stageTempAvatar(
+                    imageBytes = imageBytes,
+                    filenamePrefix = "topic_avatar",
+                    outputFormat = avatarOutputFormat,
                 )
-                Timber.w(copyResult.cause, "Copy Topic Avatar failed")
-                return@launchWithUid
-              }
-              _tempFileCleaner.delete(tempPath)
-              AvatarUiModel.NioPath(targetPath.toInternal().toNioPathOrThrow(context))
+            _tempFileCleaner.track(newTempAvatar.path)
+            val previousAvatar = _uiStateFlow.value.avatar
+            _uiStateFlow.update {
+              it.copy(
+                  avatar = newTempAvatar,
+                  avatarStageState = TaskExecuteState.Success(Unit),
+              )
             }
-          }
-      runSuspendCatching {
-            topicRepository.createNewTopic(
-                userId,
-                name = name,
-                avatarModel = savedAvatarUiModel.toDomain(),
-                description = description,
-            )
-          }
-          .fold(
-              onSuccess = { topicId -> _effect.send(CreateTopicEffect.NavigateToTopic(topicId)) },
-              onFailure = { e ->
-                Timber.w(e, "Create Topic failed due to db error")
-                _effect.send(
-                    CreateTopicEffect.ShowSnackBar(
-                        context.getString(R.string.create_topic_err_text_failed_due_to_db_error)
-                    )
-                )
-              },
-          )
-    }
-    _uiStateFlow.update { it.copy(isCreatingTopic = false) }
-  }
-
-  fun selectPresetAvatar(avatarUiModel: AvatarUiModel.Preset<TopicPresetAvatar>) {
-    _uiStateFlow.update {
-      it.copy(selectAvatarTask = TaskExecuteWithDefaultState.Success(avatarUiModel))
-    }
-  }
-
-  fun selectAvatarFromUri(croppedImageUri: Uri) {
-    val previousAvatar = _uiStateFlow.value.selectAvatarTask.data
-    _uiStateFlow.update {
-      it.copy(selectAvatarTask = TaskExecuteWithDefaultState.Executing(previousAvatar))
-    }
-    launchWithUid { uid ->
-      val filename =
-          storagePathPolicy.buildTimestampedFilename(
-              Clock.System.now(),
-              "topic_avatar_${uid.value}${avatarOutputFormat.filenameSuffix}",
-          )
-      val path =
-          storagePathPolicy.buildSystemTemporaryPath(userId = uid, filename = filename)
-
-      val result =
-          storageRepository.copyFile(
-              AbsolutePathModel.UriStrModel(croppedImageUri.toUriStr()),
-              targetPath = path,
-              srcMimeType = avatarOutputFormat.mimeType,
-          )
-      when (result) {
-        is FileCopyResult.Error -> {
-          val reason = result.cause.message ?: context.getString(R.string.error_unknown)
-          _uiStateFlow.update {
-            it.copy(
-                selectAvatarTask =
-                    TaskExecuteWithDefaultState.Failure(reason = reason, data = previousAvatar)
-            )
+            deleteTempFileAsync(previousAvatar)
           }
         }
-
-        is FileCopyResult.Success -> {
-          val newModel = AvatarUiModel.NioPath(path.toNioPathOrThrow(context))
-          _uiStateFlow.update {
-            it.copy(selectAvatarTask = TaskExecuteWithDefaultState.Success(newModel))
+      } catch (e: CancellationException) {
+        _uiStateFlow.update {
+          if (it.avatarStageState is TaskExecuteState.Executing) {
+            it.copy(avatarStageState = TaskExecuteState.Idle)
+          } else {
+            it
           }
-          _tempFileCleaner.track(newModel.path)
         }
+        throw e
+      } catch (e: Exception) {
+        logger.w(e) { "Stage topic avatar failed" }
+        _uiStateFlow.update {
+          it.copy(avatarStageState = TaskExecuteState.Failure("STAGE_FAILED"))
+        }
+        _uiEvent.send(CreateTopicUiEvent.ShowError(CreateTopicError.StageAvatarFailed))
       }
     }
   }
 
-  fun showSnackBarWhenCropAvatarFailed(reasonMessage: String) {
+  fun createTopic(name: String, description: String?) {
+    val state = _uiStateFlow.value
+    if (state.isCreatingTopic || state.isStagingAvatar || imageCropper.cropState != null) return
+
+    _uiStateFlow.update { it.copy(createTopicState = TaskExecuteState.Executing) }
+
     viewModelScope.launch {
-      val message = context.getString(R.string.create_topic_crop_image_failed_due_to, reasonMessage)
-      _effect.send(CreateTopicEffect.ShowSnackBar(message))
+      try {
+        val currentAvatar = _uiStateFlow.value.avatar
+        val topicId =
+            createTopicUseCase(
+                userId = userId,
+                name = name.trim(),
+                description = description?.trim()?.takeIf { it.isNotEmpty() },
+                avatar = currentAvatar,
+            )
+        if (currentAvatar is AvatarModel.StorageFile) {
+          _tempFileCleaner.untrack(currentAvatar.path)
+        }
+        _uiStateFlow.update { it.copy(createTopicState = TaskExecuteState.Success(topicId)) }
+        _uiEvent.send(CreateTopicUiEvent.NavigateToTopicUi(topicId))
+      } catch (e: CancellationException) {
+        _uiStateFlow.update { it.copy(createTopicState = TaskExecuteState.Idle) }
+        throw e
+      } catch (e: Exception) {
+        logger.w(e) { "Create topic failed" }
+        val error =
+            when (e) {
+              is CreateTopicException.PersistAvatarFailed -> CreateTopicError.CopyAvatarFailed
+              is CreateTopicException.SaveTopicFailed -> CreateTopicError.CreateTopicDbFailed
+              else -> CreateTopicError.UnexpectedFailure
+            }
+        _uiStateFlow.update {
+          it.copy(createTopicState = TaskExecuteState.Failure("CREATE_TOPIC_FAILED"))
+        }
+        _uiEvent.send(CreateTopicUiEvent.ShowError(error))
+      }
     }
   }
 
-  private fun launchWithUid(block: suspend (UserId) -> Unit) {
-    val uid = (_authStateFlow.value as? AuthState.Authenticated)?.userId ?: return
-    viewModelScope.launch { block(uid) }
+  private fun deleteTempFileAsync(avatar: TopicAvatarModel) {
+    if (avatar !is AvatarModel.StorageFile) return
+    _tempFileCleaner.delete(avatar.path)
+  }
+
+  private companion object {
+    const val AVATAR_COMPRESS_QUALITY = 80
   }
 }

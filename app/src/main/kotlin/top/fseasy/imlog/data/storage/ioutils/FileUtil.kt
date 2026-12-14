@@ -18,7 +18,7 @@ import top.fseasy.imlog.domain.PathResolveException
  *
  * @throws PathResolveException
  */
-fun File.toFileProviderUriOrThrow(context: Context): Uri =
+fun File.toFileProviderUri(context: Context): Uri =
     try {
       FileProvider.getUriForFile(context, FILE_PROVIDER_AUTHORITIES, this)
     } catch (e: IllegalArgumentException) {

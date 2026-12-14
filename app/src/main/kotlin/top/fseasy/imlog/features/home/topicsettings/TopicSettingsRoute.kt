@@ -11,7 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,14 +35,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import top.fseasy.imlog.R
+import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.features.home.getArchiveListItemResource
 import top.fseasy.imlog.features.home.getPinListItemResource
 import top.fseasy.imlog.ui.components.AppCircularProgress
 import top.fseasy.imlog.ui.components.AppInternalErrorContent
-import top.fseasy.imlog.ui.model.AvatarUiModel
-import top.fseasy.imlog.ui.model.random
 import top.fseasy.imlog.ui.theme.ImlogTheme
 
 @Composable
@@ -74,7 +72,6 @@ fun TopicSettingsRoute(
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TopicSettingsContent(
     uiState: TopicSettingsUiState.Success,
@@ -106,14 +103,15 @@ internal fun TopicSettingsContent(
   ) { innerPadding ->
     Column(
         modifier =
-            Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState())
+            Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()),
     ) {
       ListItem(
-          headlineContent = { Text(stringResource(R.string.topic_settings_edit_name)) },
           supportingContent = { Text(uiState.topic.name) },
           leadingContent = { Icon(painterResource(R.drawable.icon_image), null) },
           modifier = Modifier.fillMaxWidth().clickable { showEditNameDialog = true },
-      )
+      ) {
+        Text(stringResource(R.string.topic_settings_edit_name))
+      }
       HorizontalDivider()
 
       TopicPinSetting(
@@ -131,12 +129,6 @@ internal fun TopicSettingsContent(
       HorizontalDivider()
 
       ListItem(
-          headlineContent = {
-            Text(
-                text = stringResource(R.string.topic_settings_delete_topic),
-                color = MaterialTheme.colorScheme.error,
-            )
-          },
           leadingContent = {
             Icon(
                 Icons.Default.Delete,
@@ -145,7 +137,12 @@ internal fun TopicSettingsContent(
             )
           },
           modifier = Modifier.fillMaxWidth().clickable { showDeleteDialog = true },
-      )
+      ) {
+        Text(
+            text = stringResource(R.string.topic_settings_delete_topic),
+            color = MaterialTheme.colorScheme.error,
+        )
+      }
     }
 
     if (showEditNameDialog) {
@@ -182,7 +179,6 @@ private fun TopicPinSetting(
       }
 
   ListItem(
-      headlineContent = { Text(stringResource(R.string.topic_settings_pin_topic)) },
       supportingContent = { Text(stringResource(res.supportingStringRes)) },
       leadingContent = {
         Icon(
@@ -197,7 +193,9 @@ private fun TopicPinSetting(
         )
       },
       modifier = modifier.fillMaxWidth().clickable { onTogglePin() },
-  )
+  ) {
+    Text(stringResource(R.string.topic_settings_pin_topic))
+  }
 }
 
 @Composable
@@ -212,7 +210,6 @@ private fun TopicArchiveSetting(
       }
 
   ListItem(
-      headlineContent = { Text(stringResource(R.string.topic_settings_archive_topic)) },
       supportingContent = { Text(stringResource(res.supportingStringRes)) },
       leadingContent = {
         Icon(
@@ -227,7 +224,9 @@ private fun TopicArchiveSetting(
         )
       },
       modifier = modifier.fillMaxWidth().clickable { onToggleArchive() },
-  )
+  ) {
+    Text(stringResource(R.string.topic_settings_archive_topic))
+  }
 }
 
 @Composable
@@ -293,7 +292,7 @@ fun TopicSettingContentPreview() {
               SettingsTopicUiModel(
                   id = TopicId.random(),
                   name = "Dummy Topic",
-                  avatarUiModel = AvatarUiModel.Preset.random(),
+                  avatarModel = AvatarModel.Preset.random(),
                   description = null,
                   isPinned = false,
                   isArchived = false,

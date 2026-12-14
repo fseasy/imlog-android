@@ -8,9 +8,8 @@ data class User(
     val id: UserId,
     val username: String,
     val avatarModel: UserAvatarModel,
-    val lastSignInAt: Long,
-    val createdAt: Long,
-    val attributesUpdatedAt: Long,
+    val lastSignInAt: kotlin.time.Instant,
+    val createdAt: kotlin.time.Instant
 )
 
 @JvmInline

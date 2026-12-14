@@ -11,11 +11,13 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import top.fseasy.imlog.data.commonmain.media.VideoThumbnailExtractor
 import top.fseasy.imlog.data.commonmain.media.audio.AdtsDraftScanner
 import top.fseasy.imlog.data.commonmain.media.player.MediaPlaybackControllerImpl
 import top.fseasy.imlog.data.commonmain.media.player.PlayerStateHolderFactory
 import top.fseasy.imlog.data.commonmain.storage.FileLeaseManager
 import top.fseasy.imlog.data.commonmain.storage.LeasedAttachmentFileResolverImpl
+import top.fseasy.imlog.data.media.AndroidVideoThumbnailExtractor
 import top.fseasy.imlog.data.media.player.ExoPlayerStateHolder
 import top.fseasy.imlog.data.media.recorder.AndroidAudioRecorder
 import top.fseasy.imlog.data.media.recorder.AndroidRecordingGuardian
@@ -151,5 +153,15 @@ class MediaProviderModule {
           )
         }
         .build()
+  }
+
+  @Provides
+  @Singleton
+  fun providesVideoThumbnailExtractor(
+      @ApplicationContext context: Context,
+  ): VideoThumbnailExtractor {
+    return AndroidVideoThumbnailExtractor(
+        context = context,
+    )
   }
 }

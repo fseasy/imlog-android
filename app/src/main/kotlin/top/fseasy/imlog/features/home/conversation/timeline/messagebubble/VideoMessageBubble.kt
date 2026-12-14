@@ -63,7 +63,7 @@ fun VideoMessageBubble(
                 .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
       Text(
-          text = content.duration.toAppMessageTimeFormat(),
+          text = content.duration?.toAppMessageTimeFormat() ?: "--",
           style = MaterialTheme.typography.labelSmall,
       )
     }

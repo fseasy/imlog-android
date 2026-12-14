@@ -27,10 +27,7 @@ object MediaDurationUtils {
   // ==========================================
 
   /** Main-thread safe. */
-  suspend fun getDuration(file: File): Duration = getDurationOrNull(file) ?: Duration.ZERO
-
-  /** Main-thread safe. */
-  suspend fun getDurationOrNull(file: File): Duration? =
+  suspend fun probeDurationOrNull(file: File): Duration? =
       withContext(Dispatchers.IO) {
         if (!file.exists() || !file.isFile) return@withContext null
 
@@ -42,23 +39,23 @@ object MediaDurationUtils {
       }
 
   /** Main-thread safe. */
-  suspend fun getDurationOrNull(context: Context, uri: Uri): Duration? {
+  suspend fun probeDurationOrNull(context: Context, uri: Uri): Duration? {
     if (uri.scheme == ContentResolver.SCHEME_FILE) {
       val file = uri.path?.let(::File) ?: return null
-      return getDurationOrNull(file)
+      return probeDurationOrNull(file)
     }
 
     return withContext(Dispatchers.IO) {
-      syncGetDurationFromContentResolver(context, uri)
-    } ?: getDurationWithReadingFileOrNull(context, uri)
+      syncQueryDurationFromContentResolver(context, uri)
+    } ?: probeDurationWithReadingFileOrNull(context, uri)
   }
 
   /** 直接读取文件内容探测时长（跳过 ContentResolver 索引查询）。Main-thread safe. */
-  suspend fun getDurationWithReadingFileOrNull(context: Context, uri: Uri): Duration? =
+  suspend fun probeDurationWithReadingFileOrNull(context: Context, uri: Uri): Duration? =
       withContext(Dispatchers.IO) {
         if (uri.scheme == ContentResolver.SCHEME_FILE) {
           val file = uri.path?.let(::File) ?: return@withContext null
-          return@withContext getDurationOrNull(file)
+          return@withContext probeDurationOrNull(file)
         }
 
         syncProbeDuration(
@@ -82,7 +79,7 @@ object MediaDurationUtils {
         ?: openStream()?.use(::syncGetDurationFromAdtsStream)
   }
 
-  private fun syncGetDurationFromContentResolver(context: Context, uri: Uri): Duration? {
+  private fun syncQueryDurationFromContentResolver(context: Context, uri: Uri): Duration? {
     if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
     val projection = arrayOf(MediaStore.MediaColumns.DURATION)
     return try {

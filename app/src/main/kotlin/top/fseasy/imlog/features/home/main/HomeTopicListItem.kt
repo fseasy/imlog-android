@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -29,14 +28,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import top.fseasy.imlog.R
-import top.fseasy.imlog.ui.model.TopicAvatarUiModel
-import top.fseasy.imlog.ui.model.toCoilModel
+import top.fseasy.imlog.ui.components.TopicAvatar
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeTopicListItem(
     topic: HomeTopicUiModel,
@@ -51,9 +46,13 @@ fun HomeTopicListItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
       TopicAvatar(
-          name = topic.name,
-          avatar = topic.avatarUiModel,
-          size = 50.dp,
+          model = topic.avatarModel,
+          modifier =
+              Modifier.size(50.dp)
+                  .clip(CircleShape)
+                  .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)),
+          contentDescription =
+              stringResource(R.string.topic_avatar_content_description, topic.name),
       )
 
       Spacer(modifier = Modifier.width(16.dp))
@@ -125,7 +124,7 @@ fun HomeTopicListItem(
                     modifier =
                         Modifier.size(8.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
+                            .background(MaterialTheme.colorScheme.primary),
                 )
               }
             }
@@ -134,27 +133,6 @@ fun HomeTopicListItem(
       }
     }
   }
-}
-
-@Composable
-private fun TopicAvatar(
-    name: String,
-    avatar: TopicAvatarUiModel,
-    modifier: Modifier = Modifier,
-    size: Dp = 50.dp,
-) {
-  val contentDescription = stringResource(R.string.topic_avatar_content_description, name)
-
-  AsyncImage(
-      model = avatar.toCoilModel(),
-      contentDescription = contentDescription,
-      modifier =
-          modifier
-              .size(size)
-              .clip(CircleShape)
-              .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)),
-      contentScale = ContentScale.Crop,
-  )
 }
 
 @Composable
