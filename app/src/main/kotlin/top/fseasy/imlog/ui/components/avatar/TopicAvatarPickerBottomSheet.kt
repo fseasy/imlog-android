@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.createtopic
+package top.fseasy.imlog.ui.components.avatar
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,26 +30,75 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.AvatarModel
+import top.fseasy.imlog.domain.model.PresetAvatar
 import top.fseasy.imlog.domain.model.TopicAvatarModel
 import top.fseasy.imlog.domain.model.TopicPresetAvatar
-import top.fseasy.imlog.ui.components.TopicAvatar
+import top.fseasy.imlog.domain.model.UserAvatarModel
+import top.fseasy.imlog.domain.model.UserPresetAvatar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopicAvatarPickerBottomSheet(
     currentAvatar: TopicAvatarModel,
     onDismissRequest: () -> Unit,
     onSelectPreset: (AvatarModel.Preset<TopicPresetAvatar>) -> Unit,
     onPickFromGallery: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
   val presets = remember { AvatarModel.Preset.all<TopicPresetAvatar>() }
+  AvatarPickerBottomSheet(
+      title = stringResource(R.string.term_select_topic_avatar),
+      presets = presets,
+      currentAvatar = currentAvatar,
+      onDismissRequest = onDismissRequest,
+      onSelectPreset = onSelectPreset,
+      onPickFromGallery = onPickFromGallery,
+      customAvatarContentDescription = stringResource(R.string.term_custom_topic_avatar),
+      modifier = modifier,
+  )
+}
 
-  ModalBottomSheet(onDismissRequest = onDismissRequest) {
+@Composable
+fun UserAvatarPickerBottomSheet(
+    currentAvatar: UserAvatarModel,
+    onDismissRequest: () -> Unit,
+    onSelectPreset: (AvatarModel.Preset<UserPresetAvatar>) -> Unit,
+    onPickFromGallery: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+  val presets = remember { AvatarModel.Preset.all<UserPresetAvatar>() }
+  AvatarPickerBottomSheet(
+      // TODO: 在 strings.xml 补充用户头像选择标题与自定义头像描述
+      title = stringResource(R.string.term_avatar),
+      presets = presets,
+      currentAvatar = currentAvatar,
+      onDismissRequest = onDismissRequest,
+      onSelectPreset = onSelectPreset,
+      onPickFromGallery = onPickFromGallery,
+      modifier = modifier,
+  )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> AvatarPickerBottomSheet(
+    title: String,
+    presets: List<AvatarModel.Preset<T>>,
+    currentAvatar: AvatarModel<T>,
+    onDismissRequest: () -> Unit,
+    onSelectPreset: (AvatarModel.Preset<T>) -> Unit,
+    onPickFromGallery: () -> Unit,
+    modifier: Modifier = Modifier,
+    customAvatarContentDescription: String = stringResource(R.string.term_avatar),
+) where T : Enum<T>, T : PresetAvatar {
+  ModalBottomSheet(
+      onDismissRequest = onDismissRequest,
+      modifier = modifier,
+  ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
       Text(
-          text = stringResource(R.string.term_select_topic_avatar),
+          text = title,
           style = MaterialTheme.typography.titleMedium,
           modifier = Modifier.padding(bottom = 16.dp),
       )
@@ -71,7 +120,7 @@ fun TopicAvatarPickerBottomSheet(
               },
               enabled = !isSelected,
           ) {
-            TopicAvatar(
+            AvatarImage(
                 model = preset,
                 modifier = Modifier.fillMaxSize(),
                 contentDescription = "$avatarContentDesc: ${preset.value.name}",
@@ -86,10 +135,10 @@ fun TopicAvatarPickerBottomSheet(
               onClick = {},
               enabled = false,
           ) {
-            TopicAvatar(
+            AvatarImage(
                 model = currentAvatar,
                 modifier = Modifier.fillMaxSize(),
-                contentDescription = stringResource(R.string.term_custom_topic_avatar),
+                contentDescription = customAvatarContentDescription,
             )
           }
         }
@@ -171,7 +220,7 @@ private fun PickFromGalleryButton(
             Modifier.align(Alignment.BottomEnd)
                 .size(20.dp)
                 .background(
-                    color = BottomSheetDefaults.ContainerColor, // 与 BottomSheet 底色一致，做出镂空分割感
+                    color = BottomSheetDefaults.ContainerColor,
                     shape = CircleShape,
                 )
                 .padding(2.dp)

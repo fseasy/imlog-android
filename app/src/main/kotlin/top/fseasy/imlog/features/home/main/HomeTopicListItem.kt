@@ -1,6 +1,5 @@
 package top.fseasy.imlog.features.home.main
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.ui.components.TopicAvatar
+import top.fseasy.imlog.ui.components.avatar.TopicAvatarImage
 
 @Composable
 fun HomeTopicListItem(
@@ -45,14 +44,14 @@ fun HomeTopicListItem(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-      TopicAvatar(
-          model = topic.avatarModel,
-          modifier =
+      TopicAvatarImage(
+        model = topic.avatarModel,
+        modifier =
               Modifier.size(50.dp)
                   .clip(CircleShape)
                   .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)),
-          contentDescription =
-              stringResource(R.string.topic_avatar_content_description, topic.name),
+        contentDescription =
+              stringResource(R.string.avatar_content_description, topic.name),
       )
 
       Spacer(modifier = Modifier.width(16.dp))

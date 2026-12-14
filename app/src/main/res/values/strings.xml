@@ -85,7 +85,9 @@
     <string name="home_topic_message_snippet_generic_file_type_note">File</string>
     <string name="term_avatar">Avatar</string>
     <string name="term_topic">Topic</string>
-    <string name="topic_avatar_content_description">Avatar of Topic %1$s</string>
+    <string name="avatar_content_description">%2$s avatar for %1$s</string>
+    <string name="action_select_topic_avatar">Select topic avatar</string>
+    <string name="action_change_topic_avatar">Change topic avatar</string>
     <string name="home_screen_more_options_icon_desc">More Options</string>
     <string name="home_screen_more_options_menu_item_create_topic">Create New Topic</string>
     <string name="home_screen_more_options_menu_item_setting">Settings</string>
@@ -219,4 +221,13 @@
     <string name="composer_notice_quoted_message_deleted">Messaged deleted</string>
     <string name="term_voice_draft">voice draft</string>
     <string name="term_create">Create</string>
+    <string name="create_topic_avatar_desc">Customize new topic avatar</string>
+    <string name="avatar_preset_rabbit">Rabbit</string>
+    <string name="avatar_preset_panda">Panda</string>
+    <string name="avatar_preset_fox">Fox</string>
+    <string name="avatar_preset_leaf">Leaf</string>
+    <string name="avatar_preset_flower">Flower</string>
+    <string name="avatar_preset_raindrop">Raindrop</string>
+    <string name="avatar_type_preset">Preset avatar %1$s</string>
+    <string name="avatar_type_custom">Customized avatar</string>
 </resources>

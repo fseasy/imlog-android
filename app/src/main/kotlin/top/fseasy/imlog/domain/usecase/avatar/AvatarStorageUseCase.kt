@@ -39,13 +39,35 @@ class AvatarStorageUseCase(
     return AvatarModel.StorageFile(actualPath)
   }
 
+  /** 阶段 2：将临时文件落盘到持久头像目录（Preset 原样返回） */
   suspend fun persistUserAvatar(avatar: UserAvatarModel): UserAvatarModel =
       persistAvatar(avatar, AvatarTarget.User)
 
+  /** 阶段 2：将临时文件落盘到持久头像目录（Preset 原样返回）。 */
   suspend fun persistTopicAvatar(avatar: TopicAvatarModel): TopicAvatarModel =
       persistAvatar(avatar, AvatarTarget.Topic)
 
-  /** 阶段 2：将临时文件落盘到持久头像目录（Preset 原样返回）。 */
+  /** 跳过临时目录，直接将裁剪后的图片字节写入永久头像目录（适用于设置页即时保存场景）。 */
+  suspend fun saveAvatarBytes(
+      imageBytes: ByteArray,
+      filenamePrefix: String,
+      outputFormat: AppImageFormat,
+      target: AvatarTarget,
+  ): AvatarModel.StorageFile {
+    val filename =
+        storagePathPolicy.buildTimestampedFilename(
+            timestamp = Clock.System.now(),
+            originalFilename = "${filenamePrefix}${outputFormat.filenameSuffix}",
+        )
+    val targetPath =
+        when (target) {
+          AvatarTarget.User -> storagePathPolicy.buildUserAvatarStoragePath(filename)
+          AvatarTarget.Topic -> storagePathPolicy.buildTopicAvatarStoragePath(filename)
+        }
+    val actualPath = storageRepository.writeFile(filePath = targetPath, content = imageBytes)
+    return AvatarModel.StorageFile(actualPath)
+  }
+
   private suspend fun <T : PresetAvatar> persistAvatar(
       avatar: AvatarModel<T>,
       target: AvatarTarget,

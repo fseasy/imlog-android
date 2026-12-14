@@ -85,4 +85,10 @@
     <string name="notification_action_pause">暂停</string>
     <string name="notification_action_resume">继续</string>
     <string name="notification_action_finish">完成</string>
+
+    <string name="avatar_type_preset">预设图标 %1$s</string>
+    <string name="avatar_type_custom">自定义图片</string>
+    <string name="avatar_content_description">%1$s的头像，%2$s</string>
+    <string name="action_select_topic_avatar">选择主题头像</string>
+    <string name="action_change_topic_avatar">更换主题头像</string>
 </resources>

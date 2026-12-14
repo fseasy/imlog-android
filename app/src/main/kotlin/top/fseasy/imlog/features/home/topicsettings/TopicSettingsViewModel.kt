@@ -1,70 +1,101 @@
 package top.fseasy.imlog.features.home.topicsettings
 
-import android.content.Context
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
+import co.touchlab.kermit.Logger
+import com.attafitamim.krop.core.crop.CropError
+import com.attafitamim.krop.core.crop.CropResult
+import com.attafitamim.krop.core.crop.ImageCropper
+import com.attafitamim.krop.core.crop.imageCropper
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import top.fseasy.imlog.R
-import top.fseasy.imlog.domain.model.AuthState
+import top.fseasy.imlog.common.KermitLoggers
+import top.fseasy.imlog.common.runSuspendCatching
+import top.fseasy.imlog.domain.model.AppImageFormat
+import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.TopicPresetAvatar
+import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.TopicRepository
-import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
-import top.fseasy.imlog.navigation.MainScreen
-import javax.inject.Inject
+import top.fseasy.imlog.domain.usecase.topic.DeleteTopicUseCase
+import top.fseasy.imlog.domain.usecase.topic.UpdateTopicAvatarException
+import top.fseasy.imlog.domain.usecase.topic.UpdateTopicAvatarUseCase
+import top.fseasy.imlog.ui.mapper.encodeToByteArray
 
-@HiltViewModel
+@HiltViewModel(assistedFactory = TopicSettingsViewModel.Factory::class)
 class TopicSettingsViewModel
-@Inject
+@AssistedInject
 constructor(
-  savedStateHandle: SavedStateHandle,
-  private val topicRepository: TopicRepository,
-  userRepository: UserRepository,
-  storagePathPolicy: StoragePathPolicy,
-  @param:ApplicationContext private val context: Context,
+    @Assisted("userId") userIdRaw: String,
+    @Assisted("topicId") topicIdRaw: String,
+    private val topicRepository: TopicRepository,
+    private val updateTopicAvatarUseCase: UpdateTopicAvatarUseCase,
+    private val deleteTopicUseCase: DeleteTopicUseCase,
+    private val logger: Logger = KermitLoggers.viewModel,
 ) : ViewModel() {
 
-  val topicId = TopicId(savedStateHandle.toRoute<MainScreen.TopicSettings>().topicId)
+  @AssistedFactory
+  interface Factory {
+    fun create(
+        @Assisted("userId") userIdRaw: String,
+        @Assisted("topicId") topicIdRaw: String,
+    ): TopicSettingsViewModel
+  }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
+  private val userId = UserId(userIdRaw)
+  private val topicId = TopicId(topicIdRaw)
+
+  val imageCropper: ImageCropper = imageCropper()
+  private val avatarOutputFormat = AppImageFormat.Webp
+
+  private val isUpdatingAvatarFlow = MutableStateFlow(false)
+  private val isDeletingFlow = MutableStateFlow(false)
+  private var updateAvatarJob: Job? = null
+
+  private val _uiEvent = Channel<TopicSettingsUiEvent>(Channel.BUFFERED)
+  val uiEvent = _uiEvent.receiveAsFlow()
   val uiStateFlow: StateFlow<TopicSettingsUiState> =
-      userRepository.authState
-          .filterIsInstance<AuthState.Authenticated>()
-          .flatMapLatest { authState ->
-            combine(
-                topicRepository.observeTopicOrNull(topicId),
-                topicRepository.observeTopicPreferenceOrNull(
-                    userId = authState.userId,
-                    topicId = topicId,
-                ),
-            ) { topic, preference ->
-              if (topic == null || preference == null) {
-                TopicSettingsUiState.Error(
-                    context.getString(R.string.topic_settings_error_load_data_failure)
-                )
+      combine(
+              topicRepository.observeTopicOrNull(topicId),
+              topicRepository.observeTopicPreferenceOrNull(userId = userId, topicId = topicId),
+              isUpdatingAvatarFlow,
+              isDeletingFlow,
+          ) { topic, preference, isUpdatingAvatar, isDeleting ->
+            if (topic == null || preference == null) {
+              if (isDeleting) {
+                null // 交给下面的 runningFold 沿用上一次 Success 快照
               } else {
-                TopicSettingsUiState.Success(
-                    userId = preference.userId,
-                    topic =
-                        buildSettingsTopicUiModel(
-                          storagePathPolicy = storagePathPolicy,
-                          context = context,
-                          topic = topic,
-                          preference = preference,
-                        ),
-                )
+                TopicSettingsUiState.Error(TopicSettingsLoadError.TopicNotFound)
               }
+            } else {
+              TopicSettingsUiState.Success(
+                  topic = buildSettingsTopicUiModel(topic = topic, preference = preference),
+                  isUpdatingAvatar = isUpdatingAvatar,
+                  isDeleting = isDeleting,
+              )
+            }
+          }
+          .runningFold<TopicSettingsUiState?, TopicSettingsUiState>(TopicSettingsUiState.Loading) {
+              previous,
+              current,
+            ->
+            when {
+              current != null -> current
+              previous is TopicSettingsUiState.Success -> previous.copy(isDeleting = true)
+              else -> TopicSettingsUiState.Loading
             }
           }
           .stateIn(
@@ -73,47 +104,195 @@ constructor(
               initialValue = TopicSettingsUiState.Loading,
           )
 
-  fun updateTopicName(name: String) {
-    launchWithSuccessUiState { state ->
-      topicRepository.updateTopicName(
-          userId = state.userId,
-          topicId = topicId,
-          newName = name,
-      )
+  fun updateTopicName(rawName: String) {
+    val trimmed = rawName.trim()
+    if (trimmed.isEmpty()) return
+
+    val current = uiStateFlow.value as? TopicSettingsUiState.Success ?: return
+    if (current.isDeleting || trimmed == current.topic.name) return
+
+    viewModelScope.launch {
+      runSuspendCatching {
+        topicRepository.updateTopicName(
+            userId = userId,
+            topicId = topicId,
+            newName = trimmed,
+        )
+      }
+          .onFailure { e ->
+            logger.w(e) { "Failed to update topic name for $topicId" }
+            _uiEvent.send(TopicSettingsUiEvent.ShowError(TopicSettingsActionError.UpdateNameFailed))
+          }
+    }
+  }
+
+  fun updateTopicDescription(rawDescription: String) {
+    val normalized = rawDescription.trim().takeIf { it.isNotEmpty() }
+
+    val current = uiStateFlow.value as? TopicSettingsUiState.Success ?: return
+    if (current.isDeleting || normalized == current.topic.description) return
+
+    viewModelScope.launch {
+      runSuspendCatching {
+        topicRepository.updateTopicDescription(
+            userId = userId,
+            topicId = topicId,
+            newDescription = normalized,
+        )
+      }
+          .onFailure { e ->
+            logger.w(e) { "Failed to update topic description for $topicId" }
+            _uiEvent.send(
+                TopicSettingsUiEvent.ShowError(TopicSettingsActionError.UpdateDescriptionFailed),
+            )
+          }
+    }
+  }
+
+  fun selectPresetAvatar(preset: AvatarModel.Preset<TopicPresetAvatar>) {
+    val current = uiStateFlow.value as? TopicSettingsUiState.Success ?: return
+    if (current.isDeleting || current.topic.avatarModel == preset) return
+
+    updateAvatarJob?.cancel()
+    updateAvatarJob = viewModelScope.launch {
+      isUpdatingAvatarFlow.value = true
+      try {
+        updateTopicAvatarUseCase.updateWithPreset(
+            userId = userId,
+            topicId = topicId,
+            preset = preset,
+        )
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        logger.w(e) { "Failed to update topic preset avatar for $topicId" }
+        _uiEvent.send(TopicSettingsUiEvent.ShowError(TopicSettingsActionError.UpdateAvatarDbFailed))
+      } finally {
+        isUpdatingAvatarFlow.value = false
+      }
+    }
+  }
+
+  fun selectAndCropAvatar(cropAction: suspend () -> CropResult) {
+    val current = uiStateFlow.value as? TopicSettingsUiState.Success ?: return
+    if (current.isDeleting) return
+
+    updateAvatarJob?.cancel()
+    updateAvatarJob = viewModelScope.launch {
+      try {
+        when (val cropResult = cropAction()) {
+          CropResult.Cancelled -> Unit
+          is CropError -> {
+            _uiEvent.send(
+                TopicSettingsUiEvent.ShowError(
+                    TopicSettingsActionError.CropAvatarFailed(cropResult),
+                ),
+            )
+          }
+          is CropResult.Success -> {
+            isUpdatingAvatarFlow.value = true
+            val bytes =
+                try {
+                  cropResult.bitmap.encodeToByteArray(avatarOutputFormat, AVATAR_COMPRESS_QUALITY)
+                } catch (e: CancellationException) {
+                  throw e
+                } catch (e: Exception) {
+                  logger.w(e) { "Encode cropped topic avatar failed" }
+                  _uiEvent.send(
+                      TopicSettingsUiEvent.ShowError(TopicSettingsActionError.EncodeAvatarFailed),
+                  )
+                  return@launch
+                }
+
+            updateTopicAvatarUseCase.updateWithBytes(
+                userId = userId,
+                topicId = topicId,
+                imageBytes = bytes,
+                outputFormat = avatarOutputFormat,
+            )
+          }
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: UpdateTopicAvatarException) {
+        logger.w(e) { "Failed to update topic avatar for $topicId" }
+        val error =
+            when (e) {
+              is UpdateTopicAvatarException.SaveAvatarFileFailed ->
+                  TopicSettingsActionError.SaveAvatarFileFailed
+              is UpdateTopicAvatarException.UpdateDatabaseFailed ->
+                  TopicSettingsActionError.UpdateAvatarDbFailed
+            }
+        _uiEvent.send(TopicSettingsUiEvent.ShowError(error))
+      } catch (e: Exception) {
+        logger.w(e) { "Unexpected error updating topic avatar for $topicId" }
+        _uiEvent.send(TopicSettingsUiEvent.ShowError(TopicSettingsActionError.UpdateAvatarDbFailed))
+      } finally {
+        isUpdatingAvatarFlow.value = false
+      }
     }
   }
 
   fun togglePin() {
-    launchWithSuccessUiState { state ->
-      topicRepository.pinTopic(
-          userId = state.userId,
-          topicId = topicId,
-          pinned = !state.topic.isPinned,
-      )
+    val current = uiStateFlow.value as? TopicSettingsUiState.Success ?: return
+    if (current.isDeleting) return
+    val targetPinned = !current.topic.isPinned
+
+    viewModelScope.launch {
+      runSuspendCatching {
+        topicRepository.pinTopic(userId = userId, topicId = topicId, pinned = targetPinned)
+      }
+          .onFailure { e ->
+            logger.w(e) { "Failed to toggle pin for $topicId" }
+            _uiEvent.send(
+                TopicSettingsUiEvent.ShowError(TopicSettingsActionError.UpdatePreferenceFailed),
+            )
+          }
     }
   }
 
   fun toggleArchive() {
-    launchWithSuccessUiState { state ->
-      topicRepository.archiveTopic(
-          userId = state.userId,
-          topicId = topicId,
-          archived = !state.topic.isArchived,
-      )
+    val current = uiStateFlow.value as? TopicSettingsUiState.Success ?: return
+    if (current.isDeleting) return
+    val targetArchived = !current.topic.isArchived
+
+    viewModelScope.launch {
+      runSuspendCatching {
+        topicRepository.archiveTopic(
+            userId = userId,
+            topicId = topicId,
+            archived = targetArchived,
+        )
+      }
+          .onFailure { e ->
+            logger.w(e) { "Failed to toggle archive for $topicId" }
+            _uiEvent.send(
+                TopicSettingsUiEvent.ShowError(TopicSettingsActionError.UpdatePreferenceFailed),
+            )
+          }
     }
   }
 
   fun deleteTopic() {
-    launchWithSuccessUiState { state ->
-      topicRepository.deleteTopic(userId = state.userId, topicId = topicId)
+    val current = uiStateFlow.value as? TopicSettingsUiState.Success ?: return
+    if (current.isDeleting || isDeletingFlow.value || imageCropper.cropState != null) return
+
+    updateAvatarJob?.cancel()
+    isDeletingFlow.value = true
+    viewModelScope.launch {
+      runSuspendCatching { deleteTopicUseCase(userId = userId, topicId = topicId) }
+          .onSuccess { _uiEvent.send(TopicSettingsUiEvent.NavigateAfterDelete) }
+          .onFailure { e ->
+            isDeletingFlow.value = false
+            logger.w(e) { "Failed to delete topic $topicId" }
+            _uiEvent.send(
+                TopicSettingsUiEvent.ShowError(TopicSettingsActionError.DeleteTopicFailed),
+            )
+          }
     }
   }
 
-  private fun launchWithSuccessUiState(block: suspend (TopicSettingsUiState.Success) -> Unit) {
-    val uiState = uiStateFlow.value
-    if (uiState !is TopicSettingsUiState.Success) {
-      return
-    }
-    viewModelScope.launch { block(uiState) }
+  private companion object {
+    const val AVATAR_COMPRESS_QUALITY = 80
   }
 }

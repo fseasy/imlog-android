@@ -45,7 +45,7 @@ import top.fseasy.imlog.features.auth.AuthSelectLocalUserViewModel
 import top.fseasy.imlog.features.auth.LocalUser
 import top.fseasy.imlog.ui.components.AppTextButton
 import top.fseasy.imlog.ui.components.TaskStateLoadingWrapper
-import top.fseasy.imlog.ui.components.UserAvatar
+import top.fseasy.imlog.ui.components.avatar.UserAvatarImage
 import top.fseasy.imlog.ui.model.TaskExecuteState
 import top.fseasy.imlog.ui.model.UserAvatarUiModel
 
@@ -264,7 +264,7 @@ fun LoadingAwareAvatar(
             color = MaterialTheme.colorScheme.primary,
         )
       } else {
-        UserAvatar(
+        UserAvatarImage(
             model = avatar,
             modifier = Modifier.size(64.dp),
         )

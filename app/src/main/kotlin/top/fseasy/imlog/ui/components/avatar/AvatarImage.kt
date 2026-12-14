@@ -1,4 +1,4 @@
-package top.fseasy.imlog.ui.components
+package top.fseasy.imlog.ui.components.avatar
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,33 +17,7 @@ import top.fseasy.imlog.domain.model.UserAvatarModel
 import top.fseasy.imlog.ui.mapper.toDrawableRes
 
 @Composable
-fun UserAvatar(
-    model: UserAvatarModel,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = "User Avatar",
-) {
-  AvatarImage(
-      model = model,
-      contentDescription = contentDescription,
-      modifier = modifier,
-  )
-}
-
-@Composable
-fun TopicAvatar(
-    model: TopicAvatarModel,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = "Topic Avatar",
-) {
-  AvatarImage(
-      model = model,
-      contentDescription = contentDescription,
-      modifier = modifier,
-  )
-}
-
-@Composable
-private fun AvatarImage(
+fun AvatarImage(
     model: AvatarModel<PresetAvatar>,
     contentDescription: String?,
     modifier: Modifier = Modifier,
@@ -68,4 +42,30 @@ private fun AvatarImage(
       )
     }
   }
+}
+
+@Composable
+fun UserAvatarImage(
+    model: UserAvatarModel,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = "User Avatar",
+) {
+  AvatarImage(
+      model = model,
+      contentDescription = contentDescription,
+      modifier = modifier,
+  )
+}
+
+@Composable
+fun TopicAvatarImage(
+    model: TopicAvatarModel,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = "Topic Avatar",
+) {
+  AvatarImage(
+      model = model,
+      contentDescription = contentDescription,
+      modifier = modifier,
+  )
 }

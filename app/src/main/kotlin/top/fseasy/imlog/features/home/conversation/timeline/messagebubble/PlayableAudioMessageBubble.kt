@@ -36,7 +36,7 @@ import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.features.home.conversation.timeline.MessageSenderUiModel
-import top.fseasy.imlog.ui.components.UserAvatar
+import top.fseasy.imlog.ui.components.avatar.UserAvatarImage
 import top.fseasy.imlog.ui.components.waveform.WaveformWithProgressColumn
 import top.fseasy.imlog.ui.util.mimeTypeToIconResId
 
@@ -108,7 +108,7 @@ fun VoiceMessageBubble(
       modifier = modifier,
       inactiveLeadingContent = {
         Box(modifier = Modifier.fillMaxSize()) {
-          UserAvatar(
+          UserAvatarImage(
               model = sender.avatar,
               modifier = Modifier.fillMaxSize().clip(CircleShape),
           )
