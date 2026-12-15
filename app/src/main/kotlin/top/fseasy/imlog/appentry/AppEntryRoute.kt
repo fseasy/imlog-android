@@ -8,12 +8,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,9 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import top.fseasy.imlog.R
-import top.fseasy.imlog.features.appinit.WelcomeScreen
+import top.fseasy.imlog.features.appinit.auth.AuthRoute
 import top.fseasy.imlog.features.appinit.selectstorage.SharedStorageSelectRoute
-import top.fseasy.imlog.navigation.AuthNavHost
+import top.fseasy.imlog.features.appinit.welcome.WelcomeRoute
 import top.fseasy.imlog.navigation.MainNavHost
 import top.fseasy.imlog.ui.components.AppOutlinedButton
 
@@ -78,7 +80,7 @@ fun AppEntryContent(
       }
 
       AppEntryUiState.Unauthenticated -> {
-        AuthNavHost()
+        AuthRoute()
       }
 
       is AppEntryUiState.SelectMediaStorage -> {
@@ -88,11 +90,7 @@ fun AppEntryContent(
 
       is AppEntryUiState.Welcome -> {
         // 标记 welcomeShown 后会自动推进到 Ready
-        WelcomeScreen(
-            userId = state.userId,
-            needCreateFirstTopic = state.needCreateFirstTopic,
-            onSuccessNavigate = {},
-        )
+        WelcomeRoute(userId = state.userId)
       }
 
       is AppEntryUiState.Ready -> {
@@ -124,7 +122,7 @@ private fun AppEntryErrorContent(error: String, onRetry: () -> Unit) {
 
 @Composable
 private fun AppLoadingContent() {
-  Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    Text("Loading")
+  Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Text("Loading Placeholder: TODO, add a logo")
   }
 }

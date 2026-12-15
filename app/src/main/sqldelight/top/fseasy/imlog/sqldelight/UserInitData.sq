@@ -18,6 +18,12 @@ SELECT
 FROM user_init_data
 WHERE user_id = :userId;
 
+getUserFirstTopicCreated:
+SELECT
+    first_topic_created
+FROM user_init_data
+WHERE user_id = :userId;
+
 insert:
 INSERT INTO user_init_data
 VALUES :entity;

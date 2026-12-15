@@ -1,8 +1,8 @@
 package top.fseasy.imlog.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -38,29 +38,30 @@ fun AppPrimaryButton(
   Button(
       onClick = onClick,
       enabled = enabled && !loading,
-      modifier = modifier.height(48.dp).defaultMinSize(minWidth = 120.dp),
+      modifier = modifier.defaultMinSize(minWidth = 120.dp, minHeight = 48.dp),
       colors =
           ButtonDefaults.buttonColors(
               containerColor = MaterialTheme.colorScheme.primary,
+              contentColor = MaterialTheme.colorScheme.onPrimary,
               disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
+              disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f),
           ),
       shape = MaterialTheme.shapes.medium,
       elevation =
           ButtonDefaults.buttonElevation(
               defaultElevation = 0.dp,
-              pressedElevation = 2.dp,
+              pressedElevation = 0.dp,
           ),
   ) {
     when {
       loading -> {
         AppCircularProgress(
-            modifier = modifier,
+            modifier = Modifier,
             size = 20.dp,
             color = MaterialTheme.colorScheme.onPrimary,
-            strokeWidth = 2.5.dp,
+            strokeWidth = 2.dp,
         )
       }
-
       content != null -> content()
       else -> {
         icon?.let {
@@ -91,25 +92,25 @@ fun AppOutlinedButton(
   OutlinedButton(
       onClick = onClick,
       enabled = enabled && !loading,
-      modifier = modifier.height(48.dp).defaultMinSize(minWidth = 120.dp),
+      modifier = modifier.defaultMinSize(minWidth = 120.dp, minHeight = 48.dp),
       colors =
           ButtonDefaults.outlinedButtonColors(
-              containerColor = MaterialTheme.colorScheme.outline,
-              contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-              disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+              containerColor = Color.Transparent,
+              contentColor = MaterialTheme.colorScheme.onSurface,
+              disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
           ),
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
       shape = MaterialTheme.shapes.medium,
   ) {
     when {
       loading -> {
         AppCircularProgress(
-            modifier = modifier,
+            modifier = Modifier,
             size = 20.dp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            strokeWidth = 2.5.dp,
+            strokeWidth = 2.dp,
         )
       }
-
       else -> {
         icon?.let {
           Icon(it, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -136,16 +137,16 @@ fun AppTextButton(
   TextButton(
       onClick = onClick,
       enabled = enabled && !isLoading,
-      modifier = modifier.height(48.dp),
+      modifier = modifier.defaultMinSize(minHeight = 48.dp),
       colors =
           ButtonDefaults.textButtonColors(
-              contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+              contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
           ),
       shape = MaterialTheme.shapes.medium,
   ) {
     if (isLoading) {
       AppCircularProgress(
-          modifier = modifier,
+          modifier = Modifier,
           size = 18.dp,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           strokeWidth = 2.dp,
@@ -163,7 +164,7 @@ fun AppTextButton(
 @Composable
 fun AppIconButton(
     onClick: () -> Unit,
-    buttonModifier: Modifier = Modifier,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: ImageVector,
     contentDescription: String? = null,
@@ -173,7 +174,7 @@ fun AppIconButton(
   IconButton(
       onClick = onClick,
       enabled = enabled,
-      modifier = buttonModifier,
+      modifier = modifier,
   ) {
     Icon(
         imageVector = icon,
@@ -184,7 +185,6 @@ fun AppIconButton(
   }
 }
 
-// 提供一些预设的便捷函数
 @Composable
 fun AppBackIconButton(
     onClick: () -> Unit,
@@ -193,7 +193,7 @@ fun AppBackIconButton(
 ) {
   AppIconButton(
       onClick = onClick,
-      buttonModifier = modifier,
+      modifier = modifier,
       enabled = enabled,
       icon = Icons.AutoMirrored.Filled.ArrowBack,
       contentDescription = stringResource(R.string.btn_back),

@@ -9,8 +9,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.serialization.Serializable
-import top.fseasy.imlog.features.auth.ui.AuthSelectLocalUserScreen
-import top.fseasy.imlog.features.auth.ui.SignInUpCreateLocalUserScreen
+import top.fseasy.imlog.features.auth.AuthSelectLocalUserScreen
+import top.fseasy.imlog.features.auth.SignInUpCreateLocalUserScreen
 
 @Composable
 fun AuthNavHost() {
@@ -25,18 +25,9 @@ fun AuthNavHost() {
       popEnterTransition = { fadeIn(animationSpec = fastFadeSpec) },
       popExitTransition = { fadeOut(animationSpec = fastFadeSpec) },
   ) {
-    composable<AuthScreen.CreateUser> {
-      SignInUpCreateLocalUserScreen(onAuthSuccessNavigate = {})
-    }
-    composable<AuthScreen.SelectUser> {
-      AuthSelectLocalUserScreen(
-          onNavigateToCreateUser = {
-            navController.navigate(AuthScreen.CreateUser) {
-              popUpTo(AuthScreen.SelectUser) { inclusive = true }
-            }
-          },
-          onAuthSuccessNavigate = {},
-      )
+    @Composable
+    fun AuthNavHost(onAuthSuccessNavigate: () -> Unit) {
+      AuthScreen(onAuthSuccessNavigate = onAuthSuccessNavigate)
     }
   }
 }

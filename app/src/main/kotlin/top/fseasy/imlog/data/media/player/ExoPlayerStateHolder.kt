@@ -80,10 +80,9 @@ class ExoPlayerStateHolder(
 
   override fun seekCurrentToRatio(ratio: Float) {
     if (!playerLazy.isInitialized()) return
-    val duration = _playbackState.value.totalDuration.inWholeMilliseconds
-    if (duration <= 0L) return
+    val totalDuration = _playbackState.value.totalDuration?.takeIf { it.isPositive() } ?: return
 
-    val targetPosition = (duration * ratio.coerceIn(0f, 1f)).toLong()
+    val targetPosition = (totalDuration.inWholeMilliseconds * ratio.coerceIn(0f, 1f)).toLong()
     val wasEnded = exoPlayer.playbackState == Player.STATE_ENDED
     exoPlayer.seekTo(targetPosition)
     _playPositionState.value = targetPosition.milliseconds

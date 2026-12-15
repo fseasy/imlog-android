@@ -48,9 +48,11 @@ WHERE id = :userId;
 deleteUser:
 DELETE FROM users WHERE id = :user_id;
 
--- user joint quries
-getLocalSignedInUsers:
+-- get already initialized user. (Logically, we currently only allow 1 user,
+-- so `Latest` and `Limit 1` is just in case)
+getLatestInitializedUser:
 SELECT u.*
 FROM users u
 INNER JOIN user_init_data a ON a.user_id = u.id
-ORDER BY u.last_signin_at DESC;
+ORDER BY u.last_signin_at DESC
+LIMIT 1;

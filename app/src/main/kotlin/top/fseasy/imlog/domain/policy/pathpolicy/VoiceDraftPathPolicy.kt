@@ -1,6 +1,7 @@
 package top.fseasy.imlog.domain.policy.pathpolicy
 
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 
 /**
@@ -22,8 +23,9 @@ class VoiceDraftPathPolicy(
   ): AppManagedPathModel.Internal {
     val filename =
         storagePathPolicy.buildUserFriendlyTimestampedFilename(
-            messageTimestamp,
             "voice-note$audioFileExtension",
+            timestamp = messageTimestamp,
+            tz = TimeZone.currentSystemDefault(),
         )
     return storagePathPolicy.buildDraftPath(filename)
   }

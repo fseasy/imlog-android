@@ -9,12 +9,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import top.fseasy.imlog.domain.port.player.MediaPlaybackController
-import top.fseasy.imlog.domain.port.player.MediaPlaybackState
-import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.model.ScreenOrientation
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.VoiceDraft
+import top.fseasy.imlog.domain.port.player.MediaPlaybackController
+import top.fseasy.imlog.domain.port.player.MediaPlaybackState
+import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceComposerMode
 
@@ -26,8 +26,8 @@ import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceComposer
 class ClassicComposerUiStateHolder(
     private val topicId: TopicId,
     private val mediaPlaybackController: MediaPlaybackController,
-    private val composerCoordinator: ComposerCoordinator,
-    private val viewModelScope: CoroutineScope,
+    composerCoordinator: ComposerCoordinator,
+    viewModelScope: CoroutineScope,
 ) {
 
   private val prefs = MutableStateFlow(InternalDockUiPrefs())
@@ -106,11 +106,8 @@ class ClassicComposerUiStateHolder(
         val isActive = playbackState.isThisMediaActive(target.playbackId)
         val isPlaying = playbackState.isThisMediaPlaying(target.playbackId)
         val totalDuration =
-            if (isActive && playbackState.totalDuration > Duration.ZERO) {
-              playbackState.totalDuration
-            } else {
-              voiceMode.draft.detail.duration
-            }
+            playbackState.totalDuration?.takeIf { isActive && it.isPositive() }
+                ?: voiceMode.draft.detail.duration
         ComposerDockContent.VoiceNote(
             VoiceNoteUiState.Paused(
                 waveform = voiceMode.draft.detail.waveform,
@@ -193,6 +190,8 @@ class ClassicComposerUiStateHolder(
       )
     }
   }
+
+  fun dismissPanel() = prefs.update { s -> s.copy(activePanel = ActivePanel.NONE) }
 
   fun toggleHoldToRecordMode() {
     prefs.update { s -> s.copy(isHoldToRecordMode = !s.isHoldToRecordMode) }

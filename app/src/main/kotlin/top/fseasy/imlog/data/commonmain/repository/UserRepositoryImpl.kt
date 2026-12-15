@@ -76,6 +76,10 @@ class UserRepositoryImpl(
         }
       }
 
+  override suspend fun isFirstTopicAutoCreated(userId: UserId): Boolean? = dbRunner.read {
+    database.userInitDataQueries.getUserFirstTopicCreated(userId = userId).executeAsOneOrNull()
+  }
+
   override fun observeUserInitData(userId: UserId): Flow<ObserveResult<UserInitData?>> =
       safeObserveFlow({ "Failed to observe AppInit data" }) {
         database.userInitDataQueries
@@ -99,8 +103,9 @@ class UserRepositoryImpl(
   }
 
   /** @throws android.database.sqlite.SQLiteException */
-  override suspend fun getLocalSignedInUsers(): List<User> = dbRunner.read {
-    database.userQueries.getLocalSignedInUsers().executeAsList().map { it.toDomain() }
+  override suspend fun getLatestInitializedUser(): User? = dbRunner.read {
+    val userEntity = database.userQueries.getLatestInitializedUser().executeAsOneOrNull()
+    userEntity?.toDomain()
   }
 
   override suspend fun createAndSetCurrentUser(

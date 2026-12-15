@@ -25,7 +25,7 @@ interface TopicRepository {
   fun observeTopicPreferenceOrNull(userId: UserId, topicId: TopicId): Flow<TopicPreference?>
 
   fun observeHomeTopics(userId: UserId): Flow<List<HomeTopic>>
-  
+
   /**
    * Use this if you need some extra operation after/before create topic In Transaction guarantee.
    * Need wrap it in withContext(IO) and transaction!!
@@ -39,6 +39,7 @@ interface TopicRepository {
       description: String?,
       createdAt: Instant = Clock.System.now(),
   ): TopicId
+
 
   /**
    * Run in IO and transaction. Use this if you just need to create a new topic without any other db
@@ -57,8 +58,12 @@ interface TopicRepository {
   suspend fun countAllRelatedTopicsForUser(userId: UserId): Long
 
   suspend fun updateTopicName(userId: UserId, topicId: TopicId, newName: String): Boolean
-  suspend fun updateTopicDescription(userId: UserId, topicId: TopicId, newDescription: String?): Boolean
 
+  suspend fun updateTopicDescription(
+      userId: UserId,
+      topicId: TopicId,
+      newDescription: String?,
+  ): Boolean
 
   suspend fun updateAvatarModel(
       userId: UserId,

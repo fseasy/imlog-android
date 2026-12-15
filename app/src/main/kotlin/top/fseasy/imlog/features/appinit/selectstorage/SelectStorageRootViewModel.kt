@@ -9,23 +9,25 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.usecase.InitializeSharedStorageRootUseCase
 
+@Immutable
 sealed interface UriSelectState {
-  data object IDLE : UriSelectState
+  data object Idle : UriSelectState
 
-  data object PROCESSING : UriSelectState
+  data object Processing : UriSelectState
 
   data class Success(val rootDirName: String) : UriSelectState
 
-  data class Failure(val cause: Throwable) : UriSelectState
+  data class Failure(val error: SelectStorageError) : UriSelectState
 }
 
 @Immutable
 data class SelectSharedStorageUiState(
-    val selectState: UriSelectState = UriSelectState.IDLE,
+    val selectState: UriSelectState = UriSelectState.Idle,
 )
 
 @HiltViewModel
@@ -35,20 +37,21 @@ constructor(
     private val initializeSharedStorageRootUseCase: InitializeSharedStorageRootUseCase,
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow<SelectSharedStorageUiState>(SelectSharedStorageUiState())
+  private val _uiState = MutableStateFlow(SelectSharedStorageUiState())
   val uiState = _uiState.asStateFlow()
 
   fun onSelectUriPermissionGrantSuccess(pickedUriStr: UriStr) {
+    val current = _uiState.value.selectState
+    if (current is UriSelectState.Processing || current is UriSelectState.Success) return
+
     viewModelScope.launch {
-      _uiState.update { it.copy(selectState = UriSelectState.PROCESSING) }
-      runSuspendCatching {
-        initializeSharedStorageRootUseCase(
-            selectedUriStr = pickedUriStr,
-        )
-      }
-      // TODO: update this result processing: Error show notice, Succes show full result.
-      .onFailure { e ->
-            _uiState.update { it.copy(selectState = UriSelectState.Failure(e)) }
+      _uiState.update { it.copy(selectState = UriSelectState.Processing) }
+      runSuspendCatching { initializeSharedStorageRootUseCase(selectedUriStr = pickedUriStr) }
+          .onFailure { e ->
+            KermitLoggers.viewModel.e(e) { "Initialize shared storage root failed" }
+            _uiState.update {
+              it.copy(selectState = UriSelectState.Failure(SelectStorageError.InitializeFailed))
+            }
           }
           .onSuccess { result ->
             _uiState.update {
@@ -61,9 +64,10 @@ constructor(
     }
   }
 
-  fun onSelectUriFailure(cause: Throwable) {
+  fun onSelectUriPermissionDenied(cause: Throwable) {
+    KermitLoggers.viewModel.e(cause) { "Select and take persistable uri permission failed" }
     _uiState.update {
-      it.copy(selectState = UriSelectState.Failure(cause))
+      it.copy(selectState = UriSelectState.Failure(SelectStorageError.PermissionDenied))
     }
   }
 }

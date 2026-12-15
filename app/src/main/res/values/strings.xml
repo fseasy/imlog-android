@@ -13,12 +13,35 @@
     <string name="btn_continue">Continue</string>
     <string name="btn_choose_storage">Choose Storage Location</string>
     <string name="btn_retry">Retry</string>
-    <string name="signinup_create_account_intro">Now will create an account for you</string>
-    <string name="signinup_create_user_sample_success_tip">You can change it later</string>
+
     <string name="internal_error_head">Internal Error</string>
-    <string name="signinup_signin_intro_line1">Then, sailors dropped logs to mark their journeys and the unknown</string>
-    <string name="signinup_signin_intro_line2">now, you send a message to mark this moment and the world.</string>
-    <string name="signinup_goto_create_user">Create a new user</string>
+
+    <!-- Intro & Welcome -->
+    <string name="signinup_signin_intro_line1">Then, sailors dropped logs to mark their journeys and the unknown.</string>
+    <string name="signinup_signin_intro_line2">Now, you send a message to mark this moment and the world.</string>
+    <string name="welcome_btn_next">Next</string>
+
+    <!-- Single-user Returning (Auth) -->
+    <string name="signinup_signup_welcome">Welcome back</string>
+    <string name="signinup_signup_select_account">Tap to open your logbook</string>
+
+    <!-- Storage Setup -->
+    <string name="select_storage_slogan">Your data, your rules.</string>
+    <string name="select_storage_select_tip">Choose where your logs are stored. You can back them up directly or open them in other apps.</string>
+    <string name="select_storage_btn_content_success">Done</string>
+    <string name="select_storage_all_set">All set</string>
+
+    <!-- Typed Errors (Select Storage / Auth / Welcome) -->
+    <string name="select_storage_error_permission_denied">Could not obtain folder permission. Please select a folder again.</string>
+    <string name="select_storage_error_init_failed">Could not initialize this folder. Please check permissions or try another location.</string>
+
+    <string name="auth_error_load_user_failed">Could not read your local profile. Please try again.</string>
+    <string name="auth_error_create_user_failed">Could not set up your local space. Please try again.</string>
+    <string name="auth_error_sign_in_failed">Could not open your logbook. Please try again.</string>
+
+    <string name="welcome_error_create_topic_failed">Could not create your first topic. Please try again.</string>
+    <string name="welcome_error_finish_failed">Could not save setup progress. Please try again.</string>
+
     <string-array name="random_username_adjectives">
         <item>Happy</item>
         <item>Brave</item>
@@ -33,13 +56,10 @@
         <item>Pilot</item>
         <item>Knight</item>
     </string-array>
-    <string name="signinup_signup_welcome">Welcome back</string>
-    <string name="signinup_signup_select_account">Please select account</string>
-    <string name="select_storage_slogan">Your data, your rules.</string>
-    <string name="select_storage_select_tip">Choose where your log data is stored. You can directly back them up and even view them using other apps.</string>
+
+    <!-- Common -->
     <string name="error_unknown">Unknown Error</string>
-    <string name="select_storage_btn_content_success">Set Done</string>
-    <string name="select_storage_all_set">All Set</string>
+
     <string name="topic_initial_name">The Moment</string>
     <string name="topic_initial_description">Time is the luggage I carry, through every laugh and tear.\n- Lyrics by Justin Chen</string>
     <string name="welcome_headline">Living with %1$s</string>
@@ -236,4 +256,5 @@
     <string name="topic_settings_error_crop_avatar_loading_data">Loading avatar source file failed</string>
     <string name="topic_settings_error_crop_avatar_save">Save cropped avatar failed</string>
     <string name="topic_settings_error_update_description">Update description failed</string>
+    <string name="term_attachment_is_under_processing">Attachment is being processed。</string>
 </resources>

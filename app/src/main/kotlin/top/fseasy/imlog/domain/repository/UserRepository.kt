@@ -3,11 +3,11 @@ package top.fseasy.imlog.domain.repository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import top.fseasy.imlog.common.ObserveResult
-import top.fseasy.imlog.domain.model.UserInitData
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.User
 import top.fseasy.imlog.domain.model.UserAvatarModel
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.UserInitData
 import top.fseasy.imlog.domain.model.UserPreference
 
 interface UserRepository {
@@ -24,13 +24,25 @@ interface UserRepository {
    */
   suspend fun createAndSetCurrentUser(username: String, avatarModel: UserAvatarModel): UserId
 
-  suspend fun getLocalSignedInUsers(): List<User>
+  /**
+   * main-thread safe.
+   *
+   * NOTE: App now only allow single user, but use `Latest` to make code self-contained.
+   */
+  suspend fun getLatestInitializedUser(): User?
 
   suspend fun getUserPreference(userId: UserId): UserPreference?
 
   suspend fun updateAvatar(userId: UserId, avatar: UserAvatarModel): Boolean
 
   // ---- UserInitData Group
+  /**
+   * if we have already automatically created the first topic in app initialization
+   *
+   * @return if null, the user wasn't exist (not in app-init table)
+   */
+  suspend fun isFirstTopicAutoCreated(userId: UserId): Boolean?
+
   fun observeUserInitData(userId: UserId): Flow<ObserveResult<UserInitData?>>
 
   /** Needs to run in withContext(IO) */
