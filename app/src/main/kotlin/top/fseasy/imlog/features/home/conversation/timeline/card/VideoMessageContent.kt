@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.timeline.messagebubble
+package top.fseasy.imlog.features.home.conversation.timeline.card
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,16 +20,16 @@ import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.features.home.conversation.toCoilThumbnailCacheKey
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
-import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
+import top.fseasy.imlog.ui.components.StaticDurationText
 
 @Composable
-fun VideoMessageBubble(
+fun VideoMessageContent(
     messageId: MessageId,
     content: MessageContent.Video,
     modifier: Modifier = Modifier,
 ) {
 
-  MediaThumbnailBubble(
+  MediaThumbnailContent(
       content = content,
       coilCacheKey = toCoilThumbnailCacheKey(messageId),
       overlayItemKey = toOverlayItemKey(messageId),
@@ -62,8 +61,8 @@ fun VideoMessageBubble(
                 )
                 .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
-      Text(
-          text = content.duration?.toAppMessageTimeFormat() ?: "--",
+      StaticDurationText(
+          duration = content.duration,
           style = MaterialTheme.typography.labelSmall,
       )
     }

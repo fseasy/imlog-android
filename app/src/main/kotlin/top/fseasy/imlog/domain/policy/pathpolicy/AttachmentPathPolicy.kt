@@ -1,9 +1,10 @@
 package top.fseasy.imlog.domain.policy.pathpolicy
 
 import kotlin.time.Instant
-import top.fseasy.imlog.domain.model.message.AttachmentPathSnapshot
+import kotlinx.datetime.TimeZone
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UriStr
+import top.fseasy.imlog.domain.model.message.AttachmentPathSnapshot
 import top.fseasy.imlog.domain.model.message.MessageType
 
 class AttachmentPathPolicy(
@@ -16,8 +17,9 @@ class AttachmentPathPolicy(
   ): AppManagedPathModel.Internal {
     val filename =
         storagePathPolicy.buildUserFriendlyTimestampedFilename(
-            messageTimestamp,
             originalDisplayName,
+            timestamp = messageTimestamp,
+            tz = TimeZone.currentSystemDefault(),
         )
     return storagePathPolicy.buildAppTemporaryPath(filename)
   }
@@ -29,13 +31,14 @@ class AttachmentPathPolicy(
   ): AppManagedPathModel.Internal {
     val filename =
         storagePathPolicy.buildTimestampedFilename(
-            timestamp = messageTimestamp,
             originalFilename = "thumb$filenameSuffix",
+            timestamp = messageTimestamp,
         )
     val path =
         storagePathPolicy.buildMessageThumbnailPath(
             timestamp = messageTimestamp,
             filename = filename,
+            tz = TimeZone.currentSystemDefault(),
         )
     return path
   }
@@ -45,14 +48,17 @@ class AttachmentPathPolicy(
       messageTimestamp: Instant,
       originalDisplayName: String,
   ): AppManagedPathModel.Shared {
+    val tz = TimeZone.currentSystemDefault()
     val filename =
         storagePathPolicy.buildUserFriendlyTimestampedFilename(
-            timestamp = messageTimestamp,
             originalFilename = originalDisplayName,
+            timestamp = messageTimestamp,
+            tz = tz,
         )
     return storagePathPolicy.buildMessageFilePath(
         timestamp = messageTimestamp,
         filename = filename,
+        tz = tz,
     )
   }
 

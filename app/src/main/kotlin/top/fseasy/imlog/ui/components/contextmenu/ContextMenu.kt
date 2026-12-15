@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -68,7 +67,6 @@ data class ContextMenuItem(
  * @param focusable if focusable, will request focus automatically, which'll affect the IME state.
  * @see top.fseasy.imlog.features.home.main.HomeTopicList TopicItemListContent
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> VerticalContextMenu(
     state: ContextMenuState<T>,

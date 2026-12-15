@@ -230,4 +230,10 @@
     <string name="avatar_preset_raindrop">Raindrop</string>
     <string name="avatar_type_preset">Preset avatar %1$s</string>
     <string name="avatar_type_custom">Customized avatar</string>
+    <string name="topic_settings_error_update_name">Update name failed</string>
+    <string name="topic_settings_error_update_preference">Update preference failed</string>
+    <string name="topic_settings_error_delete_topic">Delete topic failed</string>
+    <string name="topic_settings_error_crop_avatar_loading_data">Loading avatar source file failed</string>
+    <string name="topic_settings_error_crop_avatar_save">Save cropped avatar failed</string>
+    <string name="topic_settings_error_update_description">Update description failed</string>
 </resources>

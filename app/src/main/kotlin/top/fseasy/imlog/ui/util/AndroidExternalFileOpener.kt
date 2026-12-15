@@ -37,8 +37,8 @@ internal constructor(
 
   override suspend fun openFile(
       path: AppManagedPathModel,
-      mimeType: String?,
       displayName: String?,
+      mimeType: String?,
   ): ExternalFileResult {
     val uri = resolveShareableUriOrNull(path) ?: return ExternalFileResult.FileNotFound
     val metadata = resolveMetadata(uri, mimeType, displayName)
@@ -59,8 +59,8 @@ internal constructor(
 
   override suspend fun shareFile(
       path: AppManagedPathModel,
-      mimeType: String?,
       displayName: String?,
+      mimeType: String?,
   ): ExternalFileResult {
     val uri = resolveShareableUriOrNull(path) ?: return ExternalFileResult.FileNotFound
     val metadata = resolveMetadata(uri, mimeType, displayName)

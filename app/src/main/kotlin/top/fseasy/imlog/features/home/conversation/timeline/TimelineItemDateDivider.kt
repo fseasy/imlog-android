@@ -11,12 +11,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlin.time.Instant
+import top.fseasy.imlog.ui.commonmain.util.LocalImTimeFormatter
 
 @Composable
-fun DateDivider(
-    text: String,
+fun TimelineItemDateDivider(
+    separatingDateMs: Long,
     modifier: Modifier = Modifier,
 ) {
+  val timeFormatter = LocalImTimeFormatter.current
+  val formattedDate = timeFormatter.formatImDay(Instant.fromEpochMilliseconds(separatingDateMs))
+
   Box(
       modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
       contentAlignment = Alignment.Center,
@@ -26,7 +31,7 @@ fun DateDivider(
         shape = RoundedCornerShape(12.dp),
     ) {
       Text(
-          text = text,
+          text = formattedDate,
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),

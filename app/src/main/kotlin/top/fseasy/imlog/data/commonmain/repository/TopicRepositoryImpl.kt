@@ -7,11 +7,11 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import top.fseasy.imlog.common.safeObserveFlowOrNull
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.mapper.VoiceDraftJson
 import top.fseasy.imlog.data.commonmain.mapper.toLoadedVoiceDraft
 import top.fseasy.imlog.data.commonmain.mapper.toVoiceDraftJson
-import top.fseasy.imlog.common.safeObserveFlowOrNull
 import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
 import top.fseasy.imlog.domain.model.MessageBasicDraft
@@ -163,6 +163,25 @@ class TopicRepositoryImpl(
         database.topicUpdateQueries
             .updateTopicName(
                 newName = newName,
+                updatedAt = now,
+                topicId = topicId,
+                triggerUserId = userId,
+                adminRoleValue = TopicMemberRole.Admin,
+            )
+            .value
+    rowsAffected > 0L
+  }
+
+  override suspend fun updateTopicDescription(
+      userId: UserId,
+      topicId: TopicId,
+      newDescription: String?,
+  ): Boolean = dbRunner.write {
+    val now = System.currentTimeMillis()
+    val rowsAffected =
+        database.topicUpdateQueries
+            .updateTopicDescription(
+                newDescription = newDescription,
                 updatedAt = now,
                 topicId = topicId,
                 triggerUserId = userId,

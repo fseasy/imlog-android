@@ -19,7 +19,8 @@ import top.fseasy.imlog.domain.port.audio.Waveform
 
 /**
  * @param progressProvider Function that provides current progress in [0, 1]
- * @param waveform Domain-level waveform model
+ * @param waveform Domain-level waveform model. If null, will render a lowest and shortest flat
+ *   waveform
  * @param stretchToFit If true, stretches waveform across full width; otherwise adapts between min
  *   and max count based on waveform bar size
  * @param barMinHeightRatio Minimum height ratio for silent/zero amplitudes
@@ -27,7 +28,7 @@ import top.fseasy.imlog.domain.port.audio.Waveform
 @Composable
 fun WaveformSlider(
     progressProvider: () -> Float,
-    waveform: Waveform,
+    waveform: Waveform?,
     tintColor: Color,
     onSeek: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -65,7 +66,7 @@ fun WaveformSlider(
                           canvasWidth = canvasWidth,
                           barWidthPx = barWidthPx,
                           barGapPx = barGapPx,
-                          waveformSize = currentWaveform.size,
+                          waveformSize = currentWaveform?.size ?: 0,
                           stretchToFit = stretchToFit,
                       )
                   val effectiveWidth =
@@ -100,11 +101,11 @@ fun WaveformSlider(
                         canvasWidth = canvasWidth,
                         barWidthPx = barWidthPx,
                         barGapPx = barGapPx,
-                        waveformSize = waveform.size,
+                        waveformSize = waveform?.size ?: 0,
                         stretchToFit = stretchToFit,
                     )
                 // 仅在尺寸或 waveform 变化时重采样一次
-                val resampledBars = waveform.resample(targetCount)
+                val resampledBars = waveform?.resample(targetCount)
                 val usableHeight = (canvasHeight - barWidthPx).coerceAtLeast(0f)
 
                 onDrawBehind {
@@ -114,7 +115,8 @@ fun WaveformSlider(
                   val activeThreshold = currentProgress * targetCount
 
                   for (index in 0 until targetCount) {
-                    val finalAmp = resampledBars[index].coerceIn(barMinHeightRatio, 1f)
+                    val rawAmp = resampledBars?.getOrNull(index) ?: 0f
+                    val finalAmp = rawAmp.coerceIn(barMinHeightRatio, 1f)
                     val barHeight = usableHeight * finalAmp
                     val startY = (canvasHeight - barHeight) / 2f
                     val endY = startY + barHeight

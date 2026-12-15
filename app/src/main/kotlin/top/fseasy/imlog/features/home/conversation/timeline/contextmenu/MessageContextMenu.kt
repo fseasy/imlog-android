@@ -23,8 +23,8 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.messagebubble.BUBBLE_MAX_WIDTH_IN_DP
-import top.fseasy.imlog.features.home.conversation.timeline.messagebubble.TextMessageTypograph
+import top.fseasy.imlog.features.home.conversation.timeline.card.BUBBLE_MAX_WIDTH_IN_DP
+import top.fseasy.imlog.features.home.conversation.timeline.card.TextMessageTypograph
 import top.fseasy.imlog.ui.components.contextmenu.ContextMenuItem
 import top.fseasy.imlog.ui.components.contextmenu.ContextMenuState
 import top.fseasy.imlog.ui.components.contextmenu.VerticalContextMenu
@@ -33,14 +33,14 @@ import top.fseasy.imlog.ui.util.rememberPx
 /** @param contextMenuState define it in the parent component */
 @Composable
 fun MessageContextMenu(
-  contextMenuState: ContextMenuState<TimelineMessageUiModel>,
-  onShowFullScreenTextSelection: (messageId: MessageId, text: String) -> Unit,
+    contextMenuState: ContextMenuState<TimelineMessageUiModel>,
+    onShowFullScreenTextSelection: (messageId: MessageId, text: String) -> Unit,
 ) {
   val clipboard = LocalClipboard.current
   val coroutineScope = rememberCoroutineScope()
   var textSelectionBottomSheetPayload by rememberSaveable { mutableStateOf<String?>(null) }
 
-  val textMessageBubbleLineCalculator = rememberTextMessageLineCalculator()
+  val textMessageContentLineCalculator = rememberTextMessageLineCalculator()
 
   VerticalContextMenu(
       contextMenuState,
@@ -50,10 +50,9 @@ fun MessageContextMenu(
                 title = stringResource(R.string.term_copy),
                 iconVector = ImageVector.vectorResource(R.drawable.icon_content_copy),
                 isDestructive = false,
-                isApplicable = { item.message.content is MessageContent.Text },
+                isApplicable = { item.content is MessageContent.Text },
                 onClick = {
-                  val fullText =
-                      item.message.content as? MessageContent.Text ?: return@ContextMenuItem
+                  val fullText = item.content as? MessageContent.Text ?: return@ContextMenuItem
                   coroutineScope.launch {
                     clipboard.setClipEntry(
                         ClipEntry(ClipData.newPlainText("copyMessageFullText", fullText.text)),
@@ -65,13 +64,13 @@ fun MessageContextMenu(
                 title = stringResource(R.string.term_select_text),
                 iconVector = ImageVector.vectorResource(R.drawable.icon_text_select_start),
                 isDestructive = false,
-                isApplicable = { item.message.content is MessageContent.Text },
+                isApplicable = { item.content is MessageContent.Text },
                 onClick = {
                   val fullText =
-                      (item.message.content as? MessageContent.Text)?.text ?: return@ContextMenuItem
-                  val lineCount = textMessageBubbleLineCalculator(fullText)
+                      (item.content as? MessageContent.Text)?.text ?: return@ContextMenuItem
+                  val lineCount = textMessageContentLineCalculator(fullText)
                   if (lineCount > MIN_LINES_FOR_FULL_SCREEN_TEXT_SELECTION) {
-                    onShowFullScreenTextSelection(item.message.id, fullText)
+                    onShowFullScreenTextSelection(item.id, fullText)
                   } else {
                     textSelectionBottomSheetPayload = fullText
                   }

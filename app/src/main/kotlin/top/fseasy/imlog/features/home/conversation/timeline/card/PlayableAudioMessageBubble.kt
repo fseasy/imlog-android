@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.timeline.messagebubble
+package top.fseasy.imlog.features.home.conversation.timeline.card
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,7 +41,7 @@ import top.fseasy.imlog.ui.components.waveform.WaveformWithProgressColumn
 import top.fseasy.imlog.ui.util.mimeTypeToIconResId
 
 @Composable
-fun AudioMessageBubble(
+fun AudioMessageContent(
     playTarget: MediaPlaybackTarget,
     content: MessageContent.Audio,
     isOwnMessage: Boolean,
@@ -52,7 +52,10 @@ fun AudioMessageBubble(
     onSpeedChange: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-  PlayableAudioBubble(
+  val accentColor =
+      if (isOwnMessage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+
+  PlayableAudioContent(
       playTarget = playTarget,
       waveform = content.waveform,
       contentDuration = content.duration,
@@ -67,14 +70,14 @@ fun AudioMessageBubble(
         Box(
             modifier =
                 Modifier.fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface, CircleShape)
-                    .padding(2.dp),
+                    .background(accentColor.copy(alpha = 0.12f), CircleShape)
+                    .padding(7.dp),
             contentAlignment = Alignment.Center,
         ) {
           Icon(
               painter = painterResource(mimeTypeToIconResId(content.mimeType)),
               contentDescription = stringResource(R.string.term_audio_message),
-              tint = MaterialTheme.colorScheme.primary,
+              tint = accentColor,
               modifier = Modifier.fillMaxSize(),
           )
         }
@@ -83,7 +86,7 @@ fun AudioMessageBubble(
 }
 
 @Composable
-fun VoiceMessageBubble(
+fun VoiceMessageContent(
     playTarget: MediaPlaybackTarget,
     sender: MessageSenderUiModel,
     content: MessageContent.Voice,
@@ -95,7 +98,10 @@ fun VoiceMessageBubble(
     onSpeedChange: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-  PlayableAudioBubble(
+  val accentColor =
+      if (isOwnMessage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+
+  PlayableAudioContent(
       playTarget = playTarget,
       waveform = content.waveform,
       contentDuration = content.duration,
@@ -107,25 +113,44 @@ fun VoiceMessageBubble(
       onSpeedChange = onSpeedChange,
       modifier = modifier,
       inactiveLeadingContent = {
-        Box(modifier = Modifier.fillMaxSize()) {
-          UserAvatarImage(
-              model = sender.avatar,
-              modifier = Modifier.fillMaxSize().clip(CircleShape),
-          )
+        if (isOwnMessage) {
+          // 自己记录的语音直接显示干净的麦克风图标，不重复绘制个人头像
           Box(
               modifier =
-                  Modifier.size(14.dp)
-                      .align(Alignment.BottomEnd)
-                      .background(MaterialTheme.colorScheme.surface, CircleShape)
-                      .padding(2.dp),
+                  Modifier.fillMaxSize()
+                      .background(accentColor.copy(alpha = 0.12f), CircleShape)
+                      .padding(7.dp),
               contentAlignment = Alignment.Center,
           ) {
             Icon(
                 painter = painterResource(R.drawable.icon_mic_rounded_24),
                 contentDescription = stringResource(R.string.term_voice_message),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = accentColor,
                 modifier = Modifier.fillMaxSize(),
             )
+          }
+        } else {
+          // AI Bot 语音保留头像 + 麦克风角标增强区分度
+          Box(modifier = Modifier.fillMaxSize()) {
+            UserAvatarImage(
+                model = sender.avatar,
+                modifier = Modifier.fillMaxSize().clip(CircleShape),
+            )
+            Box(
+                modifier =
+                    Modifier.size(14.dp)
+                        .align(Alignment.BottomEnd)
+                        .background(MaterialTheme.colorScheme.surface, CircleShape)
+                        .padding(2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                  painter = painterResource(R.drawable.icon_mic_rounded_24),
+                  contentDescription = stringResource(R.string.term_voice_message),
+                  tint = accentColor,
+                  modifier = Modifier.fillMaxSize(),
+              )
+            }
           }
         }
       },
@@ -134,7 +159,7 @@ fun VoiceMessageBubble(
 
 /** @param contentDuration duration from message content metadata */
 @Composable
-private fun PlayableAudioBubble(
+private fun PlayableAudioContent(
     playTarget: MediaPlaybackTarget,
     waveform: Waveform?,
     contentDuration: Duration?,
@@ -153,15 +178,16 @@ private fun PlayableAudioBubble(
   val totalDuration =
       playbackState.totalDuration?.takeIf { isActive && it.isPositive() } ?: contentDuration
 
+  // 新版卡片为中性浅底色，不能再使用 onPrimary（白色会隐形），改用 primary / secondary
   val tintColor =
       if (isOwnMessage) {
-        MaterialTheme.colorScheme.onPrimary
+        MaterialTheme.colorScheme.primary
       } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        MaterialTheme.colorScheme.secondary
       }
 
   Row(
-      modifier = modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+      modifier = modifier.padding(vertical = 2.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
     // 1. Leftmost area (Speed badge when active / custom leading icon when inactive)
@@ -233,7 +259,7 @@ private fun PlaybackSpeedBadge(
           modifier
               .fillMaxSize()
               .clip(CircleShape)
-              .background(tintColor.copy(alpha = 0.16f))
+              .background(tintColor.copy(alpha = 0.14f))
               .clickable(role = Role.Button, onClick = onClick),
       contentAlignment = Alignment.Center,
   ) {

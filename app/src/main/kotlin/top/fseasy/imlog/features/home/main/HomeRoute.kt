@@ -6,13 +6,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.ui.theme.ImlogTheme
@@ -25,17 +31,24 @@ fun HomeRoute(
     onNavigateToCreateTopic: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+  val snackbarHostState = remember { SnackbarHostState() }
+
   HomeContent(
+      snackbarHostState = snackbarHostState,
       moreOptionMenuAction =
           MoreOptionMenuAction(
               onCreateTopic = onNavigateToCreateTopic,
               onOpenAppSettings = onNavigateToAppSettings,
           ),
-      topicItemListContent = { modifier ->
+      topicItemListContent = { contentModifier ->
         HomeTopicList(
             onClickTopic = onNavigateToTopic,
             onClickTopicSetting = onNavigateToTopicSettings,
-            modifier = modifier,
+            onClickCreateTopic = onNavigateToCreateTopic,
+            onShowSnackbar = { msg ->
+              snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
+            },
+            modifier = contentModifier,
         )
       },
       modifier = modifier,
@@ -44,6 +57,7 @@ fun HomeRoute(
 
 @Composable
 fun HomeContent(
+    snackbarHostState: SnackbarHostState,
     moreOptionMenuAction: MoreOptionMenuAction,
     topicItemListContent: @Composable (modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
@@ -52,12 +66,11 @@ fun HomeContent(
 
   Scaffold(
       modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+      snackbarHost = { SnackbarHost(snackbarHostState) },
       topBar = {
         TopAppBar(
             title = { Logo() },
-            actions = {
-              TopBarAction(moreOptionMenuAction)
-            },
+            actions = { TopBarAction(moreOptionMenuAction) },
             scrollBehavior = scrollBehavior,
         )
       },
@@ -71,8 +84,10 @@ fun HomeContent(
 @Preview(name = "Home Screen Framework", showBackground = true)
 @Composable
 fun HomeContentFrameworkPreview() {
+  val snackbarHostState = remember { SnackbarHostState() }
   ImlogTheme {
     HomeContent(
+        snackbarHostState,
         moreOptionMenuAction =
             MoreOptionMenuAction(
                 onCreateTopic = {},
@@ -88,8 +103,11 @@ fun HomeContentFrameworkPreview() {
 @Preview(name = "Home Screen With List", showBackground = true)
 @Composable
 fun HomeContentListPreview() {
+  val snackbarHostState = remember { SnackbarHostState() }
+
   ImlogTheme {
     HomeContent(
+        snackbarHostState,
         moreOptionMenuAction =
             MoreOptionMenuAction(
                 onCreateTopic = {},
@@ -105,11 +123,11 @@ fun HomeContentListPreview() {
                           avatarModel = AvatarModel.Preset.random(),
                           isPinned = true,
                           hasUnread = true,
-                          messageFormatedUpdatedAt = "Today",
-                          messageSnippet =
-                              MessageSnippet(
-                                  header = "[dummy]",
-                                  content = "Hello",
+                          messageUpdatedAt = Clock.System.now(),
+                          snippet =
+                              HomeTopicSnippet(
+                                  header = SnippetHeader.Draft,
+                                  body = SnippetBody.VoiceDraft,
                               ),
                       ),
                       HomeTopicUiModel(
@@ -118,11 +136,11 @@ fun HomeContentListPreview() {
                           avatarModel = AvatarModel.Preset.random(),
                           isPinned = false,
                           hasUnread = false,
-                          messageFormatedUpdatedAt = "Yesterday",
-                          messageSnippet =
-                              MessageSnippet(
-                                  header = "",
-                                  content = "这个样式如何呢？",
+                          messageUpdatedAt = Clock.System.now() - 2.days,
+                          snippet =
+                              HomeTopicSnippet(
+                                  header = SnippetHeader.None,
+                                  body = SnippetBody.PlainText("How about this"),
                               ),
                       ),
                   ),

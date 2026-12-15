@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.timeline.messagebubble
+package top.fseasy.imlog.features.home.conversation.timeline.card
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,12 +26,18 @@ import top.fseasy.imlog.ui.util.byteSizeToHumanReadable
 import top.fseasy.imlog.ui.util.mimeTypeToIconResId
 
 @Composable
-fun GenericFileMessageBubble(
+fun GenericFileMessageContent(
     content: MessageContent.GenericFile,
     modifier: Modifier = Modifier,
 ) {
   Row(
-      modifier = modifier.widthIn(min = 220.dp, max = 260.dp).padding(12.dp),
+      modifier =
+          modifier
+              .background(
+                  MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
+                  RoundedCornerShape(BUBBLE_MEDIA_INNER_CORNER_DP.dp),
+              )
+              .padding(10.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -41,12 +45,13 @@ fun GenericFileMessageBubble(
         modifier =
             Modifier.size(44.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(LocalContentColor.current.copy(alpha = 0.12f)),
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {
       Icon(
           painter = painterResource(mimeTypeToIconResId(content.mimeType)),
           contentDescription = stringResource(R.string.term_file),
+          tint = MaterialTheme.colorScheme.primary,
           modifier = Modifier.size(24.dp),
       )
     }
@@ -58,6 +63,7 @@ fun GenericFileMessageBubble(
       Text(
           text = content.displayFilename,
           style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+          color = MaterialTheme.colorScheme.onSurface,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
       )
@@ -65,7 +71,7 @@ fun GenericFileMessageBubble(
       Text(
           text = content.fileByteSize.byteSizeToHumanReadable(),
           style = MaterialTheme.typography.labelSmall,
-          color = LocalContentColor.current.copy(alpha = 0.7f),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
   }

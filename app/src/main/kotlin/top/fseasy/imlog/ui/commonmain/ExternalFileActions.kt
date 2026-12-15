@@ -39,8 +39,8 @@ interface ExternalFileSharer {
    */
   suspend fun shareFile(
       path: AppManagedPathModel,
-      mimeType: String?,
       displayName: String?,
+      mimeType: String?,
   ): ExternalFileResult
 
   /** 后续如果需要多文件分享，也很容易直接在这里扩展 */

@@ -1,99 +1,105 @@
 package top.fseasy.imlog.features.home.main
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import top.fseasy.imlog.domain.model.AuthState
+import top.fseasy.imlog.common.KermitLoggers
+import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.TopicRepository
-import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
-import javax.inject.Inject
+import top.fseasy.imlog.domain.usecase.topic.DeleteTopicUseCase
 
-data class HomeTopicListUiState(
-  val loading: Boolean = true,
-  val topics: List<HomeTopicUiModel> = emptyList(),
-)
-
-@HiltViewModel
+@HiltViewModel(assistedFactory = HomeTopicListViewModel.Factory::class)
 class HomeTopicListViewModel
-@Inject
+@AssistedInject
 constructor(
-  userRepository: UserRepository,
-  storagePathPolicy: StoragePathPolicy,
-  private val topicRepository: TopicRepository,
-  @param:ApplicationContext private val context: Context,
+    @Assisted("userId") userIdRaw: String,
+    private val topicRepository: TopicRepository,
+    private val deleteTopicUseCase: DeleteTopicUseCase,
+    private val logger: Logger = KermitLoggers.viewModel,
 ) : ViewModel() {
 
-  private val _authStateFlow = userRepository.authState
+  @AssistedFactory
+  interface Factory {
+    fun create(
+        @Assisted("userId") userIdRaw: String,
+    ): HomeTopicListViewModel
+  }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
+  val userId = UserId(userIdRaw)
+
+  private val _uiEvent = Channel<HomeTopicUiEvent>(Channel.BUFFERED)
+  val uiEvent = _uiEvent.receiveAsFlow()
+
   val topicListUiStateFlow: StateFlow<HomeTopicListUiState> =
-      _authStateFlow
-          .filterIsInstance<AuthState.Authenticated>()
-          .flatMapLatest { state ->
-            topicRepository.observeHomeTopics(state.userId).map { topics ->
-              HomeTopicListUiState(
-                  loading = false,
-                  topics =
-                      topics.map {
-                        it.toUiModel(
-                          currentUserId = state.userId,
-                          storagePathPolicy = storagePathPolicy,
-                          context = context,
-                        )
-                      },
-              )
-            }
+      topicRepository
+          .observeHomeTopics(userId)
+          .map { topics ->
+            HomeTopicListUiState(
+                loading = false,
+                topics = topics.map { it.toUiModel(currentUserId = userId) },
+            )
           }
-          .flowOn(Dispatchers.Default) // Cpu working for transform.
+          .flowOn(Dispatchers.Default)
           .stateIn(
               scope = viewModelScope,
               started = SharingStarted.WhileSubscribed(5000),
-              initialValue = HomeTopicListUiState(),
+              initialValue = HomeTopicListUiState(loading = true),
           )
 
   fun pinTopic(topicId: TopicId, currentPinState: Boolean) {
-    launchWithUid { userId ->
-      topicRepository.pinTopic(
-          userId = userId,
-          topicId = topicId,
-          pinned = !currentPinState,
-      )
-    }
-  }
-
-  fun deleteTopic(topicId: TopicId) {
-    launchWithUid { userId ->
-      topicRepository.deleteTopic(userId = userId, topicId = topicId)
+    viewModelScope.launch {
+      runSuspendCatching {
+        topicRepository.pinTopic(
+            userId = userId,
+            topicId = topicId,
+            pinned = !currentPinState,
+        )
+      }
+          .onFailure { e ->
+            logger.w(e) { "Failed to toggle pin for $topicId" }
+            _uiEvent.send(HomeTopicUiEvent.ShowError(HomeTopicActionError.TogglePinFailed))
+          }
     }
   }
 
   fun archiveTopic(topicId: TopicId, currentArchivedState: Boolean) {
-    launchWithUid { userId ->
-      topicRepository.archiveTopic(
-          userId = userId,
-          topicId = topicId,
-          archived = !currentArchivedState,
-      )
+    viewModelScope.launch {
+      runSuspendCatching {
+        topicRepository.archiveTopic(
+            userId = userId,
+            topicId = topicId,
+            archived = !currentArchivedState,
+        )
+      }
+          .onFailure { e ->
+            logger.w(e) { "Failed to toggle archive for $topicId" }
+            _uiEvent.send(HomeTopicUiEvent.ShowError(HomeTopicActionError.ToggleArchiveFailed))
+          }
     }
   }
 
-  private fun launchWithUid(block: suspend (UserId) -> Unit) {
-    val uid = (_authStateFlow.value as? AuthState.Authenticated)?.userId ?: return
-    viewModelScope.launch { block(uid) }
+  fun deleteTopic(topicId: TopicId) {
+    viewModelScope.launch {
+      runSuspendCatching { deleteTopicUseCase(userId = userId, topicId = topicId) }
+          .onFailure { e ->
+            logger.w(e) { "Failed to delete topic $topicId" }
+            _uiEvent.send(HomeTopicUiEvent.ShowError(HomeTopicActionError.DeleteTopicFailed))
+          }
+    }
   }
 }

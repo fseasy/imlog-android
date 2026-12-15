@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.timeline.messagebubble
+package top.fseasy.imlog.features.home.conversation.timeline.card
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -26,7 +26,7 @@ import top.fseasy.imlog.ui.components.overlaylayout.recordThumbnailBounds
 
 /** NOTE: there is no click function, please put click function to the upper level */
 @Composable
-fun MediaThumbnailBubble(
+fun MediaThumbnailContent(
     content: MessageContent.WithDimension,
     coilCacheKey: String,
     overlayItemKey: String,
@@ -65,7 +65,7 @@ fun MediaThumbnailBubble(
             Modifier.fillMaxSize()
                 .recordThumbnailBounds(
                     overlayItemKey,
-                    cornerRadius = BUBBLE_CARD_ROUNDED_CORNER_RADIUS_IN_DP.dp,
+                    cornerRadius = BUBBLE_MEDIA_INNER_CORNER_DP.dp,
                     aspectRatio = mediaRatio,
                 ),
         fallback = painterResource(R.drawable.icon_broken_image),

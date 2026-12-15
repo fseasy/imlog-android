@@ -57,6 +57,8 @@ interface TopicRepository {
   suspend fun countAllRelatedTopicsForUser(userId: UserId): Long
 
   suspend fun updateTopicName(userId: UserId, topicId: TopicId, newName: String): Boolean
+  suspend fun updateTopicDescription(userId: UserId, topicId: TopicId, newDescription: String?): Boolean
+
 
   suspend fun updateAvatarModel(
       userId: UserId,

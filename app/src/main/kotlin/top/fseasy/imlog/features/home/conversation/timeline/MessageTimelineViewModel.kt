@@ -1,6 +1,5 @@
 package top.fseasy.imlog.features.home.conversation.timeline
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
@@ -11,15 +10,13 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.TimeZone
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.ui.util.ImTimeUtils
-import top.fseasy.imlog.ui.util.toLocaleEpochDays
+import top.fseasy.imlog.ui.commonmain.util.toLocaleEpochDays
 
 @HiltViewModel(assistedFactory = MessageTimelineViewModel.Factory::class)
 class MessageTimelineViewModel
@@ -28,10 +25,8 @@ constructor(
     @Assisted("userId") userIdRaw: String,
     @Assisted("topicId") topicIdRaw: String,
     messageRepository: MessageRepository,
-    @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
-  /** For Hilt injection on assisted param */
   @AssistedFactory
   interface Factory {
     fun create(
@@ -43,7 +38,8 @@ constructor(
   val userId: UserId = UserId(userIdRaw)
   val topicId: TopicId = TopicId(topicIdRaw)
 
-  // Item is sorted in DESC order => in Timeline LazyColumn view, should be rendered reversely.
+  // Item is sorted in DESC order => in Timeline LazyColumn view, rendered with reverseLayout =
+  // true.
   val pagedMessagesStateFlow: Flow<PagingData<TimelineItemUiModel>> =
       messageRepository
           .pagedTopicMessages(topicId)
@@ -56,9 +52,9 @@ constructor(
           .map { pagingMessageUiModel ->
             pagingMessageUiModel.insertSeparators { newer, older ->
               pagingDataInsertSeparators(
-                  context,
                   newerMessageItem = newer,
                   olderMessageItem = older,
+                  timeZone = TimeZone.currentSystemDefault(),
               )
             }
           }
@@ -89,9 +85,9 @@ constructor(
  * So don't worry about any weird separator occurs after new paging data loaded
  */
 private fun pagingDataInsertSeparators(
-    context: Context,
     newerMessageItem: TimelineItemUiModel?,
     olderMessageItem: TimelineItemUiModel?,
+    timeZone: TimeZone,
 ): TimelineItemUiModel? {
   val newerMessage = (newerMessageItem as? TimelineItemUiModel.MessageItem)?.message
   val olderMessage = (olderMessageItem as? TimelineItemUiModel.MessageItem)?.message
@@ -99,22 +95,16 @@ private fun pagingDataInsertSeparators(
   if (newerMessage == null) return null
   // newerMessage is the last item of the paging. Always insert a separator
   if (olderMessage == null) {
-    val keyInstant = newerMessage.createdAt
     return TimelineItemUiModel.DateSeparator(
-        separatingDateMs = keyInstant.toEpochMilliseconds(),
-        formatedText = ImTimeUtils.formatImDay(context, instant = keyInstant),
+        separatingDateMs = newerMessage.createdAt.toEpochMilliseconds(),
     )
   }
-  val newerMessageDay = newerMessage.createdAt.toLocaleEpochDays()
-  val olderMessageDay = olderMessage.createdAt.toLocaleEpochDays()
+  val newerMessageDay = newerMessage.createdAt.toLocaleEpochDays(timeZone)
+  val olderMessageDay = olderMessage.createdAt.toLocaleEpochDays(timeZone)
   if (newerMessageDay != olderMessageDay) {
-    // Not different day. Insert a separator (on newer message)
-    val keyInstant = newerMessage.createdAt
     return TimelineItemUiModel.DateSeparator(
-        separatingDateMs = keyInstant.toEpochMilliseconds(),
-        formatedText = ImTimeUtils.formatImDay(context, instant = keyInstant),
+        separatingDateMs = newerMessage.createdAt.toEpochMilliseconds(),
     )
   }
-  // same day. no separator
   return null
 }

@@ -11,15 +11,11 @@ sealed interface TimelineItemUiModel {
   /**
    * Date separator in a timeline.
    *
-   * @property separatingDateMs The absolute timestamp in milliseconds used as the unique and stable
-   *   identifier.
-   *
-   * The key is based on [separatingDateMs] rather than [formatedText] to ensure stability, since
-   * the formatted text can change in recomposing while the underlying timestamp remains the same.
+   * 只保留绝对时间戳，具体展示文案由 UI 层通过 [LocalImTimeFormatter] 实时格式化， 避免 ViewModel 耦合 Context，也防止跨零点后 Paging
+   * 缓存里的 "Today" 过期。
    */
   data class DateSeparator(
       val separatingDateMs: Long,
-      val formatedText: String,
   ) : TimelineItemUiModel {
     override val key: String
       get() = "ds_$separatingDateMs"

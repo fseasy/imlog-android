@@ -6,7 +6,7 @@
  *       app-specific external storage (on built-in flash), while being more reliable and avoiding
  *       external-storage availability quirks.
  *     - External storage: accessible via MTP (when connected to a PC), but may be unavailable on
- *       legacy devices or edge conditions. Therefore we choose internal storage.
+ *       legacy devices or edge conditions. Therefore, we choose internal storage.
  *
  * Basic rules:
  * - Shared storage:
@@ -82,9 +82,6 @@ class StoragePathPolicy(
   private val appStaticName = resourceProvider.getConstString(StringConstantId.AppStaticName)
   private val sharedStorageRootMarkerFilename = "${appStaticName}.txt"
 
-  // Cached per process lifetime; avoids repeated system tzdb lookups on iOS/Linux.
-  private val currentTz = TimeZone.currentSystemDefault()
-
   @OptIn(ExperimentalAtomicApi::class)
   private val timestampedFilenameSequence = AtomicLong(Random.nextLong(RANDOM_SEQUENCE_MODULUS))
 
@@ -101,11 +98,17 @@ class StoragePathPolicy(
    * Adds a human-readable local date-time prefix to [originalFilename].
    *
    * Rule: `${yyyyMMdd-HHmmss-SSS}_${truncated_original_name}.${ext}`
+   *
+   * NOTE: Receiving a tz because generating `filename` also needs a tz, it's best that parent holds
+   * the current timezone to avoid mismatching between the filename-ing & path-generating
+   *
+   * @param tz you can get by `= TimeZone.currentSystemDefault()`
    */
   fun buildUserFriendlyTimestampedFilename(
-      timestamp: Instant,
       originalFilename: String,
-  ): String = FilenameUtil.addPrefix(formatToDateTime(timestamp), originalFilename)
+      timestamp: Instant,
+      tz: TimeZone,
+  ): String = FilenameUtil.addPrefix(formatToDateTime(timestamp, tz), originalFilename)
 
   /**
    * Adds an epoch-millis + zero-padded 5-digit sequence prefix to [originalFilename]. Used for
@@ -114,7 +117,7 @@ class StoragePathPolicy(
    * Rule: `${epochMillis}-${seq(00000..99999)}_${truncated_original_name}.${ext}`
    */
   @OptIn(ExperimentalAtomicApi::class)
-  fun buildTimestampedFilename(timestamp: Instant, originalFilename: String): String {
+  fun buildTimestampedFilename(originalFilename: String, timestamp: Instant): String {
     val rawSeq = timestampedFilenameSequence.incrementAndFetch()
     val seq =
         ((rawSeq % RANDOM_SEQUENCE_MODULUS) + RANDOM_SEQUENCE_MODULUS) % RANDOM_SEQUENCE_MODULUS
@@ -197,37 +200,43 @@ class StoragePathPolicy(
           root = InternalStorageRootSource.Cache,
       )
 
-  /** `shared: user/message/$yearMonth/$filename` */
+  /**
+   * `shared: user/message/$yearMonth/$filename`
+   *
+   * NOTE: Receiving a tz because generating `filename` also needs a tz, it's best that parent holds
+   * the current timezone to avoid mismatching between the filename-ing & path-generating
+   */
   fun buildMessageFilePath(
-      timestamp: Instant,
       filename: String,
+      timestamp: Instant,
+      tz: TimeZone,
   ): AppManagedPathModel.Shared =
       AppManagedPathModel.Shared(
           listOf(
               USER_ROOT_DIR_NAME,
               SharedResourceName.MessageFile.value,
-              buildDatePartition(timestamp),
+              buildDatePartition(timestamp, tz),
               filename,
           ),
       )
 
   /** `internal-persistent: thumbnail/$yearMonth/$filename` */
   fun buildMessageThumbnailPath(
-      timestamp: Instant,
       filename: String,
+      timestamp: Instant,
+      tz: TimeZone,
   ): AppManagedPathModel.Internal =
       AppManagedPathModel.Internal(
           listOf(
               InternalResourceName.Thumbnail.value,
-              buildDatePartition(timestamp),
+              buildDatePartition(timestamp, tz),
               filename,
           ),
           root = InternalStorageRootSource.Persistent,
       )
 
-  /** Formats [timestamp] as `yyyyMMdd-HHmmss-SSS` in the current system time zone. */
-  private fun formatToDateTime(timestamp: Instant): String {
-    val tz = currentTz
+  /** Formats [timestamp] as `yyyyMMdd-HHmmss-SSS` in the given time zone. */
+  private fun formatToDateTime(timestamp: Instant, tz: TimeZone): String {
     val offset = tz.offsetAt(timestamp)
     return timestamp.format(USER_FRIENDLY_TIME_FORMATTER, offset)
   }
@@ -238,8 +247,8 @@ class StoragePathPolicy(
    * @param timestamp Point in time used to determine the local year-month.
    * @return ISO 8601 year-month string, e.g. `"2026-09"`.
    */
-  private fun buildDatePartition(timestamp: Instant): String {
-    val date = timestamp.toLocalDateTime(currentTz).date
+  private fun buildDatePartition(timestamp: Instant, tz: TimeZone): String {
+    val date = timestamp.toLocalDateTime(tz).date
     return date.yearMonth.toString()
   }
 

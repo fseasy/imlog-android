@@ -1,8 +1,7 @@
 package top.fseasy.imlog.features.home.main
 
-import android.content.Context
 import androidx.compose.runtime.Immutable
-import top.fseasy.imlog.R
+import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.MessageDraftPreview
 import top.fseasy.imlog.domain.model.MessagePreview
@@ -10,111 +9,123 @@ import top.fseasy.imlog.domain.model.TopicAvatarModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageType
-import top.fseasy.imlog.ui.util.ImTimeUtils
 
-/** Used in Home Top Bar More Menu */
+@Immutable
+data class HomeTopicListUiState(
+    val loading: Boolean = true,
+    val topics: List<HomeTopicUiModel> = emptyList(),
+)
+
 @Immutable
 data class MoreOptionMenuAction(
     val onCreateTopic: () -> Unit,
     val onOpenAppSettings: () -> Unit,
 )
 
-/** For message snippet showing in home topic item */
-@Immutable data class MessageSnippet(val header: String, val content: String)
-
-/** Each Home Topic item */
 @Immutable
-data class HomeTopicUiModel(
-  val id: TopicId,
-  val name: String,
-  val avatarModel: TopicAvatarModel,
-  val isPinned: Boolean,
-  val hasUnread: Boolean,
-  val messageFormatedUpdatedAt: String,
-  val messageSnippet: MessageSnippet,
-)
+sealed interface SnippetHeader {
+  data object None : SnippetHeader
 
-fun HomeTopic.toUiModel(
-    currentUserId: UserId,
-    context: Context,
-): HomeTopicUiModel {
-  val messageSnippet =
-      buildMessageSnippet(
-          currentUserId = currentUserId,
-          lastMessagePreview = lastMessagePreview,
-          draft = draft,
-          description = description,
-          context = context,
-      )
-  return HomeTopicUiModel(
-    id = id,
-    name = name,
-    avatarModel = avatarModel,
-    isPinned = isPinned,
-    hasUnread = hasUnread,
-    messageFormatedUpdatedAt =
-          ImTimeUtils.formatImTimeSummary(context, instant = messageUpdatedAt),
-    messageSnippet = messageSnippet,
-  )
+  data object Draft : SnippetHeader
 }
 
-private fun buildMessageSnippet(
+@Immutable
+sealed interface SnippetBody {
+  data object Empty : SnippetBody
+
+  data object VoiceDraft : SnippetBody
+
+  data class PlainText(val text: String) : SnippetBody
+
+  data class TypedMessage(
+      val senderName: String?,
+      val type: MessageType,
+      val text: String?,
+  ) : SnippetBody
+}
+
+@Immutable
+data class HomeTopicSnippet(
+    val header: SnippetHeader,
+    val body: SnippetBody,
+)
+
+@Immutable
+data class HomeTopicUiModel(
+    val id: TopicId,
+    val name: String,
+    val avatarModel: TopicAvatarModel,
+    val isPinned: Boolean,
+    val hasUnread: Boolean,
+    val messageUpdatedAt: Instant,
+    val snippet: HomeTopicSnippet,
+)
+
+enum class HomeTopicActionError {
+  TogglePinFailed,
+  ToggleArchiveFailed,
+  DeleteTopicFailed,
+}
+
+sealed interface HomeTopicUiEvent {
+  data class ShowError(val error: HomeTopicActionError) : HomeTopicUiEvent
+}
+
+fun HomeTopic.toUiModel(currentUserId: UserId): HomeTopicUiModel =
+    HomeTopicUiModel(
+        id = id,
+        name = name,
+        avatarModel = avatarModel,
+        isPinned = isPinned,
+        hasUnread = hasUnread,
+        messageUpdatedAt = messageUpdatedAt,
+        snippet =
+            buildHomeTopicSnippet(
+                currentUserId = currentUserId,
+                lastMessagePreview = lastMessagePreview,
+                draft = draft,
+                description = description,
+            ),
+    )
+
+private fun buildHomeTopicSnippet(
     currentUserId: UserId,
     lastMessagePreview: MessagePreview?,
     draft: MessageDraftPreview?,
     description: String?,
-    context: Context,
-): MessageSnippet {
-  val draftSource = draft?.toMessageSnippet(context)
-  if (draftSource != null) {
-    return draftSource
+): HomeTopicSnippet {
+  draft?.toSnippet()?.let {
+    return it
   }
-  val messageSource = lastMessagePreview?.toMessageSnippet(currentUserId, context)
-  if (messageSource != null) {
-    return messageSource
+  lastMessagePreview?.toSnippet(currentUserId)?.let {
+    return it
   }
-  if (description != null) {
-    return MessageSnippet(header = "", content = description)
-  }
-  return MessageSnippet("", "")
-}
-
-/** Mimic WeChat logic */
-fun MessageDraftPreview.toMessageSnippet(context: Context): MessageSnippet? {
-  val header = "[${context.getString(R.string.home_topic_message_snippet_draft_header)}]"
-  return when {
-    hasVoice ->
-        MessageSnippet(header = header, content = context.getString(R.string.term_voice_draft))
-    !text.isNullOrBlank() -> MessageSnippet(header = header, content = text)
-    quotedMessageId != null -> MessageSnippet(header = header, content = "")
-    else -> null
-  }
-}
-
-/** Logically, it can't generate an empty snippet */
-fun MessagePreview.toMessageSnippet(
-    currentUserId: UserId,
-    context: Context,
-): MessageSnippet {
-  val parts = mutableListOf<String>()
-  if (senderId != currentUserId && senderName != null) {
-    parts.add("$senderName:")
-  }
-  val typeNoteResId =
-      when (type) {
-        MessageType.Text -> null
-        MessageType.Image -> R.string.home_topic_message_snippet_image_type_note
-        MessageType.Video -> R.string.home_topic_message_snippet_video_type_note
-        MessageType.Audio -> R.string.home_topic_message_snippet_Audio_type_note
-        MessageType.Voice -> R.string.home_topic_message_snippet_voice_type_note
-        MessageType.GenericFile -> R.string.home_topic_message_snippet_generic_file_type_note
+  description
+      ?.trim()
+      ?.takeIf { it.isNotEmpty() }
+      ?.let {
+        return HomeTopicSnippet(header = SnippetHeader.None, body = SnippetBody.PlainText(it))
       }
-  if (typeNoteResId != null) {
-    parts.add("[${context.getString(typeNoteResId)}]")
-  }
-  if (text != null) {
-    // Trim spaces of message
-    parts.add(text.trim())
-  }
-  return MessageSnippet(header = "", content = parts.joinToString(" "))
+  return HomeTopicSnippet(header = SnippetHeader.None, body = SnippetBody.Empty)
 }
+
+private fun MessageDraftPreview.toSnippet(): HomeTopicSnippet? =
+    when {
+      hasVoice -> HomeTopicSnippet(header = SnippetHeader.Draft, body = SnippetBody.VoiceDraft)
+      !text.isNullOrBlank() ->
+          HomeTopicSnippet(header = SnippetHeader.Draft, body = SnippetBody.PlainText(text.trim()))
+      quotedMessageId != null ->
+          HomeTopicSnippet(header = SnippetHeader.Draft, body = SnippetBody.Empty)
+      else -> null
+    }
+
+private fun MessagePreview.toSnippet(currentUserId: UserId): HomeTopicSnippet =
+    HomeTopicSnippet(
+        header = SnippetHeader.None,
+        body =
+            SnippetBody.TypedMessage(
+                senderName = senderName?.takeIf { senderId != currentUserId },
+                type = type,
+                text = text?.trim()?.takeIf { it.isNotEmpty() },
+            ),
+    )

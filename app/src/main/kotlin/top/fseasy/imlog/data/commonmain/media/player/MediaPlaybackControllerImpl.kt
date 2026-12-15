@@ -50,16 +50,7 @@ internal constructor(
   private val inactivePlayPositionCache = mutableMapOf<String, Duration>()
 
   private val holder =
-      playerStateHolderFactory.create(scope = scope) { state, playPosition ->
-        val playingId = state.playingId ?: return@create
-        val totalDuration = state.totalDuration
-        if (totalDuration < 1.minutes) return@create
-        if (totalDuration - playPosition < 10.seconds) {
-          inactivePlayPositionCache.remove(playingId)
-        } else {
-          inactivePlayPositionCache[playingId] = playPosition
-        }
-      }
+      playerStateHolderFactory.create(scope = scope, onPlayingStopped = ::onPlayingStopped)
 
   override val videoSurfaceSource: VideoSurfaceSource
     get() = holder.videoSurfaceSource
@@ -104,8 +95,8 @@ internal constructor(
           try {
             val upgraded =
                 leasedAttachmentFileResolver.tryUpgradeMessageAttachmentToPersisted(
-                  target.messageId,
-                  messageAttachmentFileWithPlaybackMetaResolver,
+                    target.messageId,
+                    messageAttachmentFileWithPlaybackMetaResolver,
                 )
             pendingUpgrade = upgraded
             if (!isActive) return@launch
@@ -113,10 +104,10 @@ internal constructor(
               val uri = uriResolver.resolveExistingOrNull(upgraded.path)
               if (!isActive) return@launch
               if (uri != null) {
-                val durationMs =
-                    playbackState.value.totalDuration.inWholeMilliseconds.takeIf { it > 0L }
-                        ?: upgraded.metadata.duration.inWholeMilliseconds
-                val targetMs = (durationMs * clampedRatio).toLong()
+                val totalDuration =
+                    playbackState.value.totalDuration?.takeIf { it.isPositive() }
+                        ?: upgraded.metadata.duration
+                val targetMs = (totalDuration.inWholeMilliseconds * clampedRatio).toLong()
                 // 移交给后面的同步函数管理，置空让 finally 不做释放
                 pendingUpgrade = null
                 switchSourceAndPlay(
@@ -271,8 +262,8 @@ internal constructor(
       when (target) {
         is MediaPlaybackTarget.MessageAttachment ->
             leasedAttachmentFileResolver.acquireMessageAttachment(
-              target.messageId,
-              fileResolver = messageAttachmentFileWithPlaybackMetaResolver,
+                target.messageId,
+                fileResolver = messageAttachmentFileWithPlaybackMetaResolver,
             )
         is MediaPlaybackTarget.LocalFile ->
             leasedAttachmentFileResolver.acquireLocalCache(
@@ -284,4 +275,15 @@ internal constructor(
                     ),
             )
       }
+
+  private fun onPlayingStopped(state: MediaPlaybackState, playPosition: Duration) {
+    val playingId = state.playingId ?: return
+    val totalDuration = state.totalDuration ?: return
+    if (totalDuration < 1.minutes) return
+    if (totalDuration - playPosition < 10.seconds) {
+      inactivePlayPositionCache.remove(playingId)
+    } else {
+      inactivePlayPositionCache[playingId] = playPosition
+    }
+  }
 }

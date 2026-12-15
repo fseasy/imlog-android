@@ -25,6 +25,16 @@ fun LiveDurationText(
   MonospaceText(text = formattedText, style = style, color = color)
 }
 
+@Composable
+fun StaticDurationText(
+    duration: Duration?,
+    style: TextStyle,
+    color: Color = Color.Unspecified,
+) {
+  val formattedText = duration?.toAppMessageTimeFormat() ?: "--"
+  MonospaceText(text = formattedText, style = style, color = color)
+}
+
 /** A wrapper to force monospace text, which maybe useful for duration displaying */
 @Composable
 fun MonospaceText(text: String, style: TextStyle, color: Color = Color.Unspecified) =
@@ -32,4 +42,5 @@ fun MonospaceText(text: String, style: TextStyle, color: Color = Color.Unspecifi
         text = text,
         fontFamily = FontFamily.Monospace,
         style = style,
+        color = color,
     )

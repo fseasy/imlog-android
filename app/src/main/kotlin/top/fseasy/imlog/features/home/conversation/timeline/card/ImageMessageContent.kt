@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.timeline.messagebubble
+package top.fseasy.imlog.features.home.conversation.timeline.card
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -8,12 +8,12 @@ import top.fseasy.imlog.features.home.conversation.toCoilThumbnailCacheKey
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
 
 @Composable
-fun ImageMessageBubble(
+fun ImageMessageContent(
     messageId: MessageId,
     content: MessageContent.Image,
     modifier: Modifier = Modifier,
 ) {
-  MediaThumbnailBubble(
+  MediaThumbnailContent(
       content = content,
       coilCacheKey = toCoilThumbnailCacheKey(messageId),
       overlayItemKey = toOverlayItemKey(messageId),

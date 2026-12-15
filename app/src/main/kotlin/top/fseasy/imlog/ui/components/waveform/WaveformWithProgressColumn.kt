@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -16,15 +15,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import top.fseasy.imlog.domain.port.audio.Waveform
-import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
 import top.fseasy.imlog.ui.components.LiveDurationText
+import top.fseasy.imlog.ui.components.StaticDurationText
 
 /** Used for Audio/Voice bubble */
 @Composable
 fun WaveformWithProgressColumn(
-    waveform: Waveform,
-    totalDuration: Duration,
+    waveform: Waveform?,
+    totalDuration: Duration?,
     playPositionProvider: () -> Duration,
     onSeek: (Float) -> Unit,
     tintColor: Color,
@@ -36,12 +37,11 @@ fun WaveformWithProgressColumn(
         // a provider delay the reading state
         {
           val position = playPositionProvider()
-          if (totalDuration > Duration.ZERO) {
-            (position.inWholeMilliseconds.toFloat() / totalDuration.inWholeMilliseconds.toFloat())
-                .coerceIn(0f, 1f)
-          } else {
-            0f
-          }
+          val allowedTolerance = 1.seconds
+          val normalizedTotalDuration =
+              totalDuration?.takeIf { it.isPositive() && it >= (position - allowedTolerance) }
+                  ?: (position * 2 + 1.milliseconds)
+          (position / normalizedTotalDuration).coerceIn(0.0, 1.0).toFloat()
         }
       }
 
@@ -68,17 +68,19 @@ fun WaveformWithProgressColumn(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+      val durationStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
+      val durationColor = tintColor.copy(alpha = 0.7f)
       LiveDurationText(
           durationProvider = playPositionProvider,
-          style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-          color = tintColor.copy(alpha = 0.7f),
+          style = durationStyle,
+          color = durationColor,
       )
 
       // Right: Total voice duration
-      Text(
-          text = totalDuration.toAppMessageTimeFormat(),
-          style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-          color = tintColor.copy(alpha = 0.7f),
+      StaticDurationText(
+          totalDuration,
+          style = durationStyle,
+          color = durationColor,
       )
     }
   }

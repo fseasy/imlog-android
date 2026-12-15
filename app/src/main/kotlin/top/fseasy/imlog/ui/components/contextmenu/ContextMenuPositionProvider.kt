@@ -17,11 +17,8 @@ class HorizontalBubbleMenuPositionProvider(
       layoutDirection: LayoutDirection,
       popupContentSize: IntSize,
   ): IntOffset {
-    val x =
-        (touchOffset.x - popupContentSize.width / 2).coerceIn(
-            16,
-            windowSize.width - popupContentSize.width - 16,
-        )
+    val maxX = (windowSize.width - popupContentSize.width - 16).coerceAtLeast(16)
+    val x = (touchOffset.x - popupContentSize.width / 2).coerceIn(16, maxX)
     val y =
         if (touchOffset.y - popupContentSize.height - margin >= 16) {
           touchOffset.y - popupContentSize.height - margin // 上方

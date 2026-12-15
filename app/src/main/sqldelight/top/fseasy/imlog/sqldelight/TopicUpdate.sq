@@ -14,6 +14,21 @@ WHERE id = :topicId
         AND role = :adminRoleValue
     );
 
+updateTopicDescription:
+-- with user permission check: role = admin; role is effective
+UPDATE topics
+SET
+    description = :newDescription,
+    attributes_updated_at = :updatedAt
+WHERE id = :topicId
+    AND EXISTS (
+        SELECT 1
+        FROM topic_members
+        WHERE topic_id = :topicId
+        AND user_id = :triggerUserId
+        AND role = :adminRoleValue
+    );
+
 updateTopicAvatarModel:
 -- with user permission check: role = admin; role is effective
 UPDATE topics

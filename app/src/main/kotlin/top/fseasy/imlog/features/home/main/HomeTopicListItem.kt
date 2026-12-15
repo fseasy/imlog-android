@@ -16,134 +16,135 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.ui.components.avatar.TopicAvatarImage
+import top.fseasy.imlog.ui.components.avatar.topicAvatarContentDescription
+import top.fseasy.imlog.ui.util.ImTimeUtils
 
 @Composable
 fun HomeTopicListItem(
     topic: HomeTopicUiModel,
     modifier: Modifier = Modifier,
 ) {
-  Box(
-      modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-      contentAlignment = Alignment.CenterStart,
+  val context = LocalContext.current
+  val formattedUpdatedAt =
+      remember(topic.messageUpdatedAt, context) {
+        ImTimeUtils.formatImTimeSummary(context, instant = topic.messageUpdatedAt)
+      }
+
+  val containerColor =
+      if (topic.isPinned) {
+        MaterialTheme.colorScheme.surfaceContainerLow
+      } else {
+        Color.Transparent
+      }
+
+  Row(
+      modifier =
+          modifier
+              .fillMaxWidth()
+              .background(containerColor)
+              .padding(horizontal = 16.dp, vertical = 13.dp),
+      verticalAlignment = Alignment.CenterVertically,
   ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-      TopicAvatarImage(
+    TopicAvatarImage(
         model = topic.avatarModel,
-        modifier =
-              Modifier.size(50.dp)
-                  .clip(CircleShape)
-                  .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)),
+        modifier = Modifier.size(52.dp),
         contentDescription =
-              stringResource(R.string.avatar_content_description, topic.name),
-      )
+            topicAvatarContentDescription(avatar = topic.avatarModel, topicName = topic.name),
+    )
 
-      Spacer(modifier = Modifier.width(16.dp))
+    Spacer(modifier = Modifier.width(14.dp))
 
-      Column(
-          modifier = Modifier.weight(1f),
-          verticalArrangement = Arrangement.Center,
+    Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.Center,
+    ) {
+      Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
       ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-              text = topic.name,
-              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-              color = MaterialTheme.colorScheme.onSurface,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.weight(1f, fill = false),
-          )
+        Text(
+            text = topic.name,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
 
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Text(
+            text = formattedUpdatedAt,
+            style = MaterialTheme.typography.labelSmall,
+            color =
+                if (topic.hasUnread) {
+                  MaterialTheme.colorScheme.primary
+                } else {
+                  MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                },
+        )
+      }
+
+      Spacer(modifier = Modifier.height(4.dp))
+
+      Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+            text = topic.snippet.toAnnotatedString(),
+            style = MaterialTheme.typography.bodyMedium,
+            color =
+                if (topic.hasUnread) {
+                  MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                } else {
+                  MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+
+        if (topic.isPinned || topic.hasUnread) {
           Spacer(modifier = Modifier.width(8.dp))
+          Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            if (topic.isPinned) {
+              Icon(
+                  painter = painterResource(R.drawable.icon_keep),
+                  contentDescription = stringResource(R.string.term_pinned),
+                  modifier = Modifier.size(15.dp),
+                  tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+              )
+            }
 
-          Text(
-              text = topic.messageFormatedUpdatedAt,
-              style = MaterialTheme.typography.labelSmall,
-              color =
-                  if (topic.hasUnread) {
-                    MaterialTheme.colorScheme.primary
-                  } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                  },
-          )
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-              text = topic.messageSnippet.toAnnotatedString(),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.weight(1f),
-          )
-
-          if (topic.isPinned || topic.hasUnread) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              if (topic.isPinned) {
-                Icon(
-                    painter = painterResource(R.drawable.icon_keep),
-                    contentDescription = stringResource(R.string.term_pinned),
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                )
-              }
-
-              if (topic.hasUnread) {
-                Box(
-                    modifier =
-                        Modifier.size(8.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                )
-              }
+            if (topic.hasUnread) {
+              Box(
+                  modifier =
+                      Modifier.size(8.dp)
+                          .clip(CircleShape)
+                          .background(MaterialTheme.colorScheme.primary),
+              )
             }
           }
         }
       }
     }
-  }
-}
-
-@Composable
-private fun MessageSnippet.toAnnotatedString(): AnnotatedString {
-  val headerColor = MaterialTheme.colorScheme.error
-  return buildAnnotatedString {
-    if (header.isNotBlank()) {
-      withStyle(style = SpanStyle(color = headerColor)) {
-        append(header)
-        append(" ")
-      }
-    }
-    append(content)
   }
 }

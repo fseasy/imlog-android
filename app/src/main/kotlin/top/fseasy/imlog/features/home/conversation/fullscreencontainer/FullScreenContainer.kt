@@ -11,7 +11,6 @@ import top.fseasy.imlog.features.home.conversation.toCoilFullScreenImageCacheKey
 import top.fseasy.imlog.features.home.conversation.toCoilThumbnailCacheKey
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
 import top.fseasy.imlog.ui.commonmain.CoilMessageIdModel
-import top.fseasy.imlog.ui.commonmain.LocalCurrentUserId
 import top.fseasy.imlog.ui.components.overlaylayout.OverlayLayoutScope
 
 /** It's under OverlayLayoutScope, so it hold `dismiss` call */
@@ -25,12 +24,10 @@ fun OverlayLayoutScope.FullScreenContainer(
 
   when (model) {
     is FullScreenContainerUiModel.ImageShow -> {
-      val signInUserId = LocalCurrentUserId.current
       val coilModel =
-          remember(model.id, signInUserId) {
+          remember(model.id) {
             CoilMessageIdModel(
                 messageId = model.id,
-                signInUserId = signInUserId,
             )
           }
       ImageFullScreenViewer(

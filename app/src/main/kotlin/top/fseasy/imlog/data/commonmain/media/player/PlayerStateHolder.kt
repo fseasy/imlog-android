@@ -8,13 +8,13 @@ import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
 
 data class PlayerMediaInput(
-  val id: String,
-  val uriStr: UriStr,
-  val mimeType: String?,
-  val fileDuration: Duration, // it's the prior duration.
+    val id: String,
+    val uriStr: UriStr,
+    val mimeType: String?,
+    val fileDuration: Duration, // it's the prior duration.
 )
 
-// 抽出播放器状态持有者接口（纯接口，不暴露 ExoPlayer 和 Context）
+/** 抽出播放器状态持有者接口（纯接口，不暴露 ExoPlayer 和 Context） 让各自平台实现接口 */
 interface PlayerStateHolder : AutoCloseable {
   val playbackState: StateFlow<MediaPlaybackState>
   val playPositionState: StateFlow<Duration>

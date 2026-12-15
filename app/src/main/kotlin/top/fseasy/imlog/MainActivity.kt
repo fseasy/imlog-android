@@ -14,11 +14,14 @@ import javax.inject.Inject
 import top.fseasy.imlog.appentry.AppEntryRoute
 import top.fseasy.imlog.ui.commonmain.ExternalFileActions
 import top.fseasy.imlog.ui.commonmain.LocalExternalFileActions
+import top.fseasy.imlog.ui.commonmain.util.ImTimeFormatter
+import top.fseasy.imlog.ui.commonmain.util.LocalImTimeFormatter
 import top.fseasy.imlog.ui.theme.ImlogTheme
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
   @Inject lateinit var externalFileActions: ExternalFileActions
+  @Inject lateinit var timeFormatter: ImTimeFormatter
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -36,7 +39,10 @@ class MainActivity : ComponentActivity() {
         Surface(
             modifier = Modifier.fillMaxSize(),
         ) {
-          CompositionLocalProvider(LocalExternalFileActions provides externalFileActions) {
+          CompositionLocalProvider(
+              LocalExternalFileActions provides externalFileActions,
+              LocalImTimeFormatter provides timeFormatter,
+          ) {
             AppEntryRoute()
           }
         }
