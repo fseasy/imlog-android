@@ -3,11 +3,8 @@ package top.fseasy.imlog.features.home.conversation.composer2.classicstyle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,55 +16,52 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
-import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.ScreenOrientation
-import top.fseasy.imlog.features.home.conversation.composer2.tabbedcard.SolidActionCard
 import top.fseasy.imlog.ui.util.toScreenConfiguration
-import kotlin.time.Duration
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClassicComposerDock(
-  state: ComposerDockState,
-  textFieldState: TextFieldState,
-  pulseProvider: () -> Float,
-  recordingDurationProvider: () -> Duration,
-  playPositionProvider: () -> Duration,
-  onVoiceNoteAction: (VoiceNoteAction) -> Unit,
-  onClearQuote: () -> Unit,
-  onTextFieldFocusChanged: (focused: Boolean) -> Unit,
-  onUpdateCachedImeHeightInDp: (ScreenOrientation, heightValueInDp: Float) -> Unit,
-  onComposerBarAction: (ComposerBarAction) -> Unit,
-  onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
-  onRecorderCardClick: () -> Unit,
-  modifier: Modifier = Modifier,
+    state: ComposerDockState,
+    textFieldState: TextFieldState,
+    pulseProvider: () -> Float,
+    recordingDurationProvider: () -> Duration,
+    playPositionProvider: () -> Duration,
+    onVoiceNoteAction: (VoiceNoteAction) -> Unit,
+    onClearQuote: () -> Unit,
+    onTextFieldFocusChanged: (focused: Boolean) -> Unit,
+    onUpdateCachedImeHeightInDp: (ScreenOrientation, heightValueInDp: Float) -> Unit,
+    onComposerBarAction: (ComposerBarAction) -> Unit,
+    onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
+    onAttachmentPanelAction: (ComposerAttachmentPanelAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
   val density = LocalDensity.current
   val keyboardController = LocalSoftwareKeyboardController.current
   val orientation = LocalConfiguration.current.toScreenConfiguration()
   val focusManager = LocalFocusManager.current
+  val focusRequester = remember { FocusRequester() }
   var isTextFieldFocused by remember { mutableStateOf(false) }
   val imeJitterGuard = rememberImeJitterGuard()
   val currentCachedHeightPx =
@@ -167,22 +161,24 @@ internal fun ClassicComposerDock(
     Column(modifier = Modifier.fillMaxWidth()) {
 
       // 顶部输入条
-      DockFloatingContent(
-          dockState = state,
-          textFieldState = textFieldState,
-          pulseProvider = pulseProvider,
-          recordingDurationProvider = recordingDurationProvider,
-          playPositionProvider = playPositionProvider,
-          onVoiceNoteAction = onVoiceNoteAction,
-          onClearQuote = onClearQuote,
-          onTextFieldFocusChanged = { focused ->
-            isTextFieldFocused = focused
-            imeJitterGuard.onFocusChanged(focused)
-            onTextFieldFocusChanged(focused)
-          },
-          onHoldToRecordAction = onHoldToRecordAction,
-          onComposerBarAction = onComposerBarAction,
-      )
+      CompositionLocalProvider(LocalComposerFocusRequester provides focusRequester) {
+        DockFloatingContent(
+            dockState = state,
+            textFieldState = textFieldState,
+            pulseProvider = pulseProvider,
+            recordingDurationProvider = recordingDurationProvider,
+            playPositionProvider = playPositionProvider,
+            onVoiceNoteAction = onVoiceNoteAction,
+            onClearQuote = onClearQuote,
+            onTextFieldFocusChanged = { focused ->
+              isTextFieldFocused = focused
+              imeJitterGuard.onFocusChanged(focused)
+              onTextFieldFocusChanged(focused)
+            },
+            onHoldToRecordAction = onHoldToRecordAction,
+            onComposerBarAction = onComposerBarAction,
+        )
+      }
 
       // 底部自适应高度占位容器
       Box(
@@ -216,8 +212,11 @@ internal fun ClassicComposerDock(
 
         if (isPanelVisible) {
           AttachmentPanel(
-              onRecorderClick = onRecorderCardClick,
-              onCameraClick = {}, // 后续接入相机
+              onSendAttachments = { uriStrs, hint ->
+                onAttachmentPanelAction(
+                    ComposerAttachmentPanelAction.SendAttachments(uriStrs = uriStrs, hint = hint),
+                )
+              },
               modifier =
                   Modifier.fillMaxWidth()
                       // 始终固定为其自身标准高度，靠外部 Box 的 clip/layout 裁剪，
@@ -230,29 +229,5 @@ internal fun ClassicComposerDock(
         }
       }
     }
-  }
-}
-
-@Composable
-fun AttachmentPanel(
-    onRecorderClick: () -> Unit,
-    onCameraClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-  Row(
-      modifier = modifier,
-      horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-      verticalAlignment = Alignment.CenterVertically,
-  ) {
-    SolidActionCard(
-        icon = ImageVector.vectorResource(R.drawable.icon_mic_rounded_24),
-        label = "Recorder",
-        onClick = onRecorderClick,
-    )
-    SolidActionCard(
-        icon = ImageVector.vectorResource(R.drawable.icon_camera_48px),
-        label = "Camera",
-        onClick = onCameraClick,
-    )
   }
 }

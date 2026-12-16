@@ -1,4 +1,4 @@
-package top.fseasy.imlog.ui.commonmain.model
+package top.fseasy.imlog.domain.model
 
 enum class MimeCategory {
   IMAGE,

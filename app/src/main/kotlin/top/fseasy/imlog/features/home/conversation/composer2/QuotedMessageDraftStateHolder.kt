@@ -116,8 +116,7 @@ class QuoteDraftStateHolder(
                 messageRepository.observeQuotedMessage(messageId).map {
                   when (it) {
                     is ObserveResult.Error -> null
-                    is ObserveResult.Success ->
-                        it.data.toUiModel(signInUserId = userId, messageId = messageId)
+                    is ObserveResult.Success -> it.data.toUiModel(signInUserId = userId)
                   }
                 }
           }

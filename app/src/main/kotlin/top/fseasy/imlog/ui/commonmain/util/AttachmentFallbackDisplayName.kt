@@ -1,8 +1,8 @@
 package top.fseasy.imlog.ui.commonmain.util
 
 import top.fseasy.imlog.domain.model.message.MessageType
-import top.fseasy.imlog.ui.commonmain.model.MimeCategory
-import top.fseasy.imlog.ui.commonmain.model.resolveMimeCategory
+import top.fseasy.imlog.domain.model.MimeCategory
+import top.fseasy.imlog.domain.model.resolveMimeCategory
 
 fun buildAttachmentFallbackDisplayName(
     messageType: MessageType.Attachment,

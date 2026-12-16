@@ -3,8 +3,8 @@ package top.fseasy.imlog.ui.mapper
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import top.fseasy.imlog.R
-import top.fseasy.imlog.ui.commonmain.model.MimeCategory
-import top.fseasy.imlog.ui.commonmain.model.resolveMimeCategory
+import top.fseasy.imlog.domain.model.MimeCategory
+import top.fseasy.imlog.domain.model.resolveMimeCategory
 
 /**
  * Stem is the filename excludes the suffix.
@@ -32,7 +32,7 @@ fun MimeCategory.toIconResId(): Int =
       MimeCategory.ARCHIVE -> R.drawable.icon_archive
       MimeCategory.APK -> R.drawable.icon_apk_document
       MimeCategory.TEXT -> R.drawable.icon_description
-      MimeCategory.GENERIC -> R.drawable.icon_file_present
+      MimeCategory.GENERIC -> R.drawable.icon_attach_file_rounded_24
     }
 
 @StringRes

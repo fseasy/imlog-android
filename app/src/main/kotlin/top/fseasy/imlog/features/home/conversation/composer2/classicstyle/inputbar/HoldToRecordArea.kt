@@ -8,8 +8,10 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -21,10 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.features.home.conversation.composer.LocalComposerFocusRequester // TODO:
-                                                                                        // find
-                                                                                        // back!Î
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ComposerHoldToRecordAction
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.LocalComposerFocusRequester
 import top.fseasy.imlog.features.home.conversation.composer2.holdToRecordGesture
 import top.fseasy.imlog.features.home.conversation.composer2.tapOrHoldToRecordGesture
 
@@ -32,7 +32,7 @@ import top.fseasy.imlog.features.home.conversation.composer2.tapOrHoldToRecordGe
 @Composable
 internal fun HoldToRecordArea(
     onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
-    modifier: Modifier = Modifier.Companion,
+    modifier: Modifier = Modifier,
 ) {
   Box(
       modifier =
@@ -71,7 +71,7 @@ internal fun TextInputMixHoldToRecordArea(
     onTextFieldFocusChanged: (Boolean) -> Unit,
     onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
     onLineCountChanged: (Int) -> Unit,
-    modifier: Modifier = Modifier.Companion,
+    modifier: Modifier = Modifier,
 ) {
   val keyboardController = LocalSoftwareKeyboardController.current
   val focusRequester = LocalComposerFocusRequester.current ?: remember { FocusRequester() }

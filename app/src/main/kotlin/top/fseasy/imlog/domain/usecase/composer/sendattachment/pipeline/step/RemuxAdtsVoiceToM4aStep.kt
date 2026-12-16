@@ -19,7 +19,7 @@ private val MIN_REMUX_DURATION = 10.seconds
 private val MAX_ALLOWED_TRUNCATION_GAP = 1.5.seconds
 private const val MIN_VALID_DURATION_RATIO = 0.85
 
-class RemuxVoiceAudioStep(
+class RemuxAdtsVoiceToM4aStep(
     private val audioRemuxService: AudioRemuxService,
     private val storageRepository: StorageRepository,
     private val attachmentPathPolicy: AttachmentPathPolicy,
@@ -28,7 +28,13 @@ class RemuxVoiceAudioStep(
 
   override suspend fun execute(task: AttachmentProcessingTask): StageResult {
     val currentCachePath = task.internalCachePath ?: return missingCacheFailure()
-    val currentDisplayName = task.fileMetadata.displayName
+    val currentDisplayName =
+        task.fileMetadata.displayName
+            ?: return StageResult.Failure(
+                stage = AttachmentProcessingStage.RemuxAudio,
+                retryable = false,
+                cause = IllegalStateException("Remux while voice file name displayName is null"),
+            )
     val currentMimeType = task.fileMetadata.mimeType
     val expectedDuration = task.fileMetadata.duration
 

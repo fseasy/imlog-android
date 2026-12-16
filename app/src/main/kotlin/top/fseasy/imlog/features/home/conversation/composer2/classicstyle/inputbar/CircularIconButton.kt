@@ -30,39 +30,39 @@ import top.fseasy.imlog.ui.theme.ImlogTheme
 
 @Composable
 fun CircularIconButton(
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier.Companion,
-  size: Dp = ActionButtonSize, // 视觉尺寸
-  backgroundColor: Color = Color.Transparent,
-  borderColor: Color? = null,
-  content: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = ActionButtonSize, // 视觉尺寸
+    backgroundColor: Color = Color.Transparent,
+    borderColor: Color? = null,
+    content: @Composable () -> Unit,
 ) {
   // 外层透明 Box 负责拦截触摸事件与热区
 
   Box(
-    modifier =
-      modifier
-        .height(48.dp) // Try to follow the Material design specification.
-        .width(38.dp) // but have to reduce the width
-        .clickable(
-          interactionSource = remember { MutableInteractionSource() },
-          indication = null, // 点击水波纹可根据需要决定在内圈还是外圈
-          onClick = onClick,
-        ),
-    contentAlignment = Alignment.Center,
+      modifier =
+          modifier
+              .height(48.dp) // Try to follow the Material design specification.
+              .width(38.dp) // but have to reduce the width
+              .clickable(
+                  interactionSource = remember { MutableInteractionSource() },
+                  indication = null, // 点击水波纹可根据需要决定在内圈还是外圈
+                  onClick = onClick,
+              ),
+      contentAlignment = Alignment.Center,
   ) {
     // 内层 Box 负责视觉渲染（圆形背景/边框）
     Box(
-      modifier =
-        Modifier.size(size)
-          .clip(CircleShape)
-          .then(
-            if (borderColor != null)
-              Modifier.border(ActionBorderWidth, borderColor, CircleShape)
-            else Modifier.Companion,
-          )
-          .background(backgroundColor),
-      contentAlignment = Alignment.Center,
+        modifier =
+            Modifier.size(size)
+                .clip(CircleShape)
+                .then(
+                    if (borderColor != null)
+                        Modifier.border(ActionBorderWidth, borderColor, CircleShape)
+                    else Modifier,
+                )
+                .background(backgroundColor),
+        contentAlignment = Alignment.Center,
     ) {
       content()
     }
@@ -76,42 +76,42 @@ fun CircularIconPreview() {
     Surface {
       Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         CircularIconButton(
-          onClick = {},
-          borderColor = Color.Black,
+            onClick = {},
+            borderColor = Color.Black,
         ) {
           val iconRes = R.drawable.icon_keyboard_keys_24px_refactor
 
           Icon(
-            painter = painterResource(iconRes),
-            contentDescription = "Toggle Input Mode",
-            tint = Color.Black,
-            modifier = Modifier.size(ActionIconSize),
+              painter = painterResource(iconRes),
+              contentDescription = "Toggle Input Mode",
+              tint = Color.Black,
+              modifier = Modifier.size(ActionIconSize),
           )
         }
 
         CircularIconButton(
-          onClick = {},
-          borderColor = Color.Black,
+            onClick = {},
+            borderColor = Color.Black,
         ) {
           val iconRes = R.drawable.icon_hold_to_record_24px_scaled
           Icon(
-            painter = painterResource(iconRes),
-            contentDescription = "Toggle Input Mode",
-            tint = Color.Black,
-            modifier = Modifier.size(ActionIconSize),
+              painter = painterResource(iconRes),
+              contentDescription = "Toggle Input Mode",
+              tint = Color.Black,
+              modifier = Modifier.size(ActionIconSize),
           )
         }
 
         // 附件展开/收起按钮
         CircularIconButton(
-          onClick = {},
-          borderColor = Color.Black,
+            onClick = {},
+            borderColor = Color.Black,
         ) {
           Icon(
-            imageVector = Icons.Rounded.Add,
-            contentDescription = "Toggle Attachment",
-            tint = Color.Black,
-            modifier = Modifier.size(ActionIconSize),
+              imageVector = Icons.Rounded.Add,
+              contentDescription = "Toggle Attachment",
+              tint = Color.Black,
+              modifier = Modifier.size(ActionIconSize),
           )
         }
       }

@@ -266,4 +266,7 @@
     <string name="topic_settings_error_crop_avatar_save">Save cropped avatar failed</string>
     <string name="topic_settings_error_update_description">Update description failed</string>
     <string name="term_attachment_is_under_processing">Attachment is being processed。</string>
+    <string name="term_gallery">Gallery</string>
+    <string name="term_audio">Audio</string>
+    <string name="composer_new_voice_note">new voice note</string>
 </resources>

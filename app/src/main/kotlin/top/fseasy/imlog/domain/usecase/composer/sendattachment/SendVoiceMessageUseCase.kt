@@ -7,14 +7,12 @@ import timber.log.Timber
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
-import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.AttachmentInitialSourcePath
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.InitializeAttachmentMessagesUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.PendingAttachmentInitItem
-
-private const val MIME_TYPE_AAC_ADTS = "audio/aac"
 
 class SendVoiceMessageUseCase
 @Inject
@@ -30,8 +28,8 @@ constructor(
   ): Boolean {
     val detail = draft.detail
     val indexMetadata =
-      AttachmentMetadataSnapshot(
-            displayName = "voice_${messageTimestamp.toEpochMilliseconds()}.aac",
+        AttachmentMetadataSnapshot(
+            displayName = "voice_${messageTimestamp.toEpochMilliseconds()}$SUFFIX_AAC_ADTS",
             fileSize = null,
             mimeType = MIME_TYPE_AAC_ADTS,
             duration = detail.duration,
@@ -44,11 +42,11 @@ constructor(
               topicId = topicId,
               item =
                   PendingAttachmentInitItem(
-                    sourcePath = AttachmentInitialSourcePath.InternalCache(detail.filePath),
-                    messageTimestamp = messageTimestamp,
-                    messageType = MessageType.Voice,
-                    metadataSnapshot = indexMetadata,
-                    waveform = detail.waveform,
+                      sourcePath = AttachmentInitialSourcePath.InternalCache(detail.filePath),
+                      messageTimestamp = messageTimestamp,
+                      messageType = MessageType.Voice,
+                      metadataSnapshot = indexMetadata,
+                      waveform = detail.waveform,
                   ),
           )
         } catch (e: CancellationException) {
@@ -62,3 +60,6 @@ constructor(
     return true
   }
 }
+
+private const val MIME_TYPE_AAC_ADTS = "audio/aac"
+private const val SUFFIX_AAC_ADTS = ".aac"

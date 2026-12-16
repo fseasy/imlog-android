@@ -191,7 +191,7 @@ class ClassicComposerUiStateHolder(
     }
   }
 
-  fun dismissPanel() = prefs.update { s -> s.copy(activePanel = ActivePanel.NONE) }
+  fun dismissAttachmentPanel() = prefs.update { s -> s.copy(activePanel = ActivePanel.NONE) }
 
   fun toggleHoldToRecordMode() {
     prefs.update { s -> s.copy(isHoldToRecordMode = !s.isHoldToRecordMode) }

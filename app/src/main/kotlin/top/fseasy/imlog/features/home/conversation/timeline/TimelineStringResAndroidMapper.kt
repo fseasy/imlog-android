@@ -5,7 +5,7 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.message.LoadedDisplayName
 import top.fseasy.imlog.domain.model.message.LoadedUsername
 import top.fseasy.imlog.domain.model.message.MessageType
-import top.fseasy.imlog.ui.commonmain.model.mimeTypeToExtensionOrNull
+import top.fseasy.imlog.domain.model.mimeTypeToExtensionOrNull
 import top.fseasy.imlog.ui.commonmain.util.buildAttachmentFallbackDisplayName
 import top.fseasy.imlog.ui.mapper.toDefaultFileStemResId
 

@@ -9,7 +9,7 @@ import androidx.compose.ui.text.style.TextOverflow
 @Composable
 internal fun DeletedQuoteContent() {
   Text(
-    text = "Original message deleted", // 可替换为你们的“原消息已删除”字符串资源
+    text = "Original message deleted",
     style =
       MaterialTheme.typography.bodySmall.copy(
         fontStyle = FontStyle.Italic,

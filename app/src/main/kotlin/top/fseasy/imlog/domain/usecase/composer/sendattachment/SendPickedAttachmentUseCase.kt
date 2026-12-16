@@ -11,11 +11,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
+import top.fseasy.imlog.domain.model.MimeCategory
 import top.fseasy.imlog.domain.model.TopicId
-import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.AttachmentHint
 import top.fseasy.imlog.domain.model.message.MessageType
+import top.fseasy.imlog.domain.model.message.PickedAttachmentInput
+import top.fseasy.imlog.domain.model.message.SendPickedAttachmentsResult
 import top.fseasy.imlog.domain.model.message.StageResult
+import top.fseasy.imlog.domain.model.resolveMimeCategory
 import top.fseasy.imlog.domain.port.FileMetadataInspector
 import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.AttachmentInitialSourcePath
@@ -27,17 +32,6 @@ import top.fseasy.imlog.domain.usecase.composer.sendattachment.taskstate.MarkAtt
 
 private const val RESOLVE_METADATA_CONCURRENCY = 4
 private const val COPY_TO_CACHE_CONCURRENCY = 2
-
-data class PickedAttachmentInput(
-    val uriStr: UriStr,
-    /** 如果明确知道来自某种特定选择器（如仅图片）可传入；传 null 或 GenericFile 会自动嗅探实际类型 */
-    val hintMessageType: MessageType.Attachment? = null,
-)
-
-data class SendPickedAttachmentsResult(
-    val totalRequested: Int,
-    val acceptedCount: Int,
-)
 
 class SendPickedAttachmentsUseCase(
     private val metadataInspector: FileMetadataInspector,
@@ -131,17 +125,16 @@ class SendPickedAttachmentsUseCase(
               return null
             }
 
-    val finalMessageType =
-        when (val hint = input.hintMessageType) {
-          null,
-          MessageType.GenericFile -> queriedMetadata.mimeType.mimeTypeToMessageType()
-          else -> hint
-        }
+    val exactMessageType =
+        resolveExtractMessageType(
+            hintMessageType = input.hintMessageType,
+            mimeType = queriedMetadata.mimeType,
+        )
 
     return PendingAttachmentInitItem(
         sourcePath = AttachmentInitialSourcePath.ExternalPicked(input.uriStr),
         messageTimestamp = messageTimestamp,
-        messageType = finalMessageType,
+        messageType = exactMessageType,
         metadataSnapshot = queriedMetadata,
     )
   }
@@ -182,8 +175,31 @@ class SendPickedAttachmentsUseCase(
 }
 
 /** Helper function to map mimetype to MessageType. Mainly for GenericFile */
-private fun String?.mimeTypeToMessageType(): MessageType.Attachment =
-    if (this == null) MessageType.GenericFile
-    else if (startsWith("video")) MessageType.Video
-    else if (startsWith("audio")) MessageType.Audio
-    else if (startsWith("image")) MessageType.Image else MessageType.GenericFile
+private fun resolveExtractMessageType(
+    hintMessageType: AttachmentHint,
+    mimeType: String?,
+): MessageType.Attachment =
+    when (hintMessageType) {
+      is AttachmentHint.Exact -> hintMessageType.type
+      AttachmentHint.AutoDetect -> {
+        val mimeCategory = resolveMimeCategory(mimeType)
+        when (mimeCategory) {
+          MimeCategory.IMAGE -> MessageType.Image
+          MimeCategory.VIDEO -> MessageType.Video
+          MimeCategory.AUDIO -> MessageType.Audio
+          else -> MessageType.GenericFile
+        }
+      }
+      AttachmentHint.VisualMedia -> {
+        when (val mimeCategory = resolveMimeCategory(mimeType)) {
+          MimeCategory.IMAGE -> MessageType.Image
+          MimeCategory.VIDEO -> MessageType.Video
+          else -> {
+            KermitLoggers.usecase.w {
+              "AttachmentHint VisualMedia while mime=$mimeType,category=$mimeCategory"
+            }
+            MessageType.GenericFile
+          }
+        }
+      }
+    }

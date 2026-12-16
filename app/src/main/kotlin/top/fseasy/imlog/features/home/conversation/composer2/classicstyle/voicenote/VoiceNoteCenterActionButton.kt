@@ -32,27 +32,27 @@ import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputb
 
 @Composable
 fun VoiceNoteCenterActionButton(
-  isPaused: Boolean,
-  onPauseClick: () -> Unit,
-  onResumeClick: () -> Unit,
-  modifier: Modifier = Modifier.Companion,
+    isPaused: Boolean,
+    onPauseClick: () -> Unit,
+    onResumeClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
   val colorScheme = MaterialTheme.colorScheme
 
   val buttonBgColor by
-  animateColorAsState(
-    targetValue =
-      if (isPaused) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh,
-    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-    label = "VoiceNoteButtonBgColor",
-  )
+      animateColorAsState(
+          targetValue =
+              if (isPaused) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh,
+          animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+          label = "VoiceNoteButtonBgColor",
+      )
 
   val buttonContentColor by
-  animateColorAsState(
-    targetValue = if (isPaused) colorScheme.onSecondaryContainer else colorScheme.onSurface,
-    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-    label = "VoiceNoteButtonContentColor",
-  )
+      animateColorAsState(
+          targetValue = if (isPaused) colorScheme.onSecondaryContainer else colorScheme.onSurface,
+          animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+          label = "VoiceNoteButtonContentColor",
+      )
 
   val borderStroke =
       if (!isPaused) {
@@ -62,36 +62,36 @@ fun VoiceNoteCenterActionButton(
       }
 
   FilledTonalButton(
-    onClick = { if (isPaused) onResumeClick() else onPauseClick() },
-    modifier = modifier.height(ActionButtonSize).widthIn(min = 146.dp),
-    shape = RoundedCornerShape(8.dp),
-    border = borderStroke,
-    colors =
-      ButtonDefaults.filledTonalButtonColors(
-        containerColor = buttonBgColor,
-        contentColor = buttonContentColor,
-      ),
-    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+      onClick = { if (isPaused) onResumeClick() else onPauseClick() },
+      modifier = modifier.height(ActionButtonSize).widthIn(min = 146.dp),
+      shape = RoundedCornerShape(8.dp),
+      border = borderStroke,
+      colors =
+          ButtonDefaults.filledTonalButtonColors(
+              containerColor = buttonBgColor,
+              contentColor = buttonContentColor,
+          ),
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
   ) {
     AnimatedContent(
-      targetState = isPaused,
-      transitionSpec = { fadeIn() togetherWith fadeOut() },
-      label = "VoiceNoteButtonContentTransition",
+        targetState = isPaused,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "VoiceNoteButtonContentTransition",
     ) { paused ->
       val icon =
-        if (paused) painterResource(R.drawable.icon_mic_rounded_24)
-        else painterResource(R.drawable.icon_pause_rounded_nonfill_24)
+          if (paused) painterResource(R.drawable.icon_mic_rounded_24)
+          else painterResource(R.drawable.icon_pause_rounded_nonfill_24)
       val label =
-        if (paused) stringResource(R.string.composer_voice_note_btn_resume)
-        else stringResource(R.string.composer_voice_note_btn_pause)
+          if (paused) stringResource(R.string.composer_voice_note_btn_resume)
+          else stringResource(R.string.composer_voice_note_btn_pause)
       Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Icon(
-          painter = icon,
-          contentDescription = label,
-          modifier = Modifier.size(18.dp),
+            painter = icon,
+            contentDescription = label,
+            modifier = Modifier.size(18.dp),
         )
         Text(text = label, maxLines = 1)
       }

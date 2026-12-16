@@ -40,7 +40,6 @@ import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.Compos
 internal fun ComposerActionArea(
     hasSendableContent: Boolean,
     textFieldLineCount: Int,
-    isHoldToRecordMode: Boolean,
     isAttachmentActive: Boolean,
     onComposerBarAction: (ComposerBarAction) -> Unit,
     modifier: Modifier = Modifier,
@@ -124,24 +123,15 @@ internal fun ComposerActionArea(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          // 切换语音 / 键盘
+          // voice note button
           CircularIconButton(
               onClick = {
-                val willBeHoldToRecord = !isHoldToRecordMode
-                if (willBeHoldToRecord) {
-                  // do side effect directly
-                  keyboardController?.hide()
-                }
-                onComposerBarAction(ComposerBarAction.ToggleHoldToRecordMode)
+                onComposerBarAction(ComposerBarAction.StartDirectVoiceNote)
               },
               borderColor = MaterialTheme.colorScheme.outline,
           ) {
-            val iconRes =
-                if (isHoldToRecordMode) R.drawable.icon_keyboard_keys_24px_refactor
-                else R.drawable.icon_hold_to_record_24px_scaled
-            val descriptionRes =
-                if (isHoldToRecordMode) R.string.composer_bar_btn_toggle_to_default_desc
-                else R.string.composer_bar_btn_toggle_to_hold_to_record_desc
+            val iconRes = R.drawable.icon_mic_rounded_24
+            val descriptionRes = R.string.composer_new_voice_note
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = stringResource(descriptionRes),

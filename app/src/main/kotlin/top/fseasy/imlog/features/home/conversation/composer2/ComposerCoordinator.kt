@@ -5,15 +5,15 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import top.fseasy.imlog.common.CloseableScope
 import top.fseasy.imlog.common.launchCatching
 import top.fseasy.imlog.di.ApplicationDefaultScope
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.AttachmentHint
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.model.message.MessageType
+import top.fseasy.imlog.domain.model.message.PickedAttachmentInput
 import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.domain.port.audio.VoiceDraftAudioProcessor
 import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
@@ -21,7 +21,6 @@ import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.SendTextMessageUseCase
-import top.fseasy.imlog.domain.usecase.composer.sendattachment.PickedAttachmentInput
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendPickedAttachmentsUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendVoiceMessageUseCase
 import top.fseasy.imlog.features.home.conversation.ConversationUiEvent
@@ -131,18 +130,18 @@ constructor(
   }
 
   /**
-   * @param unifiedMessageType if it has the same messageType, set it to avoid get-metadata logic,
-   *   else leave it null
+   * @param messageTypeHint if you know the messageType, set it to avoid get-metadata logic, or set
+   *   AutoDetect
    */
-  fun sendMultipleAttachments(
+  fun sendAttachments(
       uriStrs: List<UriStr>,
-      unifiedMessageType: MessageType.Attachment? = null,
+      messageTypeHint: AttachmentHint,
   ) {
     applicationDefaultScope.launchCatching {
       val inputs = uriStrs.map { uriStr ->
         PickedAttachmentInput(
             uriStr = uriStr,
-            hintMessageType = unifiedMessageType,
+            hintMessageType = messageTypeHint,
         )
       }
       sendPickedAttachmentsUseCase(

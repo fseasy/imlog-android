@@ -46,7 +46,7 @@ class AttachmentPathPolicy(
   /** 外部持久存储的位置 */
   fun generateSharedPersistPath(
       messageTimestamp: Instant,
-      originalDisplayName: String,
+      originalDisplayName: String?,
   ): AppManagedPathModel.Shared {
     val tz = TimeZone.currentSystemDefault()
     val filename =

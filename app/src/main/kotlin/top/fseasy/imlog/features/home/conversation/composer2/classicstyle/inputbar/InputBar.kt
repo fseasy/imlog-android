@@ -69,14 +69,9 @@ internal fun InputBar(
     ComposerActionArea(
         hasSendableContent = hasText,
         textFieldLineCount = lineCount,
-        isHoldToRecordMode = isHoldToRecordMode,
         isAttachmentActive = isAttachmentPanelActive,
         onComposerBarAction = onComposerBarAction,
         modifier = Modifier.padding(end = 12.dp),
     )
   }
 }
-
-// -------------------------------------------------------------------------------------
-// 抽离的独立子组件
-// -------------------------------------------------------------------------------------

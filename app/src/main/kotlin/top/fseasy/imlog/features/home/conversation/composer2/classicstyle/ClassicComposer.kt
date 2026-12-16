@@ -21,8 +21,8 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.port.audio.AudioRecordError
 import top.fseasy.imlog.domain.model.ScreenOrientation
+import top.fseasy.imlog.domain.port.audio.AudioRecordError
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.GestureEvaluation
 import top.fseasy.imlog.features.home.conversation.composer2.HoldToSpeakOverlay
@@ -74,7 +74,19 @@ fun ClassicComposer(
           when (action) {
             ComposerBarAction.LogEntry -> coordinator.sendTextMessage()
             ComposerBarAction.ToggleAttachment -> uiStateHolder.toggleAttachmentPanel()
-            ComposerBarAction.ToggleHoldToRecordMode -> uiStateHolder.toggleHoldToRecordMode()
+            ComposerBarAction.StartDirectVoiceNote -> uiStateHolder.startDirectVoiceNote()
+          }
+        }
+      }
+
+  val onAttachmentPanelAction: (ComposerAttachmentPanelAction) -> Unit =
+      remember(coordinator, uiStateHolder) {
+        { action ->
+          when (action) {
+            is ComposerAttachmentPanelAction.SendAttachments -> {
+              coordinator.sendAttachments(action.uriStrs, messageTypeHint = action.hint)
+              uiStateHolder.dismissAttachmentPanel()
+            }
           }
         }
       }
@@ -89,12 +101,12 @@ fun ClassicComposer(
       onSendHoldingVoice = voiceComposer::onStopHolding,
       onCancelHoldingVoice = voiceComposer::onDiscardHolding,
       onLockHoldingVoice = voiceComposer::onLockHolding,
-      onStartDirectVoiceNote = uiStateHolder::startDirectVoiceNote,
       onVoiceNoteAction = uiStateHolder::onVoiceNoteAction,
       onClearQuote = coordinator.quotedMessageDraftStateHolder::clearQuotedMessage,
       onUpdateCachedImeHeightInDp = uiStateHolder::updateCachedImeHeight,
       onTextFieldFocusChanged = uiStateHolder::onTextFieldFocusChanged,
       onComposerBarAction = onComposerBarAction,
+      onAttachmentPanelAction = onAttachmentPanelAction,
       onBaseHeightPxChanged = onBaseHeightPxChanged,
       modifier = modifier,
   )
@@ -112,12 +124,12 @@ private fun ClassicComposerContent(
     onSendHoldingVoice: () -> Unit,
     onCancelHoldingVoice: () -> Unit,
     onLockHoldingVoice: () -> Unit,
-    onStartDirectVoiceNote: () -> Unit,
     onVoiceNoteAction: (VoiceNoteAction) -> Unit,
     onClearQuote: () -> Unit,
     onUpdateCachedImeHeightInDp: (ScreenOrientation, heightValueInDp: Float) -> Unit,
     onTextFieldFocusChanged: (focused: Boolean) -> Unit,
     onComposerBarAction: (ComposerBarAction) -> Unit,
+    onAttachmentPanelAction: (ComposerAttachmentPanelAction) -> Unit,
     modifier: Modifier = Modifier,
     onBaseHeightPxChanged: (Int) -> Unit = {},
 ) {
@@ -137,7 +149,7 @@ private fun ClassicComposerContent(
         pendingDirectRecordAfterPermission = false
         if (isGranted) {
           if (shouldStartDirect) {
-            onStartDirectVoiceNote()
+            onComposerBarAction(ComposerBarAction.StartDirectVoiceNote)
           }
           // Hold-to-Talk 场景下权限弹窗会打断长按手势，授权后由用户再次按住即可（与微信一致）
         } else {
@@ -153,7 +165,7 @@ private fun ClassicComposerContent(
 
   val onRequestDirectVoiceNote: () -> Unit = {
     if (micPermissionState.status.isGranted) {
-      onStartDirectVoiceNote()
+      onComposerBarAction(ComposerBarAction.StartDirectVoiceNote)
     } else {
       pendingDirectRecordAfterPermission = true
       micPermissionState.launchPermissionRequest()
@@ -220,11 +232,11 @@ private fun ClassicComposerContent(
         onUpdateCachedImeHeightInDp = onUpdateCachedImeHeightInDp,
         onComposerBarAction = onComposerBarAction,
         onHoldToRecordAction = onHoldToRecordAction,
-        onRecorderCardClick = onRequestDirectVoiceNote,
         modifier =
             Modifier.align(Alignment.BottomCenter).onSizeChanged {
               onBaseHeightPxChanged(it.height)
             },
+        onAttachmentPanelAction = onAttachmentPanelAction,
     )
 
     activeGeometry?.run {

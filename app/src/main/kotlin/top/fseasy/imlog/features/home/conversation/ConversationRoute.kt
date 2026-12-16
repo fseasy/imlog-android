@@ -82,7 +82,7 @@ fun ConversationRoute(
         {
           focusManager.clearFocus()
           when (composerPresentation) {
-            is ComposerPresentation.Classic -> composerPresentation.uiStateHolder.dismissPanel()
+            is ComposerPresentation.Classic -> composerPresentation.uiStateHolder.dismissAttachmentPanel()
           }
         }
       }

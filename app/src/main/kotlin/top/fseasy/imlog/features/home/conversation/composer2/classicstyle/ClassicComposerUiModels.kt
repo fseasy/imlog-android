@@ -1,10 +1,14 @@
 package top.fseasy.imlog.features.home.conversation.composer2.classicstyle
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.model.ScreenOrientation
+import top.fseasy.imlog.domain.model.UriStr
+import top.fseasy.imlog.domain.model.message.AttachmentHint
+import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.features.home.conversation.timeline.QuotedMessageUiModel
 
 /** 真正决定 Dock 顶部浮层展示什么内容的唯一状态 */
@@ -102,17 +106,14 @@ internal sealed interface ComposerBarAction : ClassicComposerAction {
 
   data object LogEntry : ComposerBarAction
 
-  data object ToggleHoldToRecordMode : ComposerBarAction
+  data object StartDirectVoiceNote : ComposerBarAction
 
   data object ToggleAttachment : ComposerBarAction
 }
 
-sealed interface ComposerAttachmentStageAction : ClassicComposerAction {
-  data class SelectAlbums(val uris: List<android.net.Uri>) : ComposerAttachmentStageAction
-
-  data class SelectAudios(val uris: List<android.net.Uri>) : ComposerAttachmentStageAction
-
-  data class SelectFiles(val uris: List<android.net.Uri>) : ComposerAttachmentStageAction
+sealed interface ComposerAttachmentPanelAction : ClassicComposerAction {
+  data class SendAttachments(val uriStrs: List<UriStr>, val hint: AttachmentHint) :
+      ComposerAttachmentPanelAction
 }
 
 sealed interface VoiceNoteAction {
@@ -128,3 +129,5 @@ sealed interface VoiceNoteAction {
 
   data object Send : VoiceNoteAction
 }
+
+val LocalComposerFocusRequester = staticCompositionLocalOf<FocusRequester?> { null }
