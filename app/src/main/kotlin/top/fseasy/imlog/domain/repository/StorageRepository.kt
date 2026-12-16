@@ -1,17 +1,11 @@
 package top.fseasy.imlog.domain.repository
 
-import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import top.fseasy.imlog.domain.StorageException
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.CopiedStorageFile
 import top.fseasy.imlog.domain.model.UriStr
-import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
-import top.fseasy.imlog.domain.model.message.MediaDimension
-import top.fseasy.imlog.domain.model.message.VideoStreamInfo
-import top.fseasy.imlog.domain.port.FileMetadataInspector
-import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
 
 /**
  * 设置成功后返回最终的显示名称（列表，因为可能有子目录）.
@@ -20,18 +14,6 @@ import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
  */
 data class SetupSharedStorageRootResult(
     val actualSubDirSegments: List<String>,
-)
-
-/**
- * 通过查 db index 里的 file metadata 时返回的结果。和 [AttachmentMetadataSnapshot] 相比， 这里不要求 [displayName] 存在。
- */
-data class QueriedFileIndexMetadata(
-    val displayName: String? = null,
-    val fileSize: Long? = null,
-    val mimeType: String? = null,
-    val width: Int? = null,
-    val height: Int? = null,
-    val duration: Duration? = null,
 )
 
 interface StorageRepository {

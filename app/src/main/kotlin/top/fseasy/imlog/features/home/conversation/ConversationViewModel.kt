@@ -20,9 +20,7 @@ import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.domain.port.player.MediaPlaybackController
 import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.repository.MessageRepository
@@ -198,7 +196,7 @@ constructor(
   }
 
   /** query storage path, if not null then sending UI Effect */
-  fun requestOpenGenericFile(messageId: MessageId) {
+  fun requestOpenGenericFile(messageId: MessageId, displayName: String, mimeType: String?) {
     viewModelScope.launch {
       val attachmentFile =
           messageRepository.getAttachmentFilePath(
@@ -211,7 +209,13 @@ constructor(
             ConversationUiEvent.ShowGeneralNotice(GeneralNotice.AttachmentFileIsProcessing),
         )
       } else {
-        _uiEvents.trySend(ConversationUiEvent.OpenFileWithChooser(persistedPath))
+        _uiEvents.trySend(
+            ConversationUiEvent.OpenFileWithChooser(
+                persistedPath,
+                displayName = displayName,
+                mimeType = mimeType,
+            ),
+        )
       }
     }
   }

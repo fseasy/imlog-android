@@ -2,34 +2,36 @@ package top.fseasy.imlog.features.appinit.welcome
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.common.KermitLoggers
-import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.repository.UserRepository
 import top.fseasy.imlog.domain.usecase.CreateFirstTopicResult
 import top.fseasy.imlog.domain.usecase.WelcomeUseCase
 
-@HiltViewModel
+@HiltViewModel(assistedFactory = WelcomeViewModel.Factory::class)
 class WelcomeViewModel
-@Inject
+@AssistedInject
 constructor(
-    // TODO: use factory to receive a UserId
-    private val userRepository: UserRepository,
+    @Assisted userIdRaw: String,
     private val welcomeUseCase: WelcomeUseCase,
 ) : ViewModel() {
+
+  @AssistedFactory
+  interface Factory {
+    fun create(@Assisted userIdRaw: String): WelcomeViewModel
+  }
 
   private val _uiState = MutableStateFlow(WelcomeUiState())
   val uiState = _uiState.asStateFlow()
 
-  private var activeUserId: UserId? = null
+  private val userId = UserId(userIdRaw)
 
   init {
     initializeWelcome()
@@ -37,18 +39,15 @@ constructor(
 
   private fun initializeWelcome() {
     viewModelScope.launch {
-      val auth = userRepository.authState.filterIsInstance<AuthState.Authenticated>().first()
-      activeUserId = auth.userId
-      createFirstTopic(auth.userId)
+      createFirstTopic()
     }
   }
 
   fun retryTopicInit() {
-    val userId = activeUserId ?: return
-    viewModelScope.launch { createFirstTopic(userId) }
+    viewModelScope.launch { createFirstTopic() }
   }
 
-  private suspend fun createFirstTopic(userId: UserId) {
+  private suspend fun createFirstTopic() {
     _uiState.update { it.copy(topicInitState = TopicInitState.Preparing) }
     when (val r = welcomeUseCase.autoCreateFirstTopicAndMark(userId)) {
       is CreateFirstTopicResult.SkipCreate,
@@ -65,7 +64,6 @@ constructor(
   }
 
   fun startApp() {
-    val userId = activeUserId ?: return
     val current = _uiState.value
     if (current.isFinishing || current.topicInitState !is TopicInitState.Ready) return
 

@@ -21,27 +21,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
+import top.fseasy.imlog.ui.commonmain.util.LocalImTimeFormatter
 import top.fseasy.imlog.ui.components.avatar.TopicAvatarImage
 import top.fseasy.imlog.ui.components.avatar.topicAvatarContentDescription
-import top.fseasy.imlog.ui.util.ImTimeUtils
 
 @Composable
 fun HomeTopicListItem(
     topic: HomeTopicUiModel,
     modifier: Modifier = Modifier,
 ) {
-  val context = LocalContext.current
-  val formattedUpdatedAt =
-      remember(topic.messageUpdatedAt, context) {
-        ImTimeUtils.formatImTimeSummary(context, instant = topic.messageUpdatedAt)
-      }
+  val timeFormatter = LocalImTimeFormatter.current
+  val messageUpdatedAtTextString =
+      remember(topic.messageUpdatedAt) { timeFormatter.formatMessageTime(topic.messageUpdatedAt) }
 
   val containerColor =
       if (topic.isPinned) {
@@ -88,7 +85,7 @@ fun HomeTopicListItem(
         Spacer(modifier = Modifier.width(8.dp))
 
         Text(
-            text = formattedUpdatedAt,
+            text = messageUpdatedAtTextString,
             style = MaterialTheme.typography.labelSmall,
             color =
                 if (topic.hasUnread) {

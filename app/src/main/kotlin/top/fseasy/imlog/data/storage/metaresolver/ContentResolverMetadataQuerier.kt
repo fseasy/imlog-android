@@ -10,7 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import top.fseasy.imlog.domain.repository.QueriedFileIndexMetadata
+import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 
 /**
  * 通过 [android.content.ContentResolver.query] 查询 `content://` URI 的索引属性（不开文件流）。
@@ -32,14 +32,14 @@ internal object ContentResolverMetadataQuerier {
       }
 
   /**
-   * 不打开文件流, 查询 [QueriedFileIndexMetadata] 需要的字段。
+   * 不打开文件流, 查询 [AttachmentMetadataSnapshot] 需要的字段。
    *
    * @throws CancellationException
    */
   suspend fun queryIndex(
       context: Context,
       uri: Uri,
-  ): QueriedFileIndexMetadata =
+  ): AttachmentMetadataSnapshot =
       withContext(Dispatchers.IO) {
         // 1. 先尝试完整媒体索引列（含宽高、时长、旋转角）
         val fullResult =
@@ -49,7 +49,7 @@ internal object ContentResolverMetadataQuerier {
               val orientation = cursor.getIntOrNull(MediaStore.MediaColumns.ORIENTATION) ?: 0
               val isRotated = orientation == 90 || orientation == 270
 
-              QueriedFileIndexMetadata(
+              AttachmentMetadataSnapshot(
                   displayName = readDisplayNameOrNull(cursor, uri = uri),
                   fileSize = cursor.getLongOrNull(OpenableColumns.SIZE)?.takeIf { it >= 0L },
                   mimeType =
@@ -70,7 +70,7 @@ internal object ContentResolverMetadataQuerier {
         // 2. 若 Provider 拒绝媒体扩展列（如部分 FileProvider），降级只查通用 OpenableColumns
         val basicResult =
             syncQueryWithProjectionOrNull(context, uri, BASIC_INDEX_PROJECTION) { cursor ->
-              QueriedFileIndexMetadata(
+              AttachmentMetadataSnapshot(
                   displayName = readDisplayNameOrNull(cursor, uri = uri),
                   fileSize = cursor.getLongOrNull(OpenableColumns.SIZE)?.takeIf { it >= 0L },
               )
@@ -78,7 +78,7 @@ internal object ContentResolverMetadataQuerier {
         if (basicResult != null) return@withContext basicResult
 
         // 3. 查询完全失败时仅保留 URI 末段文件名兜底
-        QueriedFileIndexMetadata(
+        AttachmentMetadataSnapshot(
             displayName = getDisplayNameFallbackBySubstring(uri),
         )
       }

@@ -26,5 +26,7 @@ fun Long.secondsToAppMessageTimeFormat(): String {
   }
 }
 
-fun Duration.toAppMessageTimeFormat() =
-    this.inWholeSeconds.secondsToAppMessageTimeFormat()
+fun Long?.secondsToAppMessageTimeFormatOrDefault() = this?.secondsToAppMessageTimeFormat() ?: "--"
+
+fun Duration?.toAppMessageTimeFormatOrDefault() =
+    this?.inWholeSeconds.secondsToAppMessageTimeFormatOrDefault()

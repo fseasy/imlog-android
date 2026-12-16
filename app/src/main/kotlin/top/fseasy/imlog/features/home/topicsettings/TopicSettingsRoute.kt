@@ -19,7 +19,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -135,8 +134,6 @@ fun TopicSettingsRoute(
         is TopicSettingsUiState.Success ->
             TopicSettingsBody( // 原 TopicSettingsContent 里的内容区，不用再套 Scaffold
                 uiState = state,
-                snackbarHostState = snackbarHostState,
-                onBack = onBack,
                 onTogglePin = viewModel::togglePin,
                 onToggleArchive = viewModel::toggleArchive,
                 onDeleteTopic = viewModel::deleteTopic,
@@ -144,19 +141,15 @@ fun TopicSettingsRoute(
                 onUpdateTopicDescription = viewModel::updateTopicDescription,
                 onSelectPresetAvatar = viewModel::selectPresetAvatar,
                 onPickAvatarFromGallery = launchGalleryPicker,
-                modifier = Modifier.padding(innerPadding),
             )
       }
     }
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TopicSettingsBody(
     uiState: TopicSettingsUiState.Success,
-    snackbarHostState: SnackbarHostState,
-    onBack: () -> Unit,
     onTogglePin: () -> Unit,
     onToggleArchive: () -> Unit,
     onDeleteTopic: () -> Unit,
@@ -164,7 +157,6 @@ internal fun TopicSettingsBody(
     onUpdateTopicDescription: (String) -> Unit,
     onSelectPresetAvatar: (AvatarModel.Preset<TopicPresetAvatar>) -> Unit,
     onPickAvatarFromGallery: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
   var showAvatarPickerSheet by rememberSaveable { mutableStateOf(false) }
   var showEditNameDialog by rememberSaveable { mutableStateOf(false) }
@@ -540,8 +532,6 @@ fun TopicSettingContentPreview() {
   ImlogTheme {
     TopicSettingsBody(
         uiState = uiState,
-        snackbarHostState = remember { SnackbarHostState() },
-        onBack = {},
         onTogglePin = {},
         onToggleArchive = {},
         onDeleteTopic = {},

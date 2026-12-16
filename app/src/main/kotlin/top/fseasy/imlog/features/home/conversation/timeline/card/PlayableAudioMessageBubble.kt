@@ -38,7 +38,7 @@ import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.features.home.conversation.timeline.MessageSenderUiModel
 import top.fseasy.imlog.ui.components.avatar.UserAvatarImage
 import top.fseasy.imlog.ui.components.waveform.WaveformWithProgressColumn
-import top.fseasy.imlog.ui.util.mimeTypeToIconResId
+import top.fseasy.imlog.ui.mapper.mimeTypeToIconResId
 
 @Composable
 fun AudioMessageContent(
@@ -75,7 +75,7 @@ fun AudioMessageContent(
             contentAlignment = Alignment.Center,
         ) {
           Icon(
-              painter = painterResource(mimeTypeToIconResId(content.mimeType)),
+              painter = painterResource(content.mimeType.mimeTypeToIconResId()),
               contentDescription = stringResource(R.string.term_audio_message),
               tint = accentColor,
               modifier = Modifier.fillMaxSize(),

@@ -11,9 +11,9 @@ import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.MediaDimension
 import top.fseasy.imlog.domain.model.message.VideoStreamInfo
-import top.fseasy.imlog.domain.repository.QueriedFileIndexMetadata
 
 /**
  * Android 层的 FileMetadata resolver 实现。主要面向 [top.fseasy.imlog.domain.port.FileMetadataInspector]
@@ -33,12 +33,12 @@ constructor(
    *
    * 对 `file://` 本地文件，可能会读取文件头获取 MIME Type。但不会去读取 dimension/duration 等字段，因为这里不知道其文件的具体类型
    */
-  suspend fun queryIndexOnly(uri: Uri): QueriedFileIndexMetadata? =
+  suspend fun queryIndexOnly(uri: Uri): AttachmentMetadataSnapshot? =
       withContext(Dispatchers.IO) {
         if (uri.scheme == ContentResolver.SCHEME_FILE) {
           val file = uri.path?.let(::File) ?: return@withContext null
           if (!file.exists()) return@withContext null
-          return@withContext QueriedFileIndexMetadata(
+          return@withContext AttachmentMetadataSnapshot(
               displayName = file.name,
               fileSize = file.length(),
               mimeType = MimeTypeUtils.readMimeTypeOrNull(file),

@@ -96,11 +96,7 @@ constructor(
   ): AppEntryUiState =
       when {
         initData == null -> AppEntryUiState.Error(AppEntryError.UserNotFoundAfterAuth)
-        !initData.welcomeShown ->
-            AppEntryUiState.Welcome(
-                userId = userId,
-                needCreateFirstTopic = !initData.firstTopicCreated,
-            )
+        !initData.welcomeShown -> AppEntryUiState.Welcome(userId = userId)
         else -> AppEntryUiState.Ready(userId)
       }
 }

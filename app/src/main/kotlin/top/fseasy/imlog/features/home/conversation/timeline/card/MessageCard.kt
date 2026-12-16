@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,7 @@ import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRend
 import top.fseasy.imlog.features.home.conversation.ShowFullScreenMessageUiModelAction
 import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiModel
 import top.fseasy.imlog.features.home.conversation.timeline.isOwn
+import top.fseasy.imlog.features.home.conversation.timeline.toTextString
 import top.fseasy.imlog.ui.commonmain.util.LocalImTimeFormatter
 import top.fseasy.imlog.ui.components.contextmenu.contextMenuClickable
 
@@ -86,12 +88,25 @@ fun MessageCard(
   val cardShape = remember(threadStackPosition) { resolveCardShape(threadStackPosition) }
   val containerColor = resolveCardContainerColor(isOwn)
   val borderStroke = resolveCardBorder(isOwn)
+  val resources = LocalResources.current
 
   val cardClickAction: (() -> Unit)? =
       when (val content = messageItem.content) {
         is MessageContent.Image -> ({ onShowFullScreenMessage.showImage(messageItem.id) })
         is MessageContent.Video -> ({ onShowFullScreenMessage.showVideo(messageItem.id, content) })
-        is MessageContent.GenericFile -> ({ onOpenFile(messageItem.id) })
+        is MessageContent.GenericFile -> ({
+              val displayNameText =
+                  content.displayFilename.toTextString(
+                      content.type,
+                      mimeType = content.mimeType,
+                      resources = resources,
+                  )
+              onOpenFile(
+                  messageItem.id,
+                  displayNameText,
+                  content.mimeType,
+              )
+            })
         else -> null
       }
 

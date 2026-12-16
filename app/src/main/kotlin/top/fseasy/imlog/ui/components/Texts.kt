@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import kotlin.time.Duration
-import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
+import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormatOrDefault
 
 /** 用于显示动态高频刷新的时间，如 player, recorder, counter 的时间；有效隔离高频数据，内部再使用 [derivedStateOf] 降频 */
 @Composable
@@ -20,7 +20,7 @@ fun LiveDurationText(
 ) {
   val formattedText by
       remember(durationProvider) {
-        derivedStateOf { durationProvider().toAppMessageTimeFormat() }
+        derivedStateOf { durationProvider().toAppMessageTimeFormatOrDefault() }
       }
   MonospaceText(text = formattedText, style = style, color = color)
 }
@@ -31,7 +31,7 @@ fun StaticDurationText(
     style: TextStyle,
     color: Color = Color.Unspecified,
 ) {
-  val formattedText = duration?.toAppMessageTimeFormat() ?: "--"
+  val formattedText = duration.toAppMessageTimeFormatOrDefault()
   MonospaceText(text = formattedText, style = style, color = color)
 }
 

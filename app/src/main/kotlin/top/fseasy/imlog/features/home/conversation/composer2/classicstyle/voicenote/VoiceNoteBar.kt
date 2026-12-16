@@ -39,6 +39,7 @@ import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputb
 import top.fseasy.imlog.ui.components.LiveDurationText
 import top.fseasy.imlog.ui.components.waveform.LiveRecordingWaveform
 import top.fseasy.imlog.ui.components.waveform.WaveformSlider
+import top.fseasy.imlog.ui.components.waveform.rememberProgressProvider
 import top.fseasy.imlog.ui.theme.ImlogTheme
 
 @Composable
@@ -91,17 +92,10 @@ fun VoiceNoteBar(
       } else {
         val pausedState = uiState as? VoiceNoteUiState.Paused ?: return@AnimatedContent
         val progressProvider =
-            remember(pausedState.totalDuration, playPositionProvider) {
-              {
-                val totalMs = pausedState.totalDuration.inWholeMilliseconds
-                if (totalMs > 0L) {
-                  (playPositionProvider().inWholeMilliseconds.toFloat() / totalMs.toFloat())
-                      .coerceIn(0f, 1f)
-                } else {
-                  0f
-                }
-              }
-            }
+            rememberProgressProvider(
+                progressProvider = playPositionProvider,
+                totalDuration = pausedState.totalDuration,
+            )
 
         // [Paused 试听中]：左侧播放按钮 + 中间波形进度条 + 右侧时间
         Row(

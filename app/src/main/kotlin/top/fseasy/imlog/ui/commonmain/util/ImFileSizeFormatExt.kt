@@ -1,4 +1,4 @@
-package top.fseasy.imlog.ui.util
+package top.fseasy.imlog.ui.commonmain.util
 
 fun Long.byteSizeToHumanReadable(): String {
   if (this < 0) return "0 B"
@@ -19,3 +19,5 @@ fun Long.byteSizeToHumanReadable(): String {
     else -> "%.2f %s".format(size, units[unitIndex]) // <10 -> keep 2 precision
   }
 }
+
+fun Long?.byteSizeToHumanReadableOrDefault(): String = this?.byteSizeToHumanReadable() ?: "-"

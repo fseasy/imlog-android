@@ -11,10 +11,7 @@ sealed interface AppEntryUiState {
 
   data object SelectMediaStorage : AppEntryUiState
 
-  data class Welcome(
-      val userId: UserId,
-      val needCreateFirstTopic: Boolean,
-  ) : AppEntryUiState
+  data class Welcome(val userId: UserId) : AppEntryUiState
 
   data class Ready(val userId: UserId) : AppEntryUiState
 

@@ -20,7 +20,6 @@ package top.fseasy.imlog.domain.policy.pathpolicy
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
-import kotlin.random.Random
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
@@ -75,6 +74,8 @@ import top.fseasy.imlog.domain.util.FilenameUtil
  *     └── quarantine/
  *         └── $quarantine_filename
  * ```
+ *
+ * Should be provided as SingleTon
  */
 class StoragePathPolicy(
     resourceProvider: ResourceProvider,
@@ -82,8 +83,7 @@ class StoragePathPolicy(
   private val appStaticName = resourceProvider.getConstString(StringConstantId.AppStaticName)
   private val sharedStorageRootMarkerFilename = "${appStaticName}.txt"
 
-  @OptIn(ExperimentalAtomicApi::class)
-  private val timestampedFilenameSequence = AtomicLong(Random.nextLong(RANDOM_SEQUENCE_MODULUS))
+  @OptIn(ExperimentalAtomicApi::class) private val timestampedFilenameSequence = AtomicLong(0L)
 
   /**
    * Marker file location directly under the shared storage root:
@@ -105,10 +105,18 @@ class StoragePathPolicy(
    * @param tz you can get by `= TimeZone.currentSystemDefault()`
    */
   fun buildUserFriendlyTimestampedFilename(
-      originalFilename: String,
+      originalFilename: String?,
       timestamp: Instant,
       tz: TimeZone,
-  ): String = FilenameUtil.addPrefix(formatToDateTime(timestamp, tz), originalFilename)
+  ): String {
+    // NOTE: If the original filename is null, we add a unique component to the default unknown
+    // name, because [formatToDateTime] alone is not reliable enough to prevent name collisions.
+    val filename =
+        originalFilename.takeIf { !it.isNullOrBlank() }
+            ?: "${nextUniqueFilenameSegment()}-$UNKNOWN_DISPLAY_NAME"
+
+    return FilenameUtil.addPrefix(formatToDateTime(timestamp, tz), filename)
+  }
 
   /**
    * Adds an epoch-millis + zero-padded 5-digit sequence prefix to [originalFilename]. Used for
@@ -116,14 +124,9 @@ class StoragePathPolicy(
    *
    * Rule: `${epochMillis}-${seq(00000..99999)}_${truncated_original_name}.${ext}`
    */
-  @OptIn(ExperimentalAtomicApi::class)
-  fun buildTimestampedFilename(originalFilename: String, timestamp: Instant): String {
-    val rawSeq = timestampedFilenameSequence.incrementAndFetch()
-    val seq =
-        ((rawSeq % RANDOM_SEQUENCE_MODULUS) + RANDOM_SEQUENCE_MODULUS) % RANDOM_SEQUENCE_MODULUS
-    val suffix = seq.toString().padStart(RANDOM_SEQUENCE_WIDTH, '0')
-    val prefix = "${timestamp.toEpochMilliseconds()}-$suffix"
-    return FilenameUtil.addPrefix(prefix, originalFilename)
+  fun buildTimestampedFilename(originalFilename: String?, timestamp: Instant): String {
+    val filename = "${timestamp.toEpochMilliseconds()}-${nextUniqueFilenameSegment()}"
+    return FilenameUtil.addPrefix(filename, originalFilename ?: UNKNOWN_DISPLAY_NAME)
   }
 
   /** `shared: user/quarantine/$filename` */
@@ -265,6 +268,14 @@ class StoragePathPolicy(
       secondFraction(3)
     }
   }
+
+  @OptIn(ExperimentalAtomicApi::class)
+  private fun nextUniqueFilenameSegment(): String {
+    val rawSeq = timestampedFilenameSequence.incrementAndFetch()
+    val seq =
+        ((rawSeq % RANDOM_SEQUENCE_MODULUS) + RANDOM_SEQUENCE_MODULUS) % RANDOM_SEQUENCE_MODULUS
+    return seq.toString().padStart(RANDOM_SEQUENCE_WIDTH, '0')
+  }
 }
 
 private enum class SharedResourceName(val value: String) {
@@ -287,3 +298,5 @@ private enum class AvatarTargetName(val value: String) {
 private const val USER_ROOT_DIR_NAME = "user"
 private const val RANDOM_SEQUENCE_WIDTH = 5
 private const val RANDOM_SEQUENCE_MODULUS = 100_000L
+
+private const val UNKNOWN_DISPLAY_NAME = "unknown_name"

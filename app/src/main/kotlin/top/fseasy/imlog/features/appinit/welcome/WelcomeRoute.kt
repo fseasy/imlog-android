@@ -35,7 +35,13 @@ import top.fseasy.imlog.features.appinit.appInitAmbientBackground
 fun WelcomeRoute(
     userId: UserId,
     modifier: Modifier = Modifier,
-    viewModel: WelcomeViewModel = hiltViewModel(key = "welcome_${userId.value}"),
+    viewModel: WelcomeViewModel =
+        hiltViewModel(
+            key = "welcome_${userId.value}",
+            creationCallback = { factory: WelcomeViewModel.Factory ->
+              factory.create(userId.value)
+            },
+        ),
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 

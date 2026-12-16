@@ -9,12 +9,6 @@ enum class StringResId {
   AppName,
   TopicInitialName,
   TopicInitialDescription,
-
-  /** Only name, no suffix */
-  DefaultImageFilename,
-  DefaultVideoFilename,
-  DefaultAudioFilename,
-  DefaultGenericFilename,
 }
 
 enum class StringConstantId {

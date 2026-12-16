@@ -33,10 +33,6 @@ constructor(
           StringResId.AppName -> R.string.app_name
           StringResId.TopicInitialName -> R.string.topic_initial_name
           StringResId.TopicInitialDescription -> R.string.topic_initial_description
-          StringResId.DefaultImageFilename -> R.string.term_default_image_filename
-          StringResId.DefaultVideoFilename -> R.string.term_default_video_filename
-          StringResId.DefaultAudioFilename -> R.string.term_default_audio_filename
-          StringResId.DefaultGenericFilename -> R.string.term_default_generic_filename
         },
     )
   }

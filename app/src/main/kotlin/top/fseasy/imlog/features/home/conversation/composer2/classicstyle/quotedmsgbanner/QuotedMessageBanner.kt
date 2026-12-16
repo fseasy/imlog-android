@@ -30,6 +30,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration.Companion.seconds
 import top.fseasy.imlog.R
+import top.fseasy.imlog.domain.model.message.LoadedDisplayName
+import top.fseasy.imlog.domain.model.message.LoadedUsername
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.QuotedMessageContent
 import top.fseasy.imlog.features.home.conversation.timeline.QuotedMessageSenderUiModel
@@ -129,9 +131,9 @@ private fun QuotedMessageBannerPreview() {
         QuotedMessageBanner(
             quotedMessage =
                 QuotedMessageUiModel.Matched(
-                  messageId = MessageId.random(),
-                  sender = QuotedMessageSenderUiModel.OtherFounded("Alice"),
-                  content =
+                    messageId = MessageId.random(),
+                    sender = QuotedMessageSenderUiModel.Other(LoadedUsername.Deleted),
+                    content =
                         QuotedMessageContent.Text(
                             "这是一段很长很长的被引用文本，用来测试两行截断以及右上角关闭按钮不会发生遮挡的情况。",
                         ),
@@ -152,11 +154,14 @@ private fun QuotedMessageBannerPreview() {
         QuotedMessageBanner(
             quotedMessage =
                 QuotedMessageUiModel.Matched(
-                  messageId = MessageId.random(),
-                  sender = QuotedMessageSenderUiModel.OtherFounded("Bob"),
-                  content =
+                    messageId = MessageId.random(),
+                    sender = QuotedMessageSenderUiModel.Other(LoadedUsername.Found("Jim")),
+                    content =
                         QuotedMessageContent.Audio(
-                            displayFilename = "2026_12_05_very_long_meeting_recording_final.m4a",
+                            displayFilename =
+                                LoadedDisplayName.Valid(
+                                    "2026_12_05_very_long_meeting_recording_final.m4a",
+                                ),
                             duration = 128.seconds,
                         ),
                 ),

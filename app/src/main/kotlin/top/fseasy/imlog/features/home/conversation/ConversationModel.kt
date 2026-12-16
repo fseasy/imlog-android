@@ -83,4 +83,6 @@ data class ShowFullScreenMessageUiModelAction(
     val showTextSelection: (MessageId, text: String) -> Unit,
 )
 
-typealias OpenFileAction = (messageId: MessageId) -> Unit
+// We don't limit it to GenericFile
+/** displayName must be existed in UI side */
+typealias OpenFileAction = (messageId: MessageId, displayName: String, mimeType: String?) -> Unit

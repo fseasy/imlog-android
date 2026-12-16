@@ -30,12 +30,10 @@ fun MessageType.toMessageAttachmentType() =
  *
  * 1. 对外部选择的文件，需要先快速查一下本地 db 索引来获取基础信息，返回的就是这个 【第一次用】
  *
- *    这里保证一定给出 displayName! 因为只有这个阶段它才能拿到 displayName —— copy 到 internal 后就拿不到了； 而其他字段可以在 internal
- *    file 上再慢慢补全。
  * 2. 后台处理时，查 db 返回的 Task 信息中，使用这个
  */
 data class AttachmentMetadataSnapshot(
-    val displayName: String,
+    val displayName: String?, // 如果确实查不到，就留空吧
     val fileSize: Long? = null,
     val mimeType: String? = null,
     val width: Int? = null,

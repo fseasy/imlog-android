@@ -13,7 +13,7 @@ class AttachmentPathPolicy(
   /** 内部临时存储位置，用作 copy 到外部的缓冲位置。放在 app temporary 下，而非 system temporary, 防止被系统删掉 */
   fun generateInternalCachePath(
       messageTimestamp: Instant,
-      originalDisplayName: String,
+      originalDisplayName: String?,
   ): AppManagedPathModel.Internal {
     val filename =
         storagePathPolicy.buildUserFriendlyTimestampedFilename(

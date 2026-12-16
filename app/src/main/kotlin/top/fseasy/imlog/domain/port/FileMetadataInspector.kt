@@ -5,9 +5,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UriStr
+import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.MediaDimension
 import top.fseasy.imlog.domain.model.message.VideoStreamInfo
-import top.fseasy.imlog.domain.repository.QueriedFileIndexMetadata
 
 interface FileMetadataInspector {
   /**
@@ -17,9 +17,9 @@ interface FileMetadataInspector {
    *
    * Main-thread safe.
    *
-   * @return Uri 无效则返回 null, 否则返回 [QueriedFileIndexMetadata]
+   * @return Uri 无效则返回 null, 否则返回 [AttachmentMetadataSnapshot]
    */
-  suspend fun queryIndexMetadataOrNull(uriStr: UriStr): QueriedFileIndexMetadata?
+  suspend fun queryIndexMetadataOrNull(uriStr: UriStr): AttachmentMetadataSnapshot?
 
   /**
    * 解析 URI 的显示名称，解析失败或 URI 无效时返回 null。
@@ -37,6 +37,4 @@ interface FileMetadataInspector {
   suspend fun readImageDimensionOrNull(path: AppManagedPathModel): MediaDimension?
 
   suspend fun readVideoStreamInfoOrNull(path: AppManagedPathModel): VideoStreamInfo?
-
-
 }

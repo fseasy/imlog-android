@@ -28,7 +28,7 @@ constructor(
       userId: UserId,
       srcUriStr: UriStr,
       messageTimestamp: Instant,
-      originalDisplayName: String,
+      originalDisplayName: String?,
   ): StageResult {
     val cachePath =
         attachmentPathPolicy.generateInternalCachePath(

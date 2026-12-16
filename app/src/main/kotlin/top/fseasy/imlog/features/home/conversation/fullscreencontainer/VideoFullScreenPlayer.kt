@@ -53,18 +53,17 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.R
+import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.port.player.PlayerStatus
 import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
-import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.util.safeDivision
-import top.fseasy.imlog.ui.components.waveform.WaveformSlider
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
-import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormat
 import top.fseasy.imlog.ui.components.LiveDurationText
 import top.fseasy.imlog.ui.components.MediaVideoSurface
+import top.fseasy.imlog.ui.components.MonospaceText
+import top.fseasy.imlog.ui.components.StaticDurationText
 import top.fseasy.imlog.ui.components.gesture.DismissSource
 import top.fseasy.imlog.ui.components.gesture.DismissibleBox
 import top.fseasy.imlog.ui.components.gesture.ZoomableBox
@@ -74,6 +73,8 @@ import top.fseasy.imlog.ui.components.gesture.rememberTransformHandoverChain
 import top.fseasy.imlog.ui.components.gesture.rememberZoomableState
 import top.fseasy.imlog.ui.components.overlaylayout.OverlayLayoutScope
 import top.fseasy.imlog.ui.components.overlaylayout.PreviewOverlayLayoutScope
+import top.fseasy.imlog.ui.components.waveform.WaveformSlider
+import top.fseasy.imlog.ui.components.waveform.rememberProgressProvider
 import top.fseasy.imlog.ui.theme.ImlogTheme
 
 @Composable
@@ -233,7 +234,7 @@ private fun ControlsOverlay(
 private fun PlayControllerDock(
     target: MediaPlaybackTarget,
     playbackState: MediaPlaybackState,
-    waveform: Waveform,
+    waveform: Waveform?,
     onTogglePlay: () -> Unit,
     onSeek: (Float) -> Unit,
     onSpeedCycle: () -> Unit,
@@ -290,25 +291,21 @@ private fun PlayControllerDock(
           horizontalArrangement = Arrangement.Start,
           verticalAlignment = Alignment.CenterVertically,
       ) {
-        LiveDurationText(
-            positionProvider,
-            style = MaterialTheme.typography.labelSmall,
-            color = tintColor.copy(alpha = 0.7f),
-        )
-        Text(
-            text = " / ${totalDuration.toAppMessageTimeFormat()}",
-            style = MaterialTheme.typography.labelSmall,
-            color = tintColor.copy(alpha = 0.7f),
-        )
+        val durationTextStyle = MaterialTheme.typography.labelSmall
+        val durationTextColor = tintColor.copy(alpha = 0.7f)
+        LiveDurationText(positionProvider, style = durationTextStyle, color = durationTextColor)
+        MonospaceText(text = "/", style = durationTextStyle, color = durationTextColor)
+        StaticDurationText(totalDuration, style = durationTextStyle, color = durationTextColor)
       }
 
       // 2. 中间行：amplitudes
-
+      val progressProvider =
+          rememberProgressProvider(
+              progressProvider = positionProvider,
+              totalDuration = totalDuration,
+          )
       WaveformSlider(
-          progressProvider = {
-            val current = positionProvider()
-            current.safeDivision(totalDuration).coerceIn(0f, 1f)
-          },
+          progressProvider = progressProvider,
           waveform = waveform,
           tintColor = tintColor,
           onSeek = onSeek,

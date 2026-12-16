@@ -10,7 +10,7 @@ fun TopicSettingsLoadError.toMessage(resources: Resources): String =
           resources.getString(R.string.topic_settings_error_load_data_failure)
     }
 
-fun TopicSettingsActionError.toMessage(resources: Resources): Any =
+fun TopicSettingsActionError.toMessage(resources: Resources): String =
     when (this) {
       TopicSettingsActionError.UpdateNameFailed ->
           resources.getString(R.string.topic_settings_error_update_name)

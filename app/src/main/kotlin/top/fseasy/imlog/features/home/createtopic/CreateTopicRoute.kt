@@ -54,6 +54,7 @@ import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.TopicPresetAvatar
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.ui.commonmain.LocalCurrentUserId
 import top.fseasy.imlog.ui.components.EditableAvatar
 import top.fseasy.imlog.ui.components.avatar.AvatarGalleryCropperHost
 import top.fseasy.imlog.ui.components.avatar.TopicAvatarPickerBottomSheet
@@ -62,10 +63,10 @@ import top.fseasy.imlog.ui.util.ObserveAsEvents
 
 @Composable
 fun CreateTopicRoute(
-    userId: UserId,
     onNavigateBack: () -> Unit,
     onNavigateToNewTopic: (TopicId) -> Unit,
     modifier: Modifier = Modifier,
+    userId: UserId = LocalCurrentUserId.current,
     viewModel: CreateTopicViewModel =
         hiltViewModel(
             creationCallback = { factory: CreateTopicViewModel.Factory ->

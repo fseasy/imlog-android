@@ -23,6 +23,11 @@ import top.fseasy.imlog.common.TransitionDecision
 import top.fseasy.imlog.common.TransitionResult
 import top.fseasy.imlog.common.launchCatching
 import top.fseasy.imlog.common.runSuspendCatching
+import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.TopicId
+import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.VoiceDraft
+import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.domain.port.audio.AudioRecordError
 import top.fseasy.imlog.domain.port.audio.AudioRecordException
 import top.fseasy.imlog.domain.port.audio.AudioRecordResult
@@ -30,31 +35,26 @@ import top.fseasy.imlog.domain.port.audio.MergeFailureReason
 import top.fseasy.imlog.domain.port.audio.RecordingPrompt
 import top.fseasy.imlog.domain.port.audio.VoiceDraftAudioProcessor
 import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
-import top.fseasy.imlog.domain.model.AppManagedPathModel
-import top.fseasy.imlog.domain.model.TopicId
-import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.VoiceDraft
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.CommitOnRecordingSuccessResult
 import top.fseasy.imlog.domain.usecase.composer.VoiceDraftUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendVoiceMessageUseCase
-import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.features.home.conversation.ConversationUiEvent
 
 /** manage voice composer state */
 class VoiceComposerStateHolder(
-  private val topicId: TopicId,
-  private val userId: UserId,
-  private val storageRepository: StorageRepository,
-  private val topicRepository: TopicRepository,
-  private val sendVoiceMessageUseCase: SendVoiceMessageUseCase,
-  private val draftPathUseCase: VoiceDraftPathPolicy,
-  draftAudioProcessor: VoiceDraftAudioProcessor,
-  private val coordinator: VoiceRecordingCoordinator,
-  private val onSendUiEvent: (ConversationUiEvent) -> Unit,
-  private val viewModelScope: CoroutineScope, // 由 ComposerViewModel 的 viewModelScope 注入
-  private val appScope:
+    private val topicId: TopicId,
+    private val userId: UserId,
+    private val storageRepository: StorageRepository,
+    private val topicRepository: TopicRepository,
+    private val sendVoiceMessageUseCase: SendVoiceMessageUseCase,
+    private val draftPathUseCase: VoiceDraftPathPolicy,
+    draftAudioProcessor: VoiceDraftAudioProcessor,
+    private val coordinator: VoiceRecordingCoordinator,
+    private val onSendUiEvent: (ConversationUiEvent) -> Unit,
+    private val viewModelScope: CoroutineScope, // 由 ComposerViewModel 的 viewModelScope 注入
+    private val appScope:
         CoroutineScope, // App level scope, used for launching cancel/stop, saving draft
 ) : AutoCloseable {
   private val draftUseCase =
@@ -151,8 +151,8 @@ class VoiceComposerStateHolder(
     startActiveRecordingOrRollback(
         sourceActionName = "DirectLock",
         canStartRecordingFrom = { current -> current is VoiceDraftUiState.Idle },
-        nextStateProvider = { userId, _ ->
-          val draft = draftUseCase.createBaseVoiceDraft(userId)
+        nextStateProvider = {_ ->
+          val draft = draftUseCase.createBaseVoiceDraft()
           VoiceDraftUiState.ActiveRecording.Locked(
               draft = draft,
               sessionToken = RecordingSessionToken.next(),
@@ -178,11 +178,10 @@ class VoiceComposerStateHolder(
     startActiveRecordingOrRollback(
         sourceActionName = "ResumeLocked",
         canStartRecordingFrom = { current -> current is VoiceDraftUiState.CommittedDraft },
-        nextStateProvider = { userId, currentState ->
+        nextStateProvider = { currentState ->
           // Just build object in Memory, no side effects
           val draft = (currentState as VoiceDraftUiState.CommittedDraft).draft
-          val appendingDraft =
-              draftUseCase.createAppendingVoiceDraft(baseDraft = draft, userId = userId)
+          val appendingDraft = draftUseCase.createAppendingVoiceDraft(baseDraft = draft)
           VoiceDraftUiState.ActiveRecording.Locked(
               draft = appendingDraft,
               sessionToken = RecordingSessionToken.next(),
@@ -231,8 +230,8 @@ class VoiceComposerStateHolder(
     startActiveRecordingOrRollback(
         "hold",
         canStartRecordingFrom = { current -> current is VoiceDraftUiState.Idle },
-        nextStateProvider = { userId, _ ->
-          val draft = draftUseCase.createBaseVoiceDraft(userId)
+        nextStateProvider = {_ ->
+          val draft = draftUseCase.createBaseVoiceDraft()
           VoiceDraftUiState.ActiveRecording.Holding(
               draft = draft,
               sessionToken = RecordingSessionToken.next(),
@@ -295,8 +294,8 @@ class VoiceComposerStateHolder(
   }
 
   private suspend fun executeDirectLockRecording(
-    destinationPath: AppManagedPathModel.Internal,
-    sessionToken: RecordingSessionToken,
+      destinationPath: AppManagedPathModel.Internal,
+      sessionToken: RecordingSessionToken,
   ) =
       coordinator.startAndGuarding(
           prompt = RecordingPrompt.Default,
@@ -318,11 +317,11 @@ class VoiceComposerStateHolder(
       sourceActionName: String,
       canStartRecordingFrom: (VoiceDraftUiState) -> Boolean,
       nextStateProvider:
-          (userId: UserId, currentState: VoiceDraftUiState) -> VoiceDraftUiState.ActiveRecording,
+          (currentState: VoiceDraftUiState) -> VoiceDraftUiState.ActiveRecording,
       startRecordingExecutor:
           suspend (
-            destinationPath: AppManagedPathModel.Internal,
-            sessionToken: RecordingSessionToken,
+              destinationPath: AppManagedPathModel.Internal,
+              sessionToken: RecordingSessionToken,
           ) -> Result<Unit>,
   ) {
     // Avoid transit if viewModel was already cleared.
@@ -330,7 +329,7 @@ class VoiceComposerStateHolder(
 
     val transition = draftStateStore.tryTransition { current ->
       if (canStartRecordingFrom(current)) {
-        val nextState = nextStateProvider(userId, current)
+        val nextState = nextStateProvider(current)
         TransitionDecision.Next(nextState)
       } else {
         TransitionDecision.Skip
@@ -637,7 +636,6 @@ class VoiceComposerStateHolder(
                 withContext(NonCancellable) {
                   val committedResult =
                       draftUseCase.commitOnRecordingSuccess(
-                          userId = userId,
                           draft = draft,
                           audioRecordResult = audioRecordResult,
                       )

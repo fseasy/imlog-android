@@ -64,10 +64,19 @@
     <string name="topic_settings_btn_unpin">取消置顶</string>
     <string name="topic_settings_btn_pin">置顶</string>
     <string name="term_media_play_speed">倍速</string>
-    <string name="term_default_image_filename">图片</string>
-    <string name="term_default_video_filename">视频</string>
-    <string name="term_default_audio_filename">音频</string>
-    <string name="term_default_generic_filename">文件</string>
+
+    <!--    TERM file stem-->
+
+    <string name="term_default_image_file_stem">图片</string>
+    <string name="term_default_video_file_stem">视频</string>
+    <string name="term_default_audio_file_stem">音频</string>
+    <string name="term_default_document_file_stem">文档</string>
+    <string name="term_default_spreadsheet_file_stem">表格</string>
+    <string name="term_default_presentation_file_stem">演示文稿</string>
+    <string name="term_default_archive_file_stem">压缩包</string>
+    <string name="term_default_apk_file_stem">安装包</string>
+    <string name="term_default_text_file_stem">文本</string>
+    <string name="term_default_generic_file_stem">文件</string>
     <string name="notification_channel_recording_name">语音录制通知</string>
     <string name="notification_channel_recording_desc">展示当前语音录制进度</string>
 

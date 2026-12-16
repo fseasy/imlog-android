@@ -10,10 +10,10 @@ import top.fseasy.imlog.data.mapper.toSupportedUriOrNull
 import top.fseasy.imlog.data.storage.metaresolver.AndroidFileMetadataResolver
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UriStr
+import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.MediaDimension
 import top.fseasy.imlog.domain.model.message.VideoStreamInfo
 import top.fseasy.imlog.domain.port.FileMetadataInspector
-import top.fseasy.imlog.domain.repository.QueriedFileIndexMetadata
 
 /**
  * 面向 Domain 层的实现；内部就是 uriResolver + metadataResolver 的浅封装.
@@ -33,10 +33,10 @@ internal constructor(
    *
    * Main-thread safe: 内部已切至 [Dispatchers.IO]。
    *
-   * @return Uri 无效则返回 null, 否则返回 [QueriedFileIndexMetadata]
+   * @return Uri 无效则返回 null, 否则返回 [AttachmentMetadataSnapshot]
    * @throws CancellationException 协程被取消时原样抛出。
    */
-  override suspend fun queryIndexMetadataOrNull(uriStr: UriStr): QueriedFileIndexMetadata? {
+  override suspend fun queryIndexMetadataOrNull(uriStr: UriStr): AttachmentMetadataSnapshot? {
     val uri = uriStr.toSupportedUriOrNull() ?: return null
     return metadataResolver.queryIndexOnly(uri)
   }

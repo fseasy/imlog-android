@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -22,14 +23,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.message.MessageContent
-import top.fseasy.imlog.ui.util.byteSizeToHumanReadable
-import top.fseasy.imlog.ui.util.mimeTypeToIconResId
+import top.fseasy.imlog.features.home.conversation.timeline.toTextString
+import top.fseasy.imlog.ui.commonmain.util.byteSizeToHumanReadableOrDefault
+import top.fseasy.imlog.ui.mapper.mimeTypeToIconResId
 
 @Composable
 fun GenericFileMessageContent(
     content: MessageContent.GenericFile,
     modifier: Modifier = Modifier,
 ) {
+  val resources = LocalResources.current
+
   Row(
       modifier =
           modifier
@@ -49,7 +53,7 @@ fun GenericFileMessageContent(
         contentAlignment = Alignment.Center,
     ) {
       Icon(
-          painter = painterResource(mimeTypeToIconResId(content.mimeType)),
+          painter = painterResource(content.mimeType.mimeTypeToIconResId()),
           contentDescription = stringResource(R.string.term_file),
           tint = MaterialTheme.colorScheme.primary,
           modifier = Modifier.size(24.dp),
@@ -61,7 +65,12 @@ fun GenericFileMessageContent(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
       Text(
-          text = content.displayFilename,
+          text =
+              content.displayFilename.toTextString(
+                  messageType = content.type,
+                  mimeType = content.mimeType,
+                  resources = resources,
+              ),
           style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
           color = MaterialTheme.colorScheme.onSurface,
           maxLines = 2,
@@ -69,7 +78,7 @@ fun GenericFileMessageContent(
       )
 
       Text(
-          text = content.fileByteSize.byteSizeToHumanReadable(),
+          text = content.fileByteSize.byteSizeToHumanReadableOrDefault(),
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
