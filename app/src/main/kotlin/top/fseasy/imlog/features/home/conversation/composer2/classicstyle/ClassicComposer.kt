@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -21,13 +22,13 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import kotlin.time.Duration
-import top.fseasy.imlog.domain.model.ScreenOrientation
 import top.fseasy.imlog.domain.port.audio.AudioRecordError
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.GestureEvaluation
 import top.fseasy.imlog.features.home.conversation.composer2.HoldToSpeakOverlay
 import top.fseasy.imlog.features.home.conversation.composer2.HoldToTalkGestureTarget
 import top.fseasy.imlog.features.home.conversation.composer2.RadialGeometry
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.attachment.AttachmentFloatingMenuOverlay
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceRecordingNotice
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
 import top.fseasy.imlog.ui.util.LocalSnackbarController
@@ -103,11 +104,11 @@ fun ClassicComposer(
       onLockHoldingVoice = voiceComposer::onLockHolding,
       onVoiceNoteAction = uiStateHolder::onVoiceNoteAction,
       onClearQuote = coordinator.quotedMessageDraftStateHolder::clearQuotedMessage,
-      onUpdateCachedImeHeightInDp = uiStateHolder::updateCachedImeHeight,
       onTextFieldFocusChanged = uiStateHolder::onTextFieldFocusChanged,
       onComposerBarAction = onComposerBarAction,
       onAttachmentPanelAction = onAttachmentPanelAction,
       onBaseHeightPxChanged = onBaseHeightPxChanged,
+      onDismissAttachmentMenu = uiStateHolder::dismissAttachmentPanel,
       modifier = modifier,
   )
 }
@@ -126,10 +127,10 @@ private fun ClassicComposerContent(
     onLockHoldingVoice: () -> Unit,
     onVoiceNoteAction: (VoiceNoteAction) -> Unit,
     onClearQuote: () -> Unit,
-    onUpdateCachedImeHeightInDp: (ScreenOrientation, heightValueInDp: Float) -> Unit,
     onTextFieldFocusChanged: (focused: Boolean) -> Unit,
     onComposerBarAction: (ComposerBarAction) -> Unit,
     onAttachmentPanelAction: (ComposerAttachmentPanelAction) -> Unit,
+    onDismissAttachmentMenu: () -> Unit,
     modifier: Modifier = Modifier,
     onBaseHeightPxChanged: (Int) -> Unit = {},
 ) {
@@ -163,18 +164,10 @@ private fun ClassicComposerContent(
         }
       }
 
-  val onRequestDirectVoiceNote: () -> Unit = {
-    if (micPermissionState.status.isGranted) {
-      onComposerBarAction(ComposerBarAction.StartDirectVoiceNote)
-    } else {
-      pendingDirectRecordAfterPermission = true
-      micPermissionState.launchPermissionRequest()
-    }
-  }
-
   val onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit = { action ->
     when (action) {
       is ComposerHoldToRecordAction.StartHoldToTalk -> {
+        onDismissAttachmentMenu()
         if (micPermissionState.status.isGranted) {
           haptic.performHapticFeedback(HapticFeedbackType.LongPress)
           val geometry =
@@ -219,7 +212,26 @@ private fun ClassicComposerContent(
     }
   }
 
+  var dockHeightPx by remember { mutableIntStateOf(0) }
+  val isAttachmentActive =
+      (dockState as? ComposerDockState.Ready)?.activePanel?.isAttachmentActive() == true
+
   Box(modifier = modifier.fillMaxSize()) {
+    // 1. + 向上弹出的附件菜单与点击空白遮罩（padding 不计入 onBaseHeightPxChanged，列表不会跳动）
+    AttachmentFloatingMenuOverlay(
+        visible = isAttachmentActive,
+        dockBottomPadding = with(density) { dockHeightPx.toDp() },
+        onDismiss = {
+          if (isAttachmentActive) onComposerBarAction(ComposerBarAction.ToggleAttachment)
+        },
+        onSendAttachments = { uriStrs, hint ->
+          onAttachmentPanelAction(
+              ComposerAttachmentPanelAction.SendAttachments(uriStrs = uriStrs, hint = hint),
+          )
+        },
+    )
+
+    // 2. 底部 Dock（负责汇报真实高度给 Timeline 的 bottomPadding）
     ClassicComposerDock(
         state = dockState,
         textFieldState = textFieldState,
@@ -229,16 +241,16 @@ private fun ClassicComposerContent(
         onVoiceNoteAction = onVoiceNoteAction,
         onClearQuote = onClearQuote,
         onTextFieldFocusChanged = onTextFieldFocusChanged,
-        onUpdateCachedImeHeightInDp = onUpdateCachedImeHeightInDp,
         onComposerBarAction = onComposerBarAction,
         onHoldToRecordAction = onHoldToRecordAction,
         modifier =
             Modifier.align(Alignment.BottomCenter).onSizeChanged {
+              dockHeightPx = it.height
               onBaseHeightPxChanged(it.height)
             },
-        onAttachmentPanelAction = onAttachmentPanelAction,
     )
 
+    // 3. 最顶层：长按说话全屏 Overlay
     activeGeometry?.run {
       HoldToSpeakOverlay(
           geometry = this,

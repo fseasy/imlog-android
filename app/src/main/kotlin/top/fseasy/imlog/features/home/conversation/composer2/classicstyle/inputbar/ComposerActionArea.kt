@@ -25,13 +25,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ComposerBarAction
 
@@ -119,46 +119,28 @@ internal fun ComposerActionArea(
           }
         }
       } else {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        CircularIconButton(
+            onClick = { onComposerBarAction(ComposerBarAction.ToggleAttachment) },
+            backgroundColor =
+                if (isAttachmentActive) MaterialTheme.colorScheme.inverseSurface
+                else Color.Transparent,
+            borderColor =
+                if (isAttachmentActive) null else MaterialTheme.colorScheme.outlineVariant,
         ) {
-          // voice note button
-          CircularIconButton(
-              onClick = {
-                onComposerBarAction(ComposerBarAction.StartDirectVoiceNote)
-              },
-              borderColor = MaterialTheme.colorScheme.outline,
-          ) {
-            val iconRes = R.drawable.icon_mic_rounded_24
-            val descriptionRes = R.string.composer_new_voice_note
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = stringResource(descriptionRes),
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(ActionIconSize),
-            )
-          }
-
-          // 附件展开/收起按钮
-          CircularIconButton(
-              onClick = { onComposerBarAction(ComposerBarAction.ToggleAttachment) },
-              borderColor = MaterialTheme.colorScheme.outline,
-          ) {
-            val descriptionRes =
-                if (isAttachmentActive) R.string.composer_bar_btn_hide_attachment_panel
-                else R.string.composer_bar_btn_show_attachment_panel
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = stringResource(descriptionRes),
-                tint = MaterialTheme.colorScheme.onSurface,
-                // 2. 核心性能优化：在 graphicsLayer 中旋转，走 Draw 阶段，不触发组件 Recompose
-                modifier =
-                    Modifier.size(ActionIconSize).graphicsLayer {
-                      rotationZ = attachmentRotateAngle
-                    },
-            )
-          }
+          val descriptionRes =
+              if (isAttachmentActive) R.string.composer_bar_btn_hide_attachment_panel
+              else R.string.composer_bar_btn_show_attachment_panel
+          Icon(
+              imageVector = Icons.Rounded.Add,
+              contentDescription = stringResource(descriptionRes),
+              tint =
+                  if (isAttachmentActive) MaterialTheme.colorScheme.inverseOnSurface
+                  else MaterialTheme.colorScheme.onSurface,
+              modifier =
+                  Modifier.size(ActionIconSize).graphicsLayer {
+                    rotationZ = attachmentRotateAngle
+                  },
+          )
         }
       }
     }

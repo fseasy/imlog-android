@@ -1,12 +1,16 @@
 package top.fseasy.imlog.features.home.conversation.composer2.classicstyle
 
-import android.graphics.BlurMaskFilter
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
@@ -20,67 +24,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativePaint
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration
+import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar.IdleThreeActionDock
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar.InputBar
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.quotedmsgbanner.QuotedMessageBanner
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.voicenote.VoiceNoteBar
-
-fun Modifier.dropShadow(
-    shape: Shape,
-    color: Color = Color.Black.copy(alpha = 0.08f), // 调淡，太浓会假
-    blur: Dp = 12.dp,
-    offsetY: Dp = 3.dp,
-    offsetX: Dp = 0.dp,
-) =
-    this.drawBehind {
-      val radiusPx = blur.toPx()
-      if (radiusPx <= 0f) return@drawBehind
-
-      drawIntoCanvas { canvas ->
-        val paint =
-            Paint().apply {
-              this.color = color
-              isAntiAlias = true
-              nativePaint.isAntiAlias = true
-              // 使用 NORMAL：中心被 Surface 遮住，外圈柔焦漫反射
-              nativePaint.maskFilter = BlurMaskFilter(radiusPx, BlurMaskFilter.Blur.NORMAL)
-            }
-
-        canvas.save()
-        // 偏移量
-        canvas.translate(offsetX.toPx(), offsetY.toPx())
-
-        // 关键点：将 Outline 转化为 Path 绘制
-        // Android 硬件加速只对 Path 执行 BlurMaskFilter，直接画 RoundRect 会被显卡吞掉滤镜
-        val path = Path()
-        when (val outline = shape.createOutline(size, layoutDirection, this)) {
-          is Outline.Rectangle -> path.addRect(outline.rect)
-          is Outline.Rounded -> path.addRoundRect(outline.roundRect)
-          is Outline.Generic -> path.addPath(outline.path)
-        }
-
-        canvas.drawPath(path, paint)
-        canvas.restore()
-      }
-    }
 
 @Composable
 internal fun DockFloatingContent(
     dockState: ComposerDockState,
     textFieldState: TextFieldState,
+    isTextInputExpanded: Boolean,
+    autoFocusOnMount: Boolean,
     pulseProvider: () -> Float,
     recordingDurationProvider: () -> Duration,
     playPositionProvider: () -> Duration,
+    onEnterTypingClick: () -> Unit,
     onVoiceNoteAction: (VoiceNoteAction) -> Unit,
     onClearQuote: () -> Unit,
     onTextFieldFocusChanged: (focused: Boolean) -> Unit,
@@ -88,87 +48,137 @@ internal fun DockFloatingContent(
     onHoldToRecordAction: (ComposerHoldToRecordAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-  val shape = RoundedCornerShape(20.dp)
+  val colorScheme = MaterialTheme.colorScheme
+  val cardShape = RoundedCornerShape(20.dp)
+  val cardBorder = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.45f))
 
-  Surface(
-      modifier =
-          modifier
-              .fillMaxWidth()
-              .padding(horizontal = 12.dp, vertical = 8.dp)
-              .dropShadow(
-                  shape = shape,
-                  blur = 10.dp,
-                  offsetY = 3.dp,
-                  color = Color.Black.copy(alpha = 0.06f),
-              ),
-      shape = shape,
-      color = MaterialTheme.colorScheme.surface,
-      border =
-          BorderStroke(
-              width = 0.8.dp,
-              color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-          ),
-  ) {
-    AnimatedContent(
-        targetState = dockState,
-        transitionSpec = {
-          // Initializing -> Ready 瞬间就位，不做多余渐变动画
-          if (initialState is ComposerDockState.Initializing) {
-            EnterTransition.None togetherWith ExitTransition.None
-          } else {
-            fadeIn() togetherWith fadeOut()
-          }
-        },
-        contentKey = { state ->
-          when (state) {
-            is ComposerDockState.Initializing -> "Initializing"
-            is ComposerDockState.Ready ->
-                when (state.content) {
-                  is ComposerDockContent.VoiceNote -> "VoiceNote"
-                  is ComposerDockContent.InputBar -> "ComposerBar"
-                }
-          }
-        },
-        label = "ComposerDockFloatingContentTransition",
-    ) { targetState ->
-      when (targetState) {
-        is ComposerDockState.Initializing -> {
-          // 保持与 ComposerBar 一致的最小高度，防止冷启动高度跳变
-          Spacer(modifier = Modifier.fillMaxWidth().height(62.dp))
+  AnimatedContent(
+      targetState = dockState,
+      transitionSpec = {
+        val transition =
+            if (initialState is ComposerDockState.Initializing) {
+              EnterTransition.None togetherWith ExitTransition.None
+            } else {
+              (fadeIn() + scaleIn(initialScale = 0.96f)) togetherWith
+                  (fadeOut() + scaleOut(targetScale = 0.96f))
+            }
+        // 用 SizeTransform(clip = false) 替代外层 animateContentSize，
+        // 既能平滑过渡高度，又不会裁切卡片四周的 dropShadow
+        transition using
+            SizeTransform(clip = false) { _, _ ->
+              spring(stiffness = Spring.StiffnessMediumLow)
+            }
+      },
+      contentKey = { state ->
+        when (state) {
+          is ComposerDockState.Initializing -> "Initializing"
+          is ComposerDockState.Ready ->
+              when (state.content) {
+                is ComposerDockContent.VoiceNote -> "VoiceNote"
+                is ComposerDockContent.InputBar ->
+                    if (isTextInputExpanded) "InputBarExpanded" else "IdleThreeActionDock"
+              }
         }
-        is ComposerDockState.Ready -> {
+      },
+      modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+      label = "ComposerDockFloatingContentTransition",
+  ) { targetState ->
+    when (targetState) {
+      is ComposerDockState.Initializing -> {
+        Spacer(modifier = Modifier.fillMaxWidth().height(52.dp))
+      }
+
+      is ComposerDockState.Ready -> {
+        val content = targetState.content
+        val isIdleMode = content is ComposerDockContent.InputBar && !isTextInputExpanded
+
+        if (isIdleMode) {
+          // 1. 空闲态：Quote 独立悬浮在上方 + 下方 8.dp 居中三段式按钮
           Column(modifier = Modifier.fillMaxWidth()) {
-            // 1. 顶部引用消息条：InputBar 与 VoiceNote 模式下共用
             AnimatedVisibility(visible = targetState.quotedMessage != null) {
               targetState.quotedMessage?.let { quoted ->
-                QuotedMessageBanner(
-                    quotedMessage = quoted,
-                    onDismiss = onClearQuote,
-                    onQuotedMessageClick = {},
-                )
+                val quoteCardShape = RoundedCornerShape(18.dp)
+                Surface(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .padding(bottom = 8.dp)
+                            .dropShadow(
+                                shape = quoteCardShape,
+                                blur = 10.dp,
+                                offsetY = 3.dp,
+                                color = colorScheme.onSurface.copy(alpha = 0.06f),
+                            ),
+                    shape = quoteCardShape,
+                    color = colorScheme.surface,
+                    border = cardBorder,
+                ) {
+                  // 单独悬浮时 bottom 多留一点对称边距
+                  QuotedMessageBanner(
+                      quotedMessage = quoted,
+                      onDismiss = onClearQuote,
+                      onQuotedMessageClick = {},
+                      modifier = Modifier.padding(bottom = 6.dp),
+                  )
+                }
               }
             }
-            // 2. 下方主体切换区
-            when (val content = targetState.content) {
-              is ComposerDockContent.VoiceNote -> {
-                VoiceNoteBar(
-                    uiState = content.voiceNoteState,
-                    recordingDurationProvider = recordingDurationProvider,
-                    pulseProvider = pulseProvider,
-                    playPositionProvider = playPositionProvider,
-                    onAction = onVoiceNoteAction,
-                )
+
+            IdleThreeActionDock(
+                isAttachmentActive = targetState.activePanel.isAttachmentActive(),
+                onEnterTypingClick = onEnterTypingClick,
+                onToggleAttachmentClick = {
+                  onComposerBarAction(ComposerBarAction.ToggleAttachment)
+                },
+                onHoldToRecordAction = onHoldToRecordAction,
+            )
+          }
+        } else {
+          // 2. 输入态 / VoiceNote 态：QuotedMessageBanner 无缝嵌在整张大圆角卡片内
+          Surface(
+              modifier =
+                  Modifier.fillMaxWidth()
+                      .dropShadow(
+                          shape = cardShape,
+                          blur = 10.dp,
+                          offsetY = 3.dp,
+                          color = colorScheme.onSurface.copy(alpha = 0.06f),
+                      ),
+              shape = cardShape,
+              color = colorScheme.surface,
+              border = cardBorder,
+          ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+              AnimatedVisibility(visible = targetState.quotedMessage != null) {
+                targetState.quotedMessage?.let { quoted ->
+                  QuotedMessageBanner(
+                      quotedMessage = quoted,
+                      onDismiss = onClearQuote,
+                      onQuotedMessageClick = {},
+                  )
+                }
               }
-              is ComposerDockContent.InputBar -> {
-                InputBar(
-                    hasText = content.hasText,
-                    isHoldToRecordMode = content.isHoldToRecordMode,
-                    isAttachmentPanelActive = targetState.activePanel.isAttachmentActive(),
-                    textFieldState = textFieldState,
-                    onTextFieldFocusChanged = onTextFieldFocusChanged,
-                    onHoldToRecordAction = onHoldToRecordAction,
-                    onComposerBarAction = onComposerBarAction,
-                )
+
+              when (content) {
+                is ComposerDockContent.VoiceNote -> {
+                  VoiceNoteBar(
+                      uiState = content.voiceNoteState,
+                      recordingDurationProvider = recordingDurationProvider,
+                      pulseProvider = pulseProvider,
+                      playPositionProvider = playPositionProvider,
+                      onAction = onVoiceNoteAction,
+                  )
+                }
+
+                is ComposerDockContent.InputBar -> {
+                  InputBar(
+                      hasText = content.hasText,
+                      autoFocusOnMount = autoFocusOnMount,
+                      isAttachmentPanelActive = targetState.activePanel.isAttachmentActive(),
+                      textFieldState = textFieldState,
+                      onTextFieldFocusChanged = onTextFieldFocusChanged,
+                      onComposerBarAction = onComposerBarAction,
+                  )
+                }
               }
             }
           }
