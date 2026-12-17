@@ -5,7 +5,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
-import top.fseasy.imlog.domain.port.FileMetadataInspector
+import top.fseasy.imlog.domain.port.storage.FileMetadataInspector
 import top.fseasy.imlog.domain.port.LocalizedTimeFormatter
 import top.fseasy.imlog.domain.port.ResourceProvider
 import top.fseasy.imlog.domain.repository.AppStateRepository

@@ -71,16 +71,23 @@ ALTER TABLE messages ADD COLUMN waveform BLOB;
 ALTER TABLE messages ADD COLUMN file_path TEXT;
 ALTER TABLE messages ADD COLUMN thumbnail_path TEXT;
 
+-------------
+ -- table `user_preference` migration
+ -- 1. 抢救 shared_storage_root_uri 到 app_state
+ -- 2. 移除 shared_storage_root_uri 列
 ---------
--- table `user_preference` migration
--- remove  `shared_storage_root_uri` key
----------
+INSERT OR REPLACE INTO app_state (key, value)
+SELECT 'shared_storage_root_uri', shared_storage_root_uri
+FROM user_preference
+WHERE shared_storage_root_uri IS NOT NULL
+AND shared_storage_root_uri != ''
+LIMIT 1;
+
 CREATE TABLE tmp_user_preference (
-    user_id TEXT NOT NULL PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    theme_mode TEXT
+ user_id TEXT NOT NULL PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ theme_mode TEXT
 );
-INSERT INTO tmp_user_preference
-    (user_id, theme_mode)
+INSERT INTO tmp_user_preference (user_id, theme_mode)
 SELECT user_id, theme_mode
 FROM user_preference;
 

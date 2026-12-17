@@ -57,6 +57,20 @@
         <item>Knight</item>
     </string-array>
 
+    <!-- Data Migration -->
+    <string name="notification_channel_migration_name">Data Upgrade</string>
+    <string name="migration_notification_title">Upgrading local storage</string>
+    <string name="migration_screen_title">Organizing your data</string>
+    <string name="migration_keep_app_hint">Please keep the app open until this finishes. It only runs once.</string>
+    <string name="migration_permission_required_hint">Storage folder permission is missing or expired. Please re-authorize the original folder to continue.</string>
+    <string name="migration_btn_reauthorize_storage">Re-authorize Folder</string>
+    <string name="migration_failed_hint">Data migration failed. Please try again.</string>
+    <string name="migration_step_checking">Checking environment…</string>
+    <string name="migration_step_preparing_root">Preparing storage directory…</string>
+    <string name="migration_step_thumbnails">Organizing thumbnails…</string>
+    <string name="migration_step_media">Organizing media files…</string>
+    <string name="migration_step_cleaning">Cleaning up temporary directories…</string>
+
     <!-- Common -->
     <string name="error_unknown">Unknown Error</string>
 

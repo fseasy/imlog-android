@@ -9,7 +9,7 @@ import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.VoiceDraft
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.MessageType
-import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
+import top.fseasy.imlog.domain.port.BackgroundTaskRunner
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.AttachmentInitialSourcePath
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.InitializeAttachmentMessagesUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.PendingAttachmentInitItem

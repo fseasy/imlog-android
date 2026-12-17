@@ -7,8 +7,8 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import top.fseasy.imlog.data.commonmain.storage.FileLeaseManager
 import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
-import top.fseasy.imlog.domain.port.FileMetadataInspector
-import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
+import top.fseasy.imlog.domain.port.storage.FileMetadataInspector
+import top.fseasy.imlog.domain.port.BackgroundTaskRunner
 import top.fseasy.imlog.domain.repository.DbRunner
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository

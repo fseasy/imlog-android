@@ -16,7 +16,7 @@ import top.fseasy.imlog.domain.model.message.MediaDimension
 import top.fseasy.imlog.domain.model.message.VideoStreamInfo
 
 /**
- * Android 层的 FileMetadata resolver 实现。主要面向 [top.fseasy.imlog.domain.port.FileMetadataInspector]
+ * Android 层的 FileMetadata resolver 实现。主要面向 [top.fseasy.imlog.domain.port.storage.FileMetadataInspector]
  * 封装各具体的 Utils.
  *
  * 如果 data 层需要更细致的调用，可以直接用具体的 Utils.

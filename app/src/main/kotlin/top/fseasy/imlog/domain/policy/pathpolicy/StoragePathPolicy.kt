@@ -17,10 +17,6 @@
  */
 package top.fseasy.imlog.domain.policy.pathpolicy
 
-import kotlin.concurrent.atomics.AtomicLong
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.incrementAndFetch
-import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
 import kotlinx.datetime.format.DateTimeComponents
@@ -33,6 +29,10 @@ import top.fseasy.imlog.domain.model.InternalStorageRootSource
 import top.fseasy.imlog.domain.port.ResourceProvider
 import top.fseasy.imlog.domain.port.StringConstantId
 import top.fseasy.imlog.domain.util.FilenameUtil
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.time.Instant
 
 /**
  * Thread-safe singleton policy for building app-managed relative paths and timestamped filenames.
@@ -237,6 +237,10 @@ class StoragePathPolicy(
           ),
           root = InternalStorageRootSource.Persistent,
       )
+
+  /** `shared: user` */
+  fun buildSharedUserRootDirPath(): AppManagedPathModel.Shared =
+      AppManagedPathModel.Shared(listOf(USER_ROOT_DIR_NAME))
 
   /** Formats [timestamp] as `yyyyMMdd-HHmmss-SSS` in the given time zone. */
   private fun formatToDateTime(timestamp: Instant, tz: TimeZone): String {

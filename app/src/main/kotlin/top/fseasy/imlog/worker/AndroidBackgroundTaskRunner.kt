@@ -8,10 +8,11 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import dagger.hilt.android.qualifiers.ApplicationContext
+import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.domain.port.BackgroundTaskRunner
 import java.time.Duration
 import javax.inject.Inject
-import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
 
 class AndroidBackgroundTaskRunner
 @Inject
@@ -34,5 +35,15 @@ constructor(
             ExistingWorkPolicy.KEEP,
             request,
         )
+  }
+
+  override suspend fun scheduleDataMigration(userId: UserId, forceReplace: Boolean) {
+    val request =
+        OneTimeWorkRequestBuilder<MigrateLegacyDataWorker>()
+            .setInputData(workDataOf(KEY_MIGRATION_USER_ID to userId.value))
+            .build()
+    val policy = if (forceReplace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+    WorkManager.getInstance(context)
+        .enqueueUniqueWork("legacy_data_migration_${userId.value}", policy, request)
   }
 }

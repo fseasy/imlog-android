@@ -3,7 +3,7 @@ package top.fseasy.imlog.data.database
 import android.content.Context
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
-import top.fseasy.imlog.data.commonmain.database.migration.DatabaseMigrations
+import top.fseasy.imlog.data.commonmain.migration.database.DatabaseMigrations
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 
 /** It will be provided as singleton by Hilt Singleton Binds. see `di.DatabseModel` */

@@ -13,7 +13,7 @@ import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.MediaDimension
 import top.fseasy.imlog.domain.model.message.VideoStreamInfo
-import top.fseasy.imlog.domain.port.FileMetadataInspector
+import top.fseasy.imlog.domain.port.storage.FileMetadataInspector
 
 /**
  * 面向 Domain 层的实现；内部就是 uriResolver + metadataResolver 的浅封装.

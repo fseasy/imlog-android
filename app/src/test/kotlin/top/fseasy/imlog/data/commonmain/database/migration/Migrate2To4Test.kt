@@ -5,6 +5,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import top.fseasy.imlog.data.commonmain.database.AppManagedInternalPathColumnAdapter
 import top.fseasy.imlog.data.commonmain.database.AppManagedSharedPathColumnAdapter
 import top.fseasy.imlog.data.commonmain.mapper.createAvatarAdapter
+import top.fseasy.imlog.data.commonmain.migration.database.DatabaseMigrations
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.InternalStorageRootSource
@@ -23,33 +24,30 @@ import kotlin.time.Instant
 class Migration2To4Test {
 
   @Test
-  fun `migrate from v2 to v4 converts legacy filenames and enforces singleton`() {
-    // 1. 指向导出的 2.db 路径
+  fun `migrate from v2 to v4 converts legacy filenames rescues root uri and marks migration`() {
     val v2SchemaFile = File("src/main/sqldelight/databases/2.db")
     require(v2SchemaFile.exists()) {
       "找不到 2.db，当前工作目录: ${File(".").absolutePath}"
     }
 
-    // 复制到临时文件，避免污染仓库里的 2.db
     val tempDbFile = Files.createTempFile("imlog_migration_test_", ".db").toFile()
     v2SchemaFile.copyTo(tempDbFile, overwrite = true)
 
     try {
       JdbcSqliteDriver("jdbc:sqlite:${tempDbFile.absolutePath}").use { driver ->
-        // 2. 往 v2 库里灌入模拟老数据（覆盖带特殊字符的文件名、纯文本 NULL 附件）
         val ts = Instant.parse("2026-07-05T12:34:56.789Z").toEpochMilliseconds()
-        seedV2TestData(driver, ts)
+        val legacyRootUri =
+            "content://com.android.externalstorage.documents/tree/primary%3ADocuments"
+        seedV2TestData(driver, ts, legacyRootUri)
 
-        // 3. 执行 v2 -> 最新版(v4) 迁移：依次跑 2.sqm -> AfterVersion(2) -> 3.sqm
         SqlDelightDb.Schema.migrate(
-            driver = driver,
-            oldVersion = 2,
-            newVersion = SqlDelightDb.Schema.version,
-            *DatabaseMigrations.afterVersionCallbacks,
+          driver = driver,
+          oldVersion = 2,
+          newVersion = SqlDelightDb.Schema.version,
+          *DatabaseMigrations.afterVersionCallbacks,
         )
 
-        // 4. 校验 messages 迁移结果
-        // 2026-07-05T12:34:56.789Z = 1783254896789 ms -> 2026-07 / day01-10-utc
+        // 1. 校验 messages 迁移结果
         val msg1 = queryMigratedMessagePaths(driver, "m_media")
         assertEquals(
             AppManagedPathModel.Shared(
@@ -69,8 +67,38 @@ class Migration2To4Test {
         assertNull(msgText.filePath)
         assertNull(msgText.thumbnailPath)
 
-        // 5. 校验 user_init_data 单行单例约束确实生效
-        // 先成功插入第二个用户，确保后面失败不是 users 插入失败造成的
+        // 2. 校验 shared_storage_root_uri 已抢救到 app_state
+        val rescuedRootUri =
+            driver
+                .executeQuery(
+                    identifier = null,
+                    sql = "SELECT value FROM app_state WHERE key = 'shared_storage_root_uri'",
+                    parameters = 0,
+                    mapper = { cursor ->
+                      QueryResult.Value(if (cursor.next().value) cursor.getString(0) else null)
+                    },
+                )
+                .value
+        assertEquals(legacyRootUri, rescuedRootUri)
+
+        // 3. 校验老用户 pending_migration_version 被置为 1
+        val pendingVersion =
+            driver
+                .executeQuery(
+                    identifier = null,
+                    sql =
+                        "SELECT pending_migration_version FROM user_init_data WHERE user_id = 'user_1'",
+                    parameters = 0,
+                    mapper = { cursor ->
+                      QueryResult.Value(
+                          if (cursor.next().value) cursor.getLong(0)?.toInt() else null,
+                      )
+                    },
+                )
+                .value
+        assertEquals(1, pendingVersion)
+
+        // 4. 校验 user_init_data 单行单例约束
         val userAvatar = sqlLiteral(defaultUserAvatarJson())
         driver.execute(
             null,
@@ -92,14 +120,13 @@ class Migration2To4Test {
               0,
           )
         }
-
         assertTrue(
             ex.message.orEmpty().contains("singleton_guard", ignoreCase = true) ||
                 ex.message.orEmpty().contains("UNIQUE", ignoreCase = true),
             "期望 user_init_data 单例约束失败，实际异常: ${ex.message}",
         )
 
-        // 6. 校验外键完整性
+        // 5. 校验外键完整性
         driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
         val fkViolations =
             driver
@@ -147,7 +174,7 @@ private fun defaultUserAvatarJson(): String =
 private fun defaultTopicAvatarJson(): String =
     createAvatarAdapter<TopicPresetAvatar>().encode(AvatarModel.Preset.default())
 
-private fun seedV2TestData(driver: JdbcSqliteDriver, ts: Long) {
+private fun seedV2TestData(driver: JdbcSqliteDriver, ts: Long, rootUri: String) {
   val userAvatar = sqlLiteral(defaultUserAvatarJson())
   val topicAvatar = sqlLiteral(defaultTopicAvatarJson())
 
@@ -159,6 +186,17 @@ private fun seedV2TestData(driver: JdbcSqliteDriver, ts: Long) {
       ) VALUES (
           'user_1', 'user_1', $userAvatar, $ts, $ts, $ts
       )
+      """
+          .trimIndent(),
+      0,
+  )
+
+  // 注入 v2 user_preference 历史数据
+  driver.execute(
+      null,
+      """
+      INSERT INTO user_preference(user_id, shared_storage_root_uri, theme_mode)
+      VALUES ('user_1', ${sqlLiteral(rootUri)}, 'system')
       """
           .trimIndent(),
       0,
@@ -177,14 +215,12 @@ private fun seedV2TestData(driver: JdbcSqliteDriver, ts: Long) {
       0,
   )
 
-  // 注意：这里还是 v2 表名 app_init_data
   driver.execute(
       null,
       "INSERT INTO app_init_data(user_id, first_topic_created, storage_uri_selected, welcome_shown) VALUES ('user_1', 1, 1, 1)",
       0,
   )
 
-  // 有附件的老消息
   driver.execute(
       null,
       """
@@ -200,7 +236,6 @@ private fun seedV2TestData(driver: JdbcSqliteDriver, ts: Long) {
       0,
   )
 
-  // 纯文本老消息
   driver.execute(
       null,
       """

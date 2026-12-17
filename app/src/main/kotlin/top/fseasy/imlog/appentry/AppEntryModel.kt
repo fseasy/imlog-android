@@ -11,6 +11,8 @@ sealed interface AppEntryUiState {
 
   data object SelectMediaStorage : AppEntryUiState
 
+  data class Migrating(val userId: UserId) : AppEntryUiState
+
   data class Welcome(val userId: UserId) : AppEntryUiState
 
   data class Ready(val userId: UserId) : AppEntryUiState

@@ -5,9 +5,6 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.nio.file.Files
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,6 +32,9 @@ import top.fseasy.imlog.domain.model.CopiedStorageFile
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.repository.SetupSharedStorageRootResult
 import top.fseasy.imlog.domain.repository.StorageRepository
+import java.nio.file.Files
+import javax.inject.Inject
+import javax.inject.Singleton
 
 private data class WriteExecutionResult<out T : AppManagedPathModel, out R>(
     val actualPath: T,
@@ -98,6 +98,37 @@ internal constructor(
         )
         SetupSharedStorageRootResult(actualSubDirSegments = actualSubDirSegments)
       }
+
+  suspend fun ensureMediaIndexingExcluded(
+      sharedDir: AppManagedPathModel.Shared,
+  ): Result<Unit> = runSuspendCatching {
+    withContext(Dispatchers.IO) {
+      val rootUri =
+          sharedStorageRootStore.get()
+              ?: throw StorageException.RootUnavailable("Shared storage root is not set")
+      val nomediaSegments = sharedDir.fullRelativePath + ".nomedia"
+      when (
+          val res =
+              safTreeUriResolver.ensureFileUri(
+                  rootTreeUri = rootUri,
+                  relativePathSegments = nomediaSegments,
+                  fileMimeType = "", // 必须传空串，防止 SAF 自动拼 .bin / .txt
+              )
+      ) {
+        is EnsureUriResult.Success -> {
+          val actualName = res.actualRelativeSegments.lastOrNull()
+          if (actualName != ".nomedia") {
+            Timber.w("SAF altered .nomedia filename to '%s'", actualName)
+          }
+        }
+        is EnsureUriResult.Error ->
+            throw res.toStorageException(
+                permissionMessage = "Create .nomedia permission denied",
+                ioMessage = "Create .nomedia failed",
+            )
+      }
+    }
+  }
 
   /**
    * 递归创建目录（若已存在则直接复用），并返回实际落盘后的 [T]。

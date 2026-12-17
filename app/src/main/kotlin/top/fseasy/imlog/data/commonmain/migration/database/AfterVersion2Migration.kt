@@ -1,8 +1,7 @@
-package top.fseasy.imlog.data.commonmain.database.migration
+package top.fseasy.imlog.data.commonmain.migration.database
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
-import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -10,6 +9,7 @@ import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.commonmain.mapper.AppManagedPathCodec
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.InternalStorageRootSource
+import kotlin.time.Instant
 
 /**
  * 对应 2.sqm -> 3.sqm 之间的历史数据迁移（DB 版本处于 v3 时执行）。 本文件内冻结了 v1/v2 时期的旧路径规则，与主业务 StoragePathPolicy 彻底隔离。

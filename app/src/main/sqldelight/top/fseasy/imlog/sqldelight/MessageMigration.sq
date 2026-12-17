@@ -1,0 +1,16 @@
+-- START OF Migration Only --
+selectMessagesWithAttachments:
+SELECT id, created_at, file_path, thumbnail_path
+FROM messages
+WHERE file_path IS NOT NULL OR thumbnail_path IS NOT NULL;
+
+updateMigratedFilePath:
+UPDATE messages
+SET file_path = :newPath
+WHERE file_path = :oldPath; -- NOTE: the key is the `file_path` not the id of the main query
+
+updateMigratedThumbnailPath:
+UPDATE messages
+SET thumbnail_path = :newPath
+WHERE thumbnail_path = :oldPath; -- NOTE: the key is the `thumbnail_path` not the id of the main query
+-- END OF MIGRATION ONLY

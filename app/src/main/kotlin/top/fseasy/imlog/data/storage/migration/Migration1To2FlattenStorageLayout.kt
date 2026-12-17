@@ -1,0 +1,271 @@
+package top.fseasy.imlog.data.storage.migration
+
+import android.content.Context
+import android.net.Uri
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import timber.log.Timber
+import top.fseasy.imlog.data.commonmain.database.AppManagedInternalPathColumnAdapter
+import top.fseasy.imlog.data.commonmain.database.AppManagedSharedPathColumnAdapter
+import top.fseasy.imlog.data.commonmain.migration.StorageDataVersionSpec
+import top.fseasy.imlog.data.mapper.toFile
+import top.fseasy.imlog.data.storage.saf.EnsureUriResult
+import top.fseasy.imlog.data.storage.saf.SafTreeUriResolver
+import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.InternalStorageRootSource
+import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
+import top.fseasy.imlog.domain.port.storage.DataMigrationStep
+import top.fseasy.imlog.domain.repository.DbRunner
+import top.fseasy.imlog.domain.usecase.appinit.PrepareSharedStorageLayoutUseCase
+import top.fseasy.imlog.sqldelight.SqlDelightDb
+
+/** V1 -> V2: 确保 Marker 与 `user/.nomedia` 就绪，并将 6 段旧附件路径搬迁到新布局（4 段 Shared / 3 段 Internal）。 */
+internal class Migration1To2FlattenStorageLayout
+@Inject
+constructor(
+    @param:ApplicationContext private val context: Context,
+    private val db: SqlDelightDb,
+    private val dbRunner: DbRunner,
+    private val safFileOps: SafMigrationFileOps,
+    private val safTreeUriResolver: SafTreeUriResolver,
+    private val storagePathPolicy: StoragePathPolicy,
+    private val prepareSharedStorageLayoutUseCase: PrepareSharedStorageLayoutUseCase,
+) : StorageDataMigration {
+
+  override val fromVersion: Int = StorageDataVersionSpec.V1_ROOT_SUBDIR_WRAPPED
+  override val toVersion: Int = StorageDataVersionSpec.V2_STORAGE_LAYOUT_FLATTENED
+
+  override suspend fun migrate(
+      ownerUserId: UserId,
+      activeRootUri: Uri,
+      onProgress: (step: DataMigrationStep, completed: Int, total: Int) -> Unit,
+  ) {
+    onProgress(DataMigrationStep.PreparingTargetRoot, 0, 0)
+    prepareSharedStorageLayoutUseCase()
+
+    // TODO: fix this by putting it in repo
+    val attachmentRows = dbRunner.read {
+      db.messagesQueries.selectMessagesWithAttachments().executeAsList()
+    }
+
+    val legacyThumbnails =
+        attachmentRows
+            .mapNotNull { row ->
+              val thumb = row.thumbnail_path ?: return@mapNotNull null
+              if (!isLegacySixSegmentPath(thumb.fullRelativePath)) return@mapNotNull null
+              LegacyThumbnailRow(
+                  createdAt = row.created_at,
+                  oldModel = thumb,
+                  oldEncoded = AppManagedInternalPathColumnAdapter.encode(thumb),
+              )
+            }
+            .distinctBy { it.oldEncoded }
+
+    val legacySharedFiles =
+        attachmentRows
+            .mapNotNull { row ->
+              val shared = row.file_path ?: return@mapNotNull null
+              if (!isLegacySixSegmentPath(shared.fullRelativePath)) return@mapNotNull null
+              LegacySharedFileRow(
+                  createdAt = row.created_at,
+                  oldModel = shared,
+                  oldEncoded = AppManagedSharedPathColumnAdapter.encode(shared),
+              )
+            }
+            .distinctBy { it.oldEncoded }
+
+    val tz = TimeZone.currentSystemDefault()
+
+    if (legacyThumbnails.isNotEmpty()) {
+      migrateInternalThumbnails(legacyThumbnails, tz) { done, total ->
+        onProgress(DataMigrationStep.MigratingThumbnails, done, total)
+      }
+    }
+
+    val treeIndex = SafLegacyTreeIndex(safFileOps.resolver, activeRootUri)
+
+    if (legacySharedFiles.isNotEmpty()) {
+      migrateSharedFiles(
+          treeIndex = treeIndex,
+          rootUri = activeRootUri,
+          rows = legacySharedFiles,
+          tz = tz,
+      ) { done, total ->
+        onProgress(DataMigrationStep.MigratingMessageMedia, done, total)
+      }
+    }
+
+    onProgress(DataMigrationStep.CleaningUp, 0, 0)
+    cleanupLegacyUserDirectories(
+        treeIndex = treeIndex,
+        ownerUserId = ownerUserId.value,
+    )
+  }
+
+  private suspend fun migrateInternalThumbnails(
+      rows: List<LegacyThumbnailRow>,
+      tz: TimeZone,
+      onProgress: (Int, Int) -> Unit,
+  ) {
+    val total = rows.size
+    rows.forEachIndexed { index, row ->
+      onProgress(index, total)
+      val oldFile = row.oldModel.toFile(context)
+      val plannedModel =
+          storagePathPolicy.buildMessageThumbnailPath(
+              filename = row.oldModel.fullRelativePath.last(),
+              timestamp = row.createdAt,
+              tz = tz,
+          )
+      val plannedFile = plannedModel.toFile(context)
+
+      if (!oldFile.exists()) {
+        if (plannedFile.exists()) updateThumbnailPathInDb(row.oldEncoded, plannedModel)
+        return@forEachIndexed
+      }
+
+      plannedFile.parentFile?.mkdirs()
+      val finalTargetFile = safFileOps.resolveCollisionFreeLocalFile(plannedFile)
+      if (safFileOps.moveLocalFile(oldFile, finalTargetFile)) {
+        val actualModel =
+            AppManagedPathModel.Internal(
+                fullRelativePath = plannedModel.fullRelativePath.dropLast(1) + finalTargetFile.name,
+                root = InternalStorageRootSource.Persistent,
+            )
+        updateThumbnailPathInDb(row.oldEncoded, actualModel)
+      }
+    }
+    onProgress(total, total)
+  }
+
+  private suspend fun migrateSharedFiles(
+      treeIndex: SafLegacyTreeIndex,
+      rootUri: Uri,
+      rows: List<LegacySharedFileRow>,
+      tz: TimeZone,
+      onProgress: (Int, Int) -> Unit,
+  ) {
+    val total = rows.size
+    var processed = 0
+    val groupedByParent = rows.groupBy { it.oldModel.fullRelativePath.dropLast(1) }
+
+    for ((oldParentSegments, groupRows) in groupedByParent) {
+      val matchedMap =
+          treeIndex.matchGroup(
+              oldParentSegments = oldParentSegments,
+              rows = groupRows,
+              filenameOf = { it.oldModel.fullRelativePath.last() },
+          )
+
+      for (row in groupRows) {
+        val legacyFilename = row.oldModel.fullRelativePath.last()
+        val match = matchedMap[row]
+        val plannedModel =
+            storagePathPolicy.buildMessageFilePath(
+                filename = match?.child?.displayName ?: legacyFilename,
+                timestamp = row.createdAt,
+                tz = tz,
+            )
+
+        if (match == null) {
+          if (safTreeUriResolver.exists(rootUri, plannedModel.fullRelativePath)) {
+            updateSharedPathInDb(row.oldEncoded, plannedModel)
+          } else {
+            Timber.w("Legacy SAF file missing, skip: %s", row.oldModel.fullRelativePath)
+          }
+          processed++
+          onProgress(processed, total)
+          continue
+        }
+
+        val targetParentUri =
+            when (
+                val ensured =
+                    safTreeUriResolver.ensureDirectoryUri(
+                        rootUri,
+                        plannedModel.fullRelativePath.dropLast(1),
+                    )
+            ) {
+              is EnsureUriResult.Success -> ensured.uri
+              is EnsureUriResult.Error.PermissionDenied -> throw ensured.cause
+              is EnsureUriResult.Error.Unexpected -> throw ensured.cause
+            }
+
+        safFileOps.moveFilePreferZeroCopy(
+            srcDocUri = match.child.uri,
+            oldParentUri = match.parentDirUri,
+            rootUri = rootUri,
+            targetParentUri = targetParentUri,
+            plannedTargetSegments = plannedModel.fullRelativePath,
+            mimeType = match.child.mimeType ?: "application/octet-stream",
+        ) { actualSegments ->
+          updateSharedPathInDb(row.oldEncoded, AppManagedPathModel.Shared(actualSegments))
+        }
+
+        processed++
+        onProgress(processed, total)
+      }
+    }
+  }
+
+  private suspend fun updateSharedPathInDb(
+      oldEncoded: String,
+      newModel: AppManagedPathModel.Shared,
+  ) {
+    dbRunner.writeTransaction {
+      db.messagesQueries.updateMigratedFilePath(
+          newPath = newModel,
+          oldPath = AppManagedSharedPathColumnAdapter.decode(oldEncoded),
+      )
+    }
+  }
+
+  private suspend fun updateThumbnailPathInDb(
+      oldEncoded: String,
+      newModel: AppManagedPathModel.Internal,
+  ) {
+    dbRunner.writeTransaction {
+      db.messagesQueries.updateMigratedThumbnailPath(
+          newPath = newModel,
+          oldPath = AppManagedInternalPathColumnAdapter.decode(oldEncoded),
+      )
+    }
+  }
+
+  private suspend fun cleanupLegacyUserDirectories(
+      treeIndex: SafLegacyTreeIndex,
+      ownerUserId: String,
+  ) {
+    // 防御性保护：避免测试数据万一用 "user" 当 userId 时误碰新版 `user/` 目录
+    if (ownerUserId.equals("user", ignoreCase = true)) return
+
+    // 1. 清理内部缩略图旧目录
+    val internalUserDir = InternalStorageRootSource.Persistent.toFile(context).resolve(ownerUserId)
+    if (internalUserDir.exists()) {
+      safFileOps.deleteEmptyLocalDirs(internalUserDir)
+    }
+
+    // 2. 清理共享存储下的 ownerUserId 及所有 ownerUserId (n) 空目录
+    for (dirUri in treeIndex.findMatchingDirsAtRoot(ownerUserId)) {
+      safFileOps.deleteEmptySafDirs(dirUri)
+    }
+  }
+
+  private fun isLegacySixSegmentPath(segments: List<String>): Boolean =
+      segments.size == 6 && segments[4].startsWith("day") && segments[4].endsWith("-utc")
+
+  private data class LegacyThumbnailRow(
+      val createdAt: Instant,
+      val oldModel: AppManagedPathModel.Internal,
+      val oldEncoded: String,
+  )
+
+  private data class LegacySharedFileRow(
+      val createdAt: Instant,
+      val oldModel: AppManagedPathModel.Shared,
+      val oldEncoded: String,
+  )
+}

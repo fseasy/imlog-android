@@ -2,7 +2,6 @@ package top.fseasy.imlog.data.commonmain.repository
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOneOrNull
-import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +16,7 @@ import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.common.safeObserveFlow
 import top.fseasy.imlog.common.safeObserveFlowOrNull
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
+import top.fseasy.imlog.data.commonmain.migration.StorageDataVersionSpec
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.User
 import top.fseasy.imlog.domain.model.UserAvatarModel
@@ -25,8 +25,9 @@ import top.fseasy.imlog.domain.model.UserInitData
 import top.fseasy.imlog.domain.model.UserPreference
 import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.sqldelight.GetUserInitData as GetUserInitDataEntity
 import top.fseasy.imlog.sqldelight.SqlDelightDb
+import kotlin.time.Clock
+import top.fseasy.imlog.sqldelight.GetUserInitData as GetUserInitDataEntity
 import top.fseasy.imlog.sqldelight.User_init_data as UserInitDataEntity
 import top.fseasy.imlog.sqldelight.User_preference as UserPreferenceEntity
 import top.fseasy.imlog.sqldelight.Users as UserEntity
@@ -96,6 +97,20 @@ class UserRepositoryImpl(
     return affectedLine > 0L
   }
 
+  override suspend fun updateDataMigrationVersion(userId: UserId, completedVersion: Int): Boolean =
+      dbRunner.write {
+        database.userInitDataQueries
+            .updateDataMigrationVersion(
+                userId = userId,
+                version = completedVersion,
+            )
+            .value > 0L
+      }
+
+  override suspend fun getDataMigrationVersion(userId: UserId): Int? = dbRunner.read {
+    database.userInitDataQueries.getDataMigrationVersion(userId).executeAsOneOrNull()
+  }
+
   /** SYNC fun. expected to be used in withContext(IO) */
   override fun syncMarkUserInitWelcomeShown(userId: UserId): Boolean {
     val affectedLine = database.userInitDataQueries.markWelcomeShown(userId).value
@@ -162,6 +177,7 @@ class UserRepositoryImpl(
     return UserInitData(
         userId = user_id,
         firstTopicCreated = first_topic_created,
+        needsDataMigration = data_migration_version < StorageDataVersionSpec.CURRENT_VERSION,
         welcomeShown = welcome_shown,
     )
   }
@@ -190,6 +206,7 @@ class UserRepositoryImpl(
             user_id = userId,
             first_topic_created = false,
             welcome_shown = false,
+            data_migration_version = StorageDataVersionSpec.CURRENT_VERSION,
             singleton_guard = 1L, // MUST be 1 to guard singleton
         ),
     )

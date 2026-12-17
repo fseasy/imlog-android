@@ -1,9 +1,9 @@
 package top.fseasy.imlog.data.commonmain.database
 
 import app.cash.sqldelight.db.SqlDriver
+import top.fseasy.imlog.sqldelight.SqlDelightDb
 import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states.Adapter as AttachmentProcessingTaskStatesAdapter
 import top.fseasy.imlog.sqldelight.Messages.Adapter as MessageAdapter
-import top.fseasy.imlog.sqldelight.SqlDelightDb
 import top.fseasy.imlog.sqldelight.Topic_members.Adapter as TopicMembersAdapter
 import top.fseasy.imlog.sqldelight.Topic_message_state.Adapter as TopicMessageStateAdapter
 import top.fseasy.imlog.sqldelight.Topic_preference.Adapter as TopicPreferenceAdapter
@@ -57,7 +57,11 @@ object SqlDelightDbFactory {
                   creator_idAdapter = userIdAdapter,
                   avatar_modelAdapter = topicAvatarModelAdapter,
               ),
-          user_init_dataAdapter = UserInitDataAdapter(user_idAdapter = userIdAdapter),
+          user_init_dataAdapter =
+              UserInitDataAdapter(
+                  user_idAdapter = userIdAdapter,
+                  data_migration_versionAdapter = intAdapter,
+              ),
           message_attachment_processing_task_statesAdapter =
               AttachmentProcessingTaskStatesAdapter(
                   message_idAdapter = messageIdAdapter,

@@ -1,4 +1,4 @@
-package top.fseasy.imlog.data.commonmain.database.migration
+package top.fseasy.imlog.data.commonmain.migration.database
 
 import app.cash.sqldelight.db.AfterVersion
 

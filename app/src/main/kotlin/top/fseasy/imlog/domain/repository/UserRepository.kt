@@ -48,6 +48,16 @@ interface UserRepository {
   /** Needs to run in withContext(IO) */
   fun syncMarkUserInitFirstTopicCreated(userId: UserId): Boolean
 
+  /** Main-thread safe */
+  suspend fun updateDataMigrationVersion(userId: UserId, completedVersion: Int): Boolean
+
+  /**
+   * Main-thread safe
+   *
+   * @return null if no records found for this user!
+   */
+  suspend fun getDataMigrationVersion(userId: UserId): Int?
+
   /** Needs to run in withContext(IO) */
   fun syncMarkUserInitWelcomeShown(userId: UserId): Boolean
   // ---- ENd of AppInitData Group

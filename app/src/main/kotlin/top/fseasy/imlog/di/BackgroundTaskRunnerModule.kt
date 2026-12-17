@@ -4,7 +4,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
+import top.fseasy.imlog.domain.port.BackgroundTaskRunner
 import top.fseasy.imlog.worker.AndroidBackgroundTaskRunner
 
 @Module

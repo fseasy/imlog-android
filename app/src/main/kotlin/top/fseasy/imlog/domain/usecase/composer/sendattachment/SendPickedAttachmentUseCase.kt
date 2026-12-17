@@ -21,8 +21,8 @@ import top.fseasy.imlog.domain.model.message.PickedAttachmentInput
 import top.fseasy.imlog.domain.model.message.SendPickedAttachmentsResult
 import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.model.resolveMimeCategory
-import top.fseasy.imlog.domain.port.FileMetadataInspector
-import top.fseasy.imlog.domain.repository.BackgroundTaskRunner
+import top.fseasy.imlog.domain.port.storage.FileMetadataInspector
+import top.fseasy.imlog.domain.port.BackgroundTaskRunner
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.AttachmentInitialSourcePath
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.InitializeAttachmentMessagesUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.InitializedAttachmentRecord

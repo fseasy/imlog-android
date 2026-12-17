@@ -3,7 +3,6 @@ package top.fseasy.imlog.appentry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -24,6 +23,7 @@ import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.UserInitData
 import top.fseasy.imlog.domain.repository.AppStateRepository
 import top.fseasy.imlog.domain.repository.UserRepository
+import javax.inject.Inject
 
 @HiltViewModel
 class AppEntryViewModel
@@ -96,6 +96,7 @@ constructor(
   ): AppEntryUiState =
       when {
         initData == null -> AppEntryUiState.Error(AppEntryError.UserNotFoundAfterAuth)
+        initData.needsDataMigration -> AppEntryUiState.Migrating(userId = userId)
         !initData.welcomeShown -> AppEntryUiState.Welcome(userId = userId)
         else -> AppEntryUiState.Ready(userId)
       }

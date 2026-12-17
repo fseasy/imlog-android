@@ -1,6 +1,5 @@
-package top.fseasy.imlog.domain.port
+package top.fseasy.imlog.domain.port.storage
 
-import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import top.fseasy.imlog.domain.model.AppManagedPathModel
@@ -8,6 +7,7 @@ import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.MediaDimension
 import top.fseasy.imlog.domain.model.message.VideoStreamInfo
+import kotlin.time.Duration
 
 interface FileMetadataInspector {
   /**

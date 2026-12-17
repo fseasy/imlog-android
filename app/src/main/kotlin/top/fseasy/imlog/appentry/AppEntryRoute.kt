@@ -60,6 +60,7 @@ fun AppEntryContent(
           AppEntryUiState.Loading -> "Loading"
           AppEntryUiState.Unauthenticated -> "Unauthenticated"
           is AppEntryUiState.SelectMediaStorage -> "SelectMediaStorage"
+          is AppEntryUiState.Migrating -> "Migrating:${state.userId.value}"
           is AppEntryUiState.Welcome -> "Welcome:${state.userId.value}"
           is AppEntryUiState.Ready -> "Ready:${state.userId.value}"
           is AppEntryUiState.Error -> "Error"
@@ -86,6 +87,10 @@ fun AppEntryContent(
       is AppEntryUiState.SelectMediaStorage -> {
         // 保存存储目录后会更新 UserRepository，observeUserAppInitDataOrNull 会自动推进到下一步
         SharedStorageSelectRoute()
+      }
+
+      is AppEntryUiState.Migrating -> {
+        MigrationRoute(userId = state.userId)
       }
 
       is AppEntryUiState.Welcome -> {

@@ -31,6 +31,21 @@
         <item>冒险家</item>
         <item>飞行员</item>
     </string-array>
+
+    <!-- 数据迁移 -->
+    <string name="notification_channel_migration_name">数据升级</string>
+    <string name="migration_notification_title">正在升级本地存储结构</string>
+    <string name="migration_screen_title">正在整理历史数据</string>
+    <string name="migration_keep_app_hint">整理过程中请勿关闭应用，此操作仅需执行一次。</string>
+    <string name="migration_permission_required_hint">存储目录权限已失效或不可访问，请重新授权原存储目录以继续。</string>
+    <string name="migration_btn_reauthorize_storage">重新授权目录</string>
+    <string name="migration_failed_hint">数据整理失败，请重试。</string>
+    <string name="migration_step_checking">正在检查运行环境…</string>
+    <string name="migration_step_preparing_root">正在准备存储目录结构…</string>
+    <string name="migration_step_thumbnails">正在整理缩略图…</string>
+    <string name="migration_step_media">正在整理媒体文件…</string>
+    <string name="migration_step_cleaning">正在清理旧目录…</string>
+
     <string name="signinup_signup_welcome">欢迎回来</string>
     <string name="signinup_signup_select_account">请选择账户</string>
     <string name="select_storage_slogan">数据由你掌控</string>
