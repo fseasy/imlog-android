@@ -1,22 +1,19 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline
 
-import javax.inject.Inject
-import javax.inject.Provider
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.step.CleanupTaskStep
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.step.CopyToSharedStorageStep
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.step.GenerateThumbnailStep
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.step.RemuxAdtsVoiceToM4aStep
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.step.ReviewMetadataStep
+import javax.inject.Provider
 
-class AttachmentPipelineFactory
-@Inject
-constructor(
-  private val reviewMetadataStep: Provider<ReviewMetadataStep>,
-  private val remuxAdtsVoiceToM4aStep: Provider<RemuxAdtsVoiceToM4aStep>,
-  private val generateThumbnailStep: Provider<GenerateThumbnailStep>,
-  private val copyToSharedStorageStep: Provider<CopyToSharedStorageStep>,
-  private val cleanupTaskStep: Provider<CleanupTaskStep>,
+class AttachmentPipelineFactory(
+    private val reviewMetadataStep: Provider<ReviewMetadataStep>,
+    private val remuxAdtsVoiceToM4aStep: Provider<RemuxAdtsVoiceToM4aStep>,
+    private val generateThumbnailStep: Provider<GenerateThumbnailStep>,
+    private val copyToSharedStorageStep: Provider<CopyToSharedStorageStep>,
+    private val cleanupTaskStep: Provider<CleanupTaskStep>,
 ) {
 
   fun createSteps(type: MessageType.Attachment): List<AttachmentProcessingStep> =
@@ -32,10 +29,10 @@ constructor(
 
         MessageType.Voice ->
             listOf(
-              remuxAdtsVoiceToM4aStep.get(),
-              reviewMetadataStep.get(), // fill the size.
-              copyToSharedStorageStep.get(),
-              cleanupTaskStep.get(),
+                remuxAdtsVoiceToM4aStep.get(),
+                reviewMetadataStep.get(), // fill the size.
+                copyToSharedStorageStep.get(),
+                cleanupTaskStep.get(),
             )
 
         MessageType.Audio,

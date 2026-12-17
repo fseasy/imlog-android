@@ -1,19 +1,19 @@
-package top.fseasy.imlog.domain.usecase
+package top.fseasy.imlog.domain.usecase.appinit
 
-import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UriStr
+import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
+import top.fseasy.imlog.domain.port.FileMetadataInspector
 import top.fseasy.imlog.domain.port.LocalizedTimeFormatter
 import top.fseasy.imlog.domain.port.ResourceProvider
 import top.fseasy.imlog.domain.port.StringConstantId
 import top.fseasy.imlog.domain.port.StringResId
 import top.fseasy.imlog.domain.repository.StorageRepository
-import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
-import top.fseasy.imlog.domain.port.FileMetadataInspector
+import kotlin.time.Clock
 
 class InitializeSharedStorageRootUseCase(
     private val resourceProvider: ResourceProvider,

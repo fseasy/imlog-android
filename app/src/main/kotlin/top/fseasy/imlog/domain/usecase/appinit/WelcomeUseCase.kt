@@ -1,4 +1,4 @@
-package top.fseasy.imlog.domain.usecase
+package top.fseasy.imlog.domain.usecase.appinit
 
 import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching

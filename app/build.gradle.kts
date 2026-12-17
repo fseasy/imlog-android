@@ -1,6 +1,7 @@
+
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.FileInputStream
 import java.util.Properties
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
   alias(libs.plugins.android.application)
@@ -15,7 +16,12 @@ plugins {
 
 android {
   namespace = libs.versions.appPackageName.get()
-  compileSdk = 37
+  compileSdk {
+    version =
+        release(37) {
+          minorApiLevel = 1
+        }
+  }
 
   defaultConfig {
     applicationId = libs.versions.appPackageName.get()
@@ -83,7 +89,6 @@ android {
     compose = true
     buildConfig = true
   }
-  buildToolsVersion = "37.0.0"
 }
 
 composeCompiler {

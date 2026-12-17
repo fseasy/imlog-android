@@ -72,7 +72,7 @@ class TopicRepositoryImpl(
         .map { rows -> rows.map { it.toDomain(userId) } }
   }
 
-  /** @see top.fseasy.imlog.domain.usecase.WelcomeUseCase */
+  /** @see top.fseasy.imlog.domain.usecase.appinit.WelcomeUseCase */
   override suspend fun countAllRelatedTopicsForUser(userId: UserId): Long = dbRunner.read {
     database.topicSelectQueries.countAllRelatedTopicsForUser(userId).executeAsOne()
   }

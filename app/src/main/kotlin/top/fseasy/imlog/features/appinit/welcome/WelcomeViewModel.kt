@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.usecase.CreateFirstTopicResult
-import top.fseasy.imlog.domain.usecase.WelcomeUseCase
+import top.fseasy.imlog.domain.usecase.appinit.CreateFirstTopicResult
+import top.fseasy.imlog.domain.usecase.appinit.WelcomeUseCase
 
 @HiltViewModel(assistedFactory = WelcomeViewModel.Factory::class)
 class WelcomeViewModel

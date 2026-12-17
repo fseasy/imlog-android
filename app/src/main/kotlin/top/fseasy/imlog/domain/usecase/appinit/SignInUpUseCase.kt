@@ -1,4 +1,4 @@
-package top.fseasy.imlog.domain.usecase
+package top.fseasy.imlog.domain.usecase.appinit
 
 import top.fseasy.imlog.domain.model.AvatarModel
 import top.fseasy.imlog.domain.model.UserAvatarModel

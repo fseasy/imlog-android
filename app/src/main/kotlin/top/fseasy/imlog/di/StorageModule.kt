@@ -6,7 +6,6 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ViewModelComponent
 import dagger.hilt.components.SingletonComponent
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.data.commonmain.storage.FileLeaseManager
@@ -19,10 +18,11 @@ import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.port.FileMetadataInspector
 import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
 import top.fseasy.imlog.domain.repository.StorageRepository
+import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-class StorageModule {
+object StorageModule {
   @Provides
   @Singleton
   fun provideFileLeaseManager(

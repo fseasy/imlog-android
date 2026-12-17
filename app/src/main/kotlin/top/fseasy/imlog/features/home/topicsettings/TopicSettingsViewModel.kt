@@ -44,7 +44,6 @@ constructor(
     private val topicRepository: TopicRepository,
     private val updateTopicAvatarUseCase: UpdateTopicAvatarUseCase,
     private val deleteTopicUseCase: DeleteTopicUseCase,
-    private val logger: Logger = KermitLoggers.viewModel,
 ) : ViewModel() {
 
   @AssistedFactory
@@ -54,6 +53,8 @@ constructor(
         @Assisted("topicId") topicIdRaw: String,
     ): TopicSettingsViewModel
   }
+
+  private val logger: Logger = KermitLoggers.viewModel
 
   private val userId = UserId(userIdRaw)
   private val topicId = TopicId(topicIdRaw)

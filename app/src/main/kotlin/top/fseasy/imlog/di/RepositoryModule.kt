@@ -4,7 +4,6 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.repository.AppStateRepositoryImpl
@@ -18,11 +17,12 @@ import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository
 import top.fseasy.imlog.sqldelight.SqlDelightDb
+import javax.inject.Singleton
 
 // 一个模块不能既包含 Provides, 又是 abstract 的 @Binds, 这里正好按位置拆开
 @Module
 @InstallIn(SingletonComponent::class)
-class CommonMainRepositoryModule {
+object CommonMainRepositoryModule {
 
   /** TopicRepository is in commonMain */
   @Provides
@@ -84,4 +84,3 @@ class CommonMainRepositoryModule {
     )
   }
 }
-

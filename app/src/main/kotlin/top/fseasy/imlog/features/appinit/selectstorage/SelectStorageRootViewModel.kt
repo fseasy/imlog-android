@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.UriStr
-import top.fseasy.imlog.domain.usecase.InitializeSharedStorageRootUseCase
+import top.fseasy.imlog.domain.usecase.appinit.InitializeSharedStorageRootUseCase
 
 @Immutable
 sealed interface UriSelectState {

@@ -1,6 +1,5 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment.pipeline.step
 
-import javax.inject.Inject
 import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.data.commonmain.storage.FileLeaseManager
@@ -17,9 +16,7 @@ internal fun missingCacheFailure(): StageResult.Failure =
         cause = IllegalStateException("internalCachePath is null when background worker runs"),
     )
 
-class CleanupTaskStep
-@Inject
-constructor(
+class CleanupTaskStep(
     private val messageRepository: MessageRepository,
     private val globalLeaseManager: FileLeaseManager,
 ) : AttachmentProcessingStep {

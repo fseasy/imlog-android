@@ -8,16 +8,13 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import top.fseasy.imlog.data.commonmain.media.VideoThumbnailExtractor
 import top.fseasy.imlog.data.commonmain.media.audio.AdtsDraftScanner
 import top.fseasy.imlog.data.commonmain.media.player.MediaPlaybackControllerImpl
 import top.fseasy.imlog.data.commonmain.media.player.PlayerStateHolderFactory
 import top.fseasy.imlog.data.commonmain.storage.FileLeaseManager
 import top.fseasy.imlog.data.commonmain.storage.LeasedAttachmentFileResolverImpl
-import top.fseasy.imlog.data.media.AndroidVideoThumbnailExtractor
 import top.fseasy.imlog.data.media.player.ExoPlayerStateHolder
 import top.fseasy.imlog.data.media.recorder.AndroidAudioRecorder
 import top.fseasy.imlog.data.media.recorder.AndroidRecordingGuardian
@@ -31,10 +28,11 @@ import top.fseasy.imlog.ui.commonmain.CoilFetcherOnMessageIdModel
 import top.fseasy.imlog.ui.commonmain.CoilFetcherOnUniformPath
 import top.fseasy.imlog.ui.commonmain.CoilKeyerOnMessageIdModel
 import top.fseasy.imlog.ui.commonmain.CoilKeyerOnUniformPath
+import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-class MediaProviderModule {
+object MediaProviderModule {
 
   /** only one class depends on this, no need to be Singleton */
   @Provides
@@ -155,13 +153,4 @@ class MediaProviderModule {
         .build()
   }
 
-  @Provides
-  @Singleton
-  fun providesVideoThumbnailExtractor(
-      @ApplicationContext context: Context,
-  ): VideoThumbnailExtractor {
-    return AndroidVideoThumbnailExtractor(
-        context = context,
-    )
-  }
 }

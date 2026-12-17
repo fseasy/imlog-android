@@ -30,7 +30,6 @@ constructor(
     @Assisted("userId") userIdRaw: String,
     private val topicRepository: TopicRepository,
     private val deleteTopicUseCase: DeleteTopicUseCase,
-    private val logger: Logger = KermitLoggers.viewModel,
 ) : ViewModel() {
 
   @AssistedFactory
@@ -40,6 +39,7 @@ constructor(
     ): HomeTopicListViewModel
   }
 
+  private val logger: Logger = KermitLoggers.viewModel
   val userId = UserId(userIdRaw)
 
   private val _uiEvent = Channel<HomeTopicUiEvent>(Channel.BUFFERED)

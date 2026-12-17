@@ -39,7 +39,6 @@ constructor(
     @Assisted val userIdRaw: String,
     private val avatarStorageUseCase: AvatarStorageUseCase,
     private val createTopicUseCase: CreateTopicUseCase,
-    private val logger: Logger = KermitLoggers.viewModel,
     tempFileCleaner: TempFileCleaner,
 ) : ViewModel() {
 
@@ -48,6 +47,7 @@ constructor(
     fun create(@Assisted userIdRaw: String): CreateTopicViewModel
   }
 
+  private val logger: Logger = KermitLoggers.viewModel
   private val userId = UserId(userIdRaw)
 
   private val _uiStateFlow =

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.common.KermitLoggers
-import top.fseasy.imlog.domain.usecase.SignInUpUseCase
+import top.fseasy.imlog.domain.usecase.appinit.SignInUpUseCase
 import javax.inject.Inject
 
 @HiltViewModel
