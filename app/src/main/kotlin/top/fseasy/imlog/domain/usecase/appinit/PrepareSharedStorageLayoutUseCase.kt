@@ -26,7 +26,14 @@ class PrepareSharedStorageLayoutUseCase(
     private val sharedMediaIndexingGuard: SharedMediaIndexingGuard,
 ) {
 
+  /** 注意：调用这个之前，shared storage root 必须已经被设置完成！因为它依赖了 storageRepository */
   suspend operator fun invoke(): PrepareSharedStorageLayoutResult {
+    ensureMediaIndexingGuard().onFailure { e ->
+      KermitLoggers.storage.w(e) {
+        "Failed to apply media indexing guard on user root dir. Just skip"
+      }
+    }
+
     val markerFilename =
         ensureRootMarkerFile()
             .onFailure { e ->
@@ -34,14 +41,12 @@ class PrepareSharedStorageLayoutUseCase(
             }
             .getOrNull()
 
-    val userRootDir = storagePathPolicy.buildSharedUserRootDirPath()
-    sharedMediaIndexingGuard.ensureMediaIndexingExcluded(userRootDir).onFailure { e ->
-      KermitLoggers.storage.w(e) {
-        "Failed to apply media indexing guard on user root dir. Just skip"
-      }
-    }
-
     return PrepareSharedStorageLayoutResult(markerFilename = markerFilename)
+  }
+
+  private suspend fun ensureMediaIndexingGuard(): Result<Unit> {
+    val dir = storagePathPolicy.buildMediaIndexingGuardDir()
+    return sharedMediaIndexingGuard.ensureMediaIndexingExcluded(dir)
   }
 
   private suspend fun ensureRootMarkerFile(): Result<String> = runSuspendCatching {

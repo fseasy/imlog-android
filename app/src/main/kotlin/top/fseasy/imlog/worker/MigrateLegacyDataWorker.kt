@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
@@ -17,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import top.fseasy.imlog.R
 import top.fseasy.imlog.data.storage.migration.AndroidStorageDataMigrationRunner
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.policy.StaticNameSpec
 import top.fseasy.imlog.domain.port.storage.DataMigrationStep
 
 @HiltWorker
@@ -55,24 +55,22 @@ internal constructor(
 
   private fun createForegroundInfo(step: DataMigrationStep, done: Int, total: Int): ForegroundInfo {
     val notification = buildNotification(step, done, total)
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-    } else {
-      ForegroundInfo(NOTIFICATION_ID, notification)
-    }
+    return ForegroundInfo(
+        NOTIFICATION_ID,
+        notification,
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+    )
   }
 
   private fun ensureNotificationChannel() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val manager = applicationContext.getSystemService(NotificationManager::class.java)
-      val channel =
-          NotificationChannel(
-              CHANNEL_ID,
-              applicationContext.getString(R.string.notification_channel_migration_name),
-              NotificationManager.IMPORTANCE_LOW,
-          )
-      manager.createNotificationChannel(channel)
-    }
+    val manager = applicationContext.getSystemService(NotificationManager::class.java)
+    val channel =
+        NotificationChannel(
+            CHANNEL_ID,
+            applicationContext.getString(R.string.notification_channel_migration_name),
+            NotificationManager.IMPORTANCE_LOW,
+        )
+    manager.createNotificationChannel(channel)
   }
 
   private fun updateNotification(step: DataMigrationStep, done: Int, total: Int) {
@@ -107,7 +105,7 @@ internal constructor(
       }
 
   private companion object {
-    const val CHANNEL_ID = "imlog_data_migration"
+    const val CHANNEL_ID = "${StaticNameSpec.APP_NAME}_data_migration"
     const val NOTIFICATION_ID = 4001
   }
 }

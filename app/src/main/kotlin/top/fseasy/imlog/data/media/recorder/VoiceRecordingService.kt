@@ -12,8 +12,6 @@ import android.os.PowerManager
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,10 +23,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import top.fseasy.imlog.R
-import top.fseasy.imlog.data.constants.APP_STATIC_NAME
+import top.fseasy.imlog.domain.policy.StaticNameSpec
 import top.fseasy.imlog.domain.port.audio.RecordingSnapshot
 import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
 import top.fseasy.imlog.ui.commonmain.util.secondsToAppMessageTimeFormat
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 @AndroidEntryPoint
 class VoiceRecordingService : Service() {
@@ -226,7 +226,7 @@ class VoiceRecordingService : Service() {
           powerManager
               .newWakeLock(
                   PowerManager.PARTIAL_WAKE_LOCK,
-                  "$APP_STATIC_NAME:VoiceRecordingLock",
+                  "${StaticNameSpec.APP_NAME}:VoiceRecordingLock",
               )
               .apply { setReferenceCounted(false) }
     }

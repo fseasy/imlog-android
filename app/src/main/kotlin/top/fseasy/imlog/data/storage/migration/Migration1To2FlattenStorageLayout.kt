@@ -3,8 +3,6 @@ package top.fseasy.imlog.data.storage.migration
 import android.content.Context
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.database.AppManagedInternalPathColumnAdapter
@@ -21,13 +19,19 @@ import top.fseasy.imlog.domain.port.storage.DataMigrationStep
 import top.fseasy.imlog.domain.repository.DbRunner
 import top.fseasy.imlog.domain.usecase.appinit.PrepareSharedStorageLayoutUseCase
 import top.fseasy.imlog.sqldelight.SqlDelightDb
+import javax.inject.Inject
+import kotlin.time.Instant
 
-/** V1 -> V2: 确保 Marker 与 `user/.nomedia` 就绪，并将 6 段旧附件路径搬迁到新布局（4 段 Shared / 3 段 Internal）。 */
+/**
+ * V1 -> V2: 确保 Marker 与 `user/.nomedia` 就绪，并将 6 段旧附件路径搬迁到新布局（4 段 Shared / 3 段 Internal）。
+ *
+ * 迁移是一次性的，所以这里的 database 操作没有放到 repository 里，而是在这里原地执行的。
+ */
 internal class Migration1To2FlattenStorageLayout
 @Inject
 constructor(
     @param:ApplicationContext private val context: Context,
-    private val db: SqlDelightDb,
+    private val database: SqlDelightDb,
     private val dbRunner: DbRunner,
     private val safFileOps: SafMigrationFileOps,
     private val safTreeUriResolver: SafTreeUriResolver,
@@ -46,9 +50,8 @@ constructor(
     onProgress(DataMigrationStep.PreparingTargetRoot, 0, 0)
     prepareSharedStorageLayoutUseCase()
 
-    // TODO: fix this by putting it in repo
     val attachmentRows = dbRunner.read {
-      db.messagesQueries.selectMessagesWithAttachments().executeAsList()
+      database.messageMigrationQueries.selectMessagesWithAttachments().executeAsList()
     }
 
     val legacyThumbnails =
@@ -215,8 +218,8 @@ constructor(
       oldEncoded: String,
       newModel: AppManagedPathModel.Shared,
   ) {
-    dbRunner.writeTransaction {
-      db.messagesQueries.updateMigratedFilePath(
+    dbRunner.write {
+      database.messageMigrationQueries.updateMigratedFilePath(
           newPath = newModel,
           oldPath = AppManagedSharedPathColumnAdapter.decode(oldEncoded),
       )
@@ -227,8 +230,8 @@ constructor(
       oldEncoded: String,
       newModel: AppManagedPathModel.Internal,
   ) {
-    dbRunner.writeTransaction {
-      db.messagesQueries.updateMigratedThumbnailPath(
+    dbRunner.write {
+      database.messageMigrationQueries.updateMigratedThumbnailPath(
           newPath = newModel,
           oldPath = AppManagedInternalPathColumnAdapter.decode(oldEncoded),
       )

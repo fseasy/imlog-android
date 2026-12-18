@@ -1,16 +1,18 @@
 package top.fseasy.imlog.domain.usecase.appinit
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.UriStr
-import top.fseasy.imlog.domain.port.ResourceProvider
-import top.fseasy.imlog.domain.port.StringConstantId
+import top.fseasy.imlog.domain.policy.StaticNameSpec
 import top.fseasy.imlog.domain.port.storage.FileMetadataInspector
 import top.fseasy.imlog.domain.repository.StorageRepository
 
+/**
+ * Initializes the shared storage root directory selected by the user.
+ *
+ * Checks if the picked directory requires an isolated app sub-directory (e.g. when the picked
+ * directory name does not contain the app name), delegates root setup to [StorageRepository], and
+ * ensures the storage layout marker file is prepared via [PrepareSharedStorageLayoutUseCase].
+ */
 class InitializeSharedStorageRootUseCase(
-    private val resourceProvider: ResourceProvider,
     private val storageRepository: StorageRepository,
     private val metadataInspector: FileMetadataInspector,
     private val prepareSharedStorageLayoutUseCase: PrepareSharedStorageLayoutUseCase,
@@ -19,7 +21,7 @@ class InitializeSharedStorageRootUseCase(
   suspend operator fun invoke(
       selectedUriStr: UriStr,
   ): InitializeStorageResult {
-    val setupResult = setupSharedStorageRoot(selectedUriStr).getOrThrow()
+    val setupResult = setupSharedStorageRoot(selectedUriStr)
     val layoutResult = prepareSharedStorageLayoutUseCase()
     return InitializeStorageResult(
         rootSetupResult = setupResult,
@@ -29,37 +31,37 @@ class InitializeSharedStorageRootUseCase(
 
   private suspend fun setupSharedStorageRoot(
       pickedUriStr: UriStr,
-  ) = runSuspendCatching {
-    withContext(Dispatchers.IO) {
-      val pickedDirName = metadataInspector.queryDisplayName(pickedUriStr)
+  ): SetupStorageRootUseCaseResult {
+    val pickedDirName = metadataInspector.queryDisplayName(pickedUriStr)
 
-      val subDirs =
-          if (pickedDirName.isNullOrBlank() || needsCreateSubDirForRoot(pickedDirName)) {
-            listOf(defaultSharedStorageRootDirName)
-          } else {
-            emptyList()
-          }
+    val subDirs =
+        if (isAlreadyGoodRootName(pickedDirName)) {
+          emptyList()
+        } else {
+          listOf(DEFAULT_SHARED_STORAGE_ROOT_DIR_NAME)
+        }
 
-      val repoSetupResult = storageRepository.setupSharedStorageRoot(pickedUriStr, subDirs)
-      SetupStorageRootUseCaseResult(
-          pickedDirDisplayName = pickedDirName,
-          createdSubDirNames = repoSetupResult.actualSubDirSegments,
-      )
+    val repoSetupResult = storageRepository.setupSharedStorageRoot(pickedUriStr, subDirs)
+    return SetupStorageRootUseCaseResult(
+        pickedDirDisplayName = pickedDirName,
+        createdSubDirNames = repoSetupResult.actualSubDirSegments,
+    )
+  }
+
+  companion object {
+    /** If true, no need to create a sub dir */
+    fun isAlreadyGoodRootName(selectedDirName: String?): Boolean {
+      return !selectedDirName.isNullOrBlank() &&
+          selectedDirName.contains(StaticNameSpec.APP_NAME, ignoreCase = true)
     }
-  }
 
-  private fun needsCreateSubDirForRoot(selectedDirName: String): Boolean {
-    val appStaticName = resourceProvider.getConstString(StringConstantId.AppStaticName)
-    return !selectedDirName.contains(appStaticName, ignoreCase = true)
+    const val DEFAULT_SHARED_STORAGE_ROOT_DIR_NAME = "${StaticNameSpec.APP_NAME}-storage"
   }
-
-  private val defaultSharedStorageRootDirName =
-      "${resourceProvider.getConstString(StringConstantId.AppStaticName)}-storage"
 }
 
 /**
- * @param pickedDirDisplayName 为空时表示没查到名字
- * @param createdSubDirNames 为 emptyList 时表示未创建目录
+ * @param pickedDirDisplayName Null when the directory display name cannot be retrieved.
+ * @param createdSubDirNames Empty list when no sub-directory was created.
  */
 data class SetupStorageRootUseCaseResult(
     val pickedDirDisplayName: String?,

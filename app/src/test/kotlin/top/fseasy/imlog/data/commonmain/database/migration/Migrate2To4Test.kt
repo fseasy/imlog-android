@@ -41,10 +41,10 @@ class Migration2To4Test {
         seedV2TestData(driver, ts, legacyRootUri)
 
         SqlDelightDb.Schema.migrate(
-          driver = driver,
-          oldVersion = 2,
-          newVersion = SqlDelightDb.Schema.version,
-          *DatabaseMigrations.afterVersionCallbacks,
+            driver = driver,
+            oldVersion = 2,
+            newVersion = SqlDelightDb.Schema.version,
+            *DatabaseMigrations.afterVersionCallbacks,
         )
 
         // 1. 校验 messages 迁移结果
@@ -81,13 +81,13 @@ class Migration2To4Test {
                 .value
         assertEquals(legacyRootUri, rescuedRootUri)
 
-        // 3. 校验老用户 pending_migration_version 被置为 1
-        val pendingVersion =
+        // 3. 校验老用户 data_migration_version 被置为 0
+        val migrationVersion =
             driver
                 .executeQuery(
                     identifier = null,
                     sql =
-                        "SELECT pending_migration_version FROM user_init_data WHERE user_id = 'user_1'",
+                        "SELECT data_migration_version FROM user_init_data WHERE user_id = 'user_1'",
                     parameters = 0,
                     mapper = { cursor ->
                       QueryResult.Value(
@@ -96,7 +96,7 @@ class Migration2To4Test {
                     },
                 )
                 .value
-        assertEquals(1, pendingVersion)
+        assertEquals(0, migrationVersion)
 
         // 4. 校验 user_init_data 单行单例约束
         val userAvatar = sqlLiteral(defaultUserAvatarJson())
@@ -116,7 +116,7 @@ class Migration2To4Test {
         val ex = assertFails {
           driver.execute(
               null,
-              "INSERT INTO user_init_data(user_id, first_topic_created, welcome_shown) VALUES ('user_2', 1, 1)",
+              "INSERT INTO user_init_data(user_id, first_topic_created, data_migration_version, welcome_shown) VALUES ('user_2', 1, 0, 1)",
               0,
           )
         }

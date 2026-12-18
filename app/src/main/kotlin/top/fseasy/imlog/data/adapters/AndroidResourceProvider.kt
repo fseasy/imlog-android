@@ -2,14 +2,12 @@ package top.fseasy.imlog.data.adapters
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import top.fseasy.imlog.R
-import top.fseasy.imlog.data.constants.APP_STATIC_NAME
 import top.fseasy.imlog.domain.port.ResourceProvider
 import top.fseasy.imlog.domain.port.StringArrayResId
-import top.fseasy.imlog.domain.port.StringConstantId
 import top.fseasy.imlog.domain.port.StringResId
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Platform independent. */
 @Singleton
@@ -35,11 +33,5 @@ constructor(
           StringResId.TopicInitialDescription -> R.string.topic_initial_description
         },
     )
-  }
-
-  override fun getConstString(id: StringConstantId): String {
-    return when (id) {
-      StringConstantId.AppStaticName -> APP_STATIC_NAME
-    }
   }
 }

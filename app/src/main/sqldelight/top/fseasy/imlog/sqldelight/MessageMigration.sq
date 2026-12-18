@@ -1,4 +1,4 @@
--- START OF Migration Only --
+-- All are for MIGRATION ONLY. Won't exist in Repo
 selectMessagesWithAttachments:
 SELECT id, created_at, file_path, thumbnail_path
 FROM messages
@@ -13,4 +13,3 @@ updateMigratedThumbnailPath:
 UPDATE messages
 SET thumbnail_path = :newPath
 WHERE thumbnail_path = :oldPath; -- NOTE: the key is the `thumbnail_path` not the id of the main query
--- END OF MIGRATION ONLY

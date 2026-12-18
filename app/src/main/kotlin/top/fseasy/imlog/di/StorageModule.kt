@@ -4,7 +4,6 @@ import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.components.ViewModelComponent
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CoroutineScope
@@ -13,6 +12,7 @@ import top.fseasy.imlog.data.commonmain.storage.FileLeaseManager
 import top.fseasy.imlog.data.commonmain.storage.StagingFileOperator
 import top.fseasy.imlog.data.commonmain.storage.TempFileCleaner
 import top.fseasy.imlog.data.storage.AndroidFileMetadataInspector
+import top.fseasy.imlog.data.storage.AndroidSharedMediaIndexingGuard
 import top.fseasy.imlog.data.storage.AndroidStorageRepository
 import top.fseasy.imlog.data.storage.AndroidUniformPathResolver
 import top.fseasy.imlog.data.storage.migration.AndroidStorageDataMigrationRunner
@@ -23,13 +23,14 @@ import top.fseasy.imlog.data.storage.migration.StorageDataMigrationRegistry
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
 import top.fseasy.imlog.domain.port.storage.FileMetadataInspector
+import top.fseasy.imlog.domain.port.storage.SharedMediaIndexingGuard
 import top.fseasy.imlog.domain.port.storage.StorageDataMigrationRunner
 import top.fseasy.imlog.domain.repository.StorageRepository
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-object StorageModule {
+object StorageProvideModule {
   @Provides
   @Singleton
   fun provideFileLeaseManager(
@@ -59,11 +60,17 @@ object StorageModule {
 
     return FileLeaseManager(fileOperator = fileOperator)
   }
+
+  @Provides // 注意：不加 @Singleton，每次注入都是全新实例
+  fun provideTempFileCleaner(
+      storageRepository: StorageRepository,
+      @ApplicationIoScope applicationIoScope: CoroutineScope,
+  ): TempFileCleaner = TempFileCleaner(storageRepository, applicationIoScope)
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class AndroidRepositoryModule {
+abstract class StorageBindsModule {
 
   @Binds
   abstract fun bindStorageRepository(
@@ -77,17 +84,11 @@ abstract class AndroidRepositoryModule {
 
   @Binds
   abstract fun bindFileMetadataInspector(impl: AndroidFileMetadataInspector): FileMetadataInspector
-}
 
-@Module
-@InstallIn(ViewModelComponent::class)
-object StorageViewModelScopeModule {
-
-  @Provides // 注意：不加 @Singleton，每次注入都是全新实例
-  fun provideTempFileCleaner(
-      storageRepository: StorageRepository,
-      @ApplicationIoScope applicationIoScope: CoroutineScope,
-  ): TempFileCleaner = TempFileCleaner(storageRepository, applicationIoScope)
+  @Binds
+  abstract fun bindSharedMediaIndexingGuard(
+      impl: AndroidSharedMediaIndexingGuard,
+  ): SharedMediaIndexingGuard
 }
 
 @Module

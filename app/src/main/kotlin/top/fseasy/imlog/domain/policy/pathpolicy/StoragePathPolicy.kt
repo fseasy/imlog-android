@@ -26,8 +26,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.yearMonth
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.InternalStorageRootSource
-import top.fseasy.imlog.domain.port.ResourceProvider
-import top.fseasy.imlog.domain.port.StringConstantId
+import top.fseasy.imlog.domain.policy.StaticNameSpec
 import top.fseasy.imlog.domain.util.FilenameUtil
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -77,11 +76,8 @@ import kotlin.time.Instant
  *
  * Should be provided as SingleTon
  */
-class StoragePathPolicy(
-    resourceProvider: ResourceProvider,
-) {
-  private val appStaticName = resourceProvider.getConstString(StringConstantId.AppStaticName)
-  private val sharedStorageRootMarkerFilename = "${appStaticName}.txt"
+class StoragePathPolicy {
+  private val sharedStorageRootMarkerFilename = "${StaticNameSpec.APP_NAME}.txt"
 
   @OptIn(ExperimentalAtomicApi::class) private val timestampedFilenameSequence = AtomicLong(0L)
 
@@ -93,6 +89,17 @@ class StoragePathPolicy(
       AppManagedPathModel.Shared(
           listOf(sharedStorageRootMarkerFilename),
       )
+
+  /**
+   * The dir that should be excluded from system media indexing - to prevent duplicated media in
+   * system album.
+   *
+   * currently it's just the shared user root: `shared: user/`
+   *
+   * NOTE: we only return the dir, the specific flag file is platform dependent
+   */
+  fun buildMediaIndexingGuardDir(): AppManagedPathModel.Shared =
+      AppManagedPathModel.Shared(listOf(USER_ROOT_DIR_NAME))
 
   /**
    * Adds a human-readable local date-time prefix to [originalFilename].
@@ -237,10 +244,6 @@ class StoragePathPolicy(
           ),
           root = InternalStorageRootSource.Persistent,
       )
-
-  /** `shared: user` */
-  fun buildSharedUserRootDirPath(): AppManagedPathModel.Shared =
-      AppManagedPathModel.Shared(listOf(USER_ROOT_DIR_NAME))
 
   /** Formats [timestamp] as `yyyyMMdd-HHmmss-SSS` in the given time zone. */
   private fun formatToDateTime(timestamp: Instant, tz: TimeZone): String {

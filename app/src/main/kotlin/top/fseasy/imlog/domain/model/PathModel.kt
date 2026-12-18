@@ -67,3 +67,53 @@ sealed interface AppManagedPathModel : AppUniformPathModel {
     }
   }
 }
+
+/**
+ * Supports path resolving. Example:
+ *
+ * - baseShared / "2026/12" / "cover.jpg"
+ * - baseShared.resolve("2026", "12", "cover.jpg")
+ * - target1 / "../thumb.jpg" // -> ["photos", "2026", "12", "thumb.jpg"]
+ *
+ * Pay attention to the `..` as if it above the root, error will be thrown
+ */
+@Suppress("UNCHECKED_CAST")
+fun <T : AppManagedPathModel> T.resolve(segments: Iterable<String>): T {
+  val newPath = normalizeAppend(fullRelativePath, segments)
+  return when (this) {
+    is AppManagedPathModel.Shared -> copy(fullRelativePath = newPath)
+    is AppManagedPathModel.Internal -> copy(fullRelativePath = newPath)
+  }
+      as T
+}
+
+fun <T : AppManagedPathModel> T.resolve(child: String): T = resolve(listOf(child))
+
+fun <T : AppManagedPathModel> T.resolve(vararg children: String): T = resolve(children.asIterable())
+
+operator fun <T : AppManagedPathModel> T.div(child: String): T = resolve(child)
+
+operator fun <T : AppManagedPathModel> T.div(segments: Iterable<String>): T = resolve(segments)
+
+private fun normalizeAppend(
+    base: List<String>,
+    appendPaths: Iterable<String>,
+): List<String> {
+  val result = base.toMutableList()
+  for (raw in appendPaths) {
+    for (segment in raw.split('/', '\\')) {
+      when (segment) {
+        "",
+        "." -> continue
+        ".." -> {
+          require(result.isNotEmpty()) {
+            "Cannot traverse above root path: base=$base, append=$raw"
+          }
+          result.removeAt(result.lastIndex)
+        }
+        else -> result.add(segment)
+      }
+    }
+  }
+  return result
+}

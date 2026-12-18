@@ -9,14 +9,15 @@ import top.fseasy.imlog.data.storage.saf.SafDocumentQueries
 import top.fseasy.imlog.data.storage.saf.SafTreeUriResolver
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
-import top.fseasy.imlog.domain.port.ResourceProvider
-import top.fseasy.imlog.domain.port.StringConstantId
 import top.fseasy.imlog.domain.port.storage.DataMigrationStep
+import top.fseasy.imlog.domain.usecase.appinit.InitializeSharedStorageRootUseCase
 import javax.inject.Inject
 
 /**
  * V0 -> V1: 修复旧版 `needsCreateSubDirForRoot` 漏写 `!` 的历史问题。 若当前 Root 目录名不含 appStaticName，则在其中创建
  * `${appStaticName}-storage`， 将 marker 与 `ownerUserId/` 迁入并切换 SharedStorageRootStore。
+ *
+ * 尽量不使用 StorageRepository 因为这里要改变 root.
  */
 internal class Migration0To1WrapSharedRoot
 @Inject
@@ -25,12 +26,12 @@ constructor(
     private val safTreeUriResolver: SafTreeUriResolver,
     private val sharedStorageRootStore: SharedStorageRootStore,
     private val storagePathPolicy: StoragePathPolicy,
-    private val resourceProvider: ResourceProvider,
 ) : StorageDataMigration {
 
   override val fromVersion: Int = StorageDataVersionSpec.V0_LEGACY
   override val toVersion: Int = StorageDataVersionSpec.V1_ROOT_SUBDIR_WRAPPED
 
+  /** @param activeRootUri current root dir uri stored in Db */
   override suspend fun migrate(
       ownerUserId: UserId,
       activeRootUri: Uri,
@@ -40,13 +41,12 @@ constructor(
 
     val currentDocUri = SafDocumentQueries.toQueryableDocumentUri(activeRootUri)
     val currentName = SafDocumentQueries.queryDisplayName(safFileOps.resolver, currentDocUri)
-    val appStaticName = resourceProvider.getConstString(StringConstantId.AppStaticName)
 
-    if (!currentName.isNullOrBlank() && currentName.contains(appStaticName, ignoreCase = true)) {
+    if (InitializeSharedStorageRootUseCase.isAlreadyGoodRootName(currentName)) {
       return
     }
 
-    val subDirName = "${appStaticName}-storage"
+    val subDirName = InitializeSharedStorageRootUseCase.DEFAULT_SHARED_STORAGE_ROOT_DIR_NAME
     val subDirUri =
         when (
             val ensured = safTreeUriResolver.ensureDirectoryUri(activeRootUri, listOf(subDirName))

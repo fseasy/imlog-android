@@ -99,36 +99,6 @@ internal constructor(
         SetupSharedStorageRootResult(actualSubDirSegments = actualSubDirSegments)
       }
 
-  suspend fun ensureMediaIndexingExcluded(
-      sharedDir: AppManagedPathModel.Shared,
-  ): Result<Unit> = runSuspendCatching {
-    withContext(Dispatchers.IO) {
-      val rootUri =
-          sharedStorageRootStore.get()
-              ?: throw StorageException.RootUnavailable("Shared storage root is not set")
-      val nomediaSegments = sharedDir.fullRelativePath + ".nomedia"
-      when (
-          val res =
-              safTreeUriResolver.ensureFileUri(
-                  rootTreeUri = rootUri,
-                  relativePathSegments = nomediaSegments,
-                  fileMimeType = "", // 必须传空串，防止 SAF 自动拼 .bin / .txt
-              )
-      ) {
-        is EnsureUriResult.Success -> {
-          val actualName = res.actualRelativeSegments.lastOrNull()
-          if (actualName != ".nomedia") {
-            Timber.w("SAF altered .nomedia filename to '%s'", actualName)
-          }
-        }
-        is EnsureUriResult.Error ->
-            throw res.toStorageException(
-                permissionMessage = "Create .nomedia permission denied",
-                ioMessage = "Create .nomedia failed",
-            )
-      }
-    }
-  }
 
   /**
    * 递归创建目录（若已存在则直接复用），并返回实际落盘后的 [T]。

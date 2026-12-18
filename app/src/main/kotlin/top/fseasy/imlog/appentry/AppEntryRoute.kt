@@ -28,6 +28,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import top.fseasy.imlog.R
 import top.fseasy.imlog.features.appinit.auth.AuthRoute
+import top.fseasy.imlog.features.appinit.migration.MigrationRoute
 import top.fseasy.imlog.features.appinit.selectstorage.SharedStorageSelectRoute
 import top.fseasy.imlog.features.appinit.welcome.WelcomeRoute
 import top.fseasy.imlog.navigation.MainNavHost

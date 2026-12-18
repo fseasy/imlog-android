@@ -8,5 +8,7 @@ import top.fseasy.imlog.domain.model.AppManagedPathModel
  * - iOS / Desktop: No-op。
  */
 interface SharedMediaIndexingGuard {
-  suspend fun ensureMediaIndexingExcluded(sharedDir: AppManagedPathModel.Shared): Result<Unit>
+
+  /** Main-thread safe. Internal error will be wrap into the Result. */
+  suspend fun ensureMediaIndexingExcluded(dir: AppManagedPathModel.Shared): Result<Unit>
 }
