@@ -274,6 +274,8 @@ class StoragePathPolicy {
       char('-')
       secondFraction(3)
     }
+
+    const val USER_ROOT_DIR_NAME = "user"
   }
 
   @OptIn(ExperimentalAtomicApi::class)
@@ -302,7 +304,6 @@ private enum class AvatarTargetName(val value: String) {
   Topic("topic"),
 }
 
-private const val USER_ROOT_DIR_NAME = "user"
 private const val RANDOM_SEQUENCE_WIDTH = 5
 private const val RANDOM_SEQUENCE_MODULUS = 100_000L
 

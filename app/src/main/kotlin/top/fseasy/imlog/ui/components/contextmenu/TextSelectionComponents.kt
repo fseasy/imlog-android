@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
@@ -29,7 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,9 +41,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.fseasy.imlog.R
@@ -79,9 +77,7 @@ fun DynamicHeightTextSelectionField(
       contentAlignment = Alignment.CenterStart,
   ) {
     CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
-      TextSelectionFieldComponent(textFieldValue = state.textFieldValue) { textFieldValue ->
-        state.textFieldValue = textFieldValue
-      }
+      TextSelectionFieldComponent(state.textFieldState)
     }
   }
 }
@@ -92,7 +88,7 @@ fun DynamicHeightTextSelectionField(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FillFixedHeightTextSelectionField(
+fun FullFixedHeightTextSelectionField(
     state: TextSelectionState,
     modifier: Modifier = Modifier,
 ) {
@@ -112,17 +108,14 @@ fun FillFixedHeightTextSelectionField(
                 size: Float,
                 containerSize: Float,
             ): Float = 0f
-          }
+          },
   ) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(scrollState).padding(16.dp),
         verticalArrangement = Arrangement.Center,
     ) {
       CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
-        TextSelectionFieldComponent(
-            textFieldValue = state.textFieldValue,
-            onTextValueChange = { state.textFieldValue = it },
-        )
+        TextSelectionFieldComponent(textFieldState = state.textFieldState)
       }
     }
   }
@@ -130,20 +123,12 @@ fun FillFixedHeightTextSelectionField(
 
 @Composable
 private fun TextSelectionFieldComponent(
-    textFieldValue: TextFieldValue,
-    onTextValueChange: (TextFieldValue) -> Unit,
+    textFieldState: TextFieldState,
 ) {
   val focusRequester = remember { FocusRequester() }
 
-  // To show the selection handler immediately
-  LaunchedEffect(Unit) {
-    onTextValueChange(textFieldValue.copy(selection = TextRange(0, textFieldValue.text.length)))
-    focusRequester.requestFocus()
-  }
-
   BasicTextField(
-      value = textFieldValue,
-      onValueChange = onTextValueChange,
+      textFieldState,
       readOnly = true,
       textStyle =
           MaterialTheme.typography.bodyLarge.copy(

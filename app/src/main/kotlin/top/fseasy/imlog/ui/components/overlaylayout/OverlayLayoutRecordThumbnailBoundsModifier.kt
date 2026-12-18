@@ -22,7 +22,7 @@ fun Modifier.recordThumbnailBounds(
             itemKey = itemKey,
             cornerRadius = cornerRadius,
             aspectRatio = aspectRatio,
-        )
+        ),
     )
 
 private data class RecordThumbnailBoundsElement(
@@ -119,13 +119,13 @@ private class RecordThumbnailBoundsNode(
   }
 
   private fun registerToRegistry(key: Any) {
-    val registry = currentValueOf(LocalOverlayLayoutMetadataRegistry) ?: return
+    val registry = currentValueOf(LocalOverlayLayoutMetadataRegistry)
     // 🌟 核心：直接把 this（Node 自己）传过去，完美契合你的 register 接口！
     registry.register(key, this)
   }
 
   private fun unregisterFromRegistry(key: Any) {
-    val registry = currentValueOf(LocalOverlayLayoutMetadataRegistry) ?: return
+    val registry = currentValueOf(LocalOverlayLayoutMetadataRegistry)
     // 在你的 Registry 中对应移除 key 即可
     registry.unregister(key) // 或者 registry.activeProviders.remove(key)
   }

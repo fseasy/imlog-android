@@ -20,7 +20,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import top.fseasy.imlog.R
-import top.fseasy.imlog.ui.components.contextmenu.FillFixedHeightTextSelectionField
+import top.fseasy.imlog.ui.components.contextmenu.FullFixedHeightTextSelectionField
 import top.fseasy.imlog.ui.components.contextmenu.TextSelectionActionBar
 import top.fseasy.imlog.ui.components.contextmenu.rememberTextSelectionState
 import top.fseasy.imlog.ui.components.overlaylayout.OverlayLayoutScope
@@ -88,7 +88,7 @@ fun OverlayLayoutScope.MessageTextSelectionFullScreenContent(
         )
       },
   ) { innerPadding ->
-    FillFixedHeightTextSelectionField(
+    FullFixedHeightTextSelectionField(
         state = selectionState,
         modifier = Modifier.fillMaxSize().padding(innerPadding),
     )

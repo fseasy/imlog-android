@@ -2,6 +2,7 @@ package top.fseasy.imlog.data.storage.migration
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.datetime.TimeZone
 import timber.log.Timber
@@ -10,6 +11,8 @@ import top.fseasy.imlog.data.commonmain.database.AppManagedSharedPathColumnAdapt
 import top.fseasy.imlog.data.commonmain.migration.StorageDataVersionSpec
 import top.fseasy.imlog.data.mapper.toFile
 import top.fseasy.imlog.data.storage.saf.EnsureUriResult
+import top.fseasy.imlog.data.storage.saf.FindUriResult
+import top.fseasy.imlog.data.storage.saf.SafDocumentQueries
 import top.fseasy.imlog.data.storage.saf.SafTreeUriResolver
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.InternalStorageRootSource
@@ -48,6 +51,13 @@ constructor(
       onProgress: (step: DataMigrationStep, completed: Int, total: Int) -> Unit,
   ) {
     onProgress(DataMigrationStep.PreparingTargetRoot, 0, 0)
+
+    // First try to migrate the root marker.
+    migrateLegacyRootMarkerIfPresent(
+        activeRootUri = activeRootUri,
+        ownerUserId = ownerUserId.value,
+    )
+
     prepareSharedStorageLayoutUseCase()
 
     val attachmentRows = dbRunner.read {
@@ -243,7 +253,7 @@ constructor(
       ownerUserId: String,
   ) {
     // 防御性保护：避免测试数据万一用 "user" 当 userId 时误碰新版 `user/` 目录
-    if (ownerUserId.equals("user", ignoreCase = true)) return
+    if (ownerUserId.equals(StoragePathPolicy.USER_ROOT_DIR_NAME, ignoreCase = true)) return
 
     // 1. 清理内部缩略图旧目录
     val internalUserDir = InternalStorageRootSource.Persistent.toFile(context).resolve(ownerUserId)
@@ -259,6 +269,40 @@ constructor(
 
   private fun isLegacySixSegmentPath(segments: List<String>): Boolean =
       segments.size == 6 && segments[4].startsWith("day") && segments[4].endsWith("-utc")
+
+  /**
+   * 之前的版本里，root marker 是放在各 user-id 下面的；但是现在已经定位为单用户，所以先把 user-id 下面的 marker 给迁移到 root
+   * 下面，免得后面删旧目录时因为遗留此文件导致目录非空而删不掉
+   */
+  private suspend fun migrateLegacyRootMarkerIfPresent(
+      activeRootUri: Uri,
+      ownerUserId: String,
+  ) {
+    if (ownerUserId.equals(StoragePathPolicy.USER_ROOT_DIR_NAME, ignoreCase = true)) return
+
+    val markerSegments = storagePathPolicy.buildSharedStorageRootMarkerFilePath().fullRelativePath
+    val markerName = markerSegments.single()
+    val legacyMarkerUri =
+        (safTreeUriResolver.findUri(activeRootUri, listOf(ownerUserId, markerName))
+                as? FindUriResult.Success)
+            ?.uri ?: return
+
+    val targetAlreadyHasMarker = safTreeUriResolver.exists(activeRootUri, markerSegments)
+    if (targetAlreadyHasMarker) {
+      // 目标已有新 marker（如重试场景），直接清理旧的，防止产生 imlog (1).txt
+      runCatching { DocumentsContract.deleteDocument(safFileOps.resolver, legacyMarkerUri) }
+    } else {
+      safFileOps.moveTopLevelChildIntoDir(
+          sourceParentRootUri =
+              (safTreeUriResolver.findUri(activeRootUri, listOf(ownerUserId))
+                      as? FindUriResult.Success)
+                  ?.uri ?: return,
+          targetParentDirUri = SafDocumentQueries.toQueryableDocumentUri(activeRootUri),
+          childName = markerName,
+          isDirectory = false,
+      )
+    }
+  }
 
   private data class LegacyThumbnailRow(
       val createdAt: Instant,

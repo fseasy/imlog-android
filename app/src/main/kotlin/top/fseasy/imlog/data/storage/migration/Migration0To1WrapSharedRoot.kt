@@ -8,14 +8,13 @@ import top.fseasy.imlog.data.storage.saf.EnsureUriResult
 import top.fseasy.imlog.data.storage.saf.SafDocumentQueries
 import top.fseasy.imlog.data.storage.saf.SafTreeUriResolver
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.domain.port.storage.DataMigrationStep
 import top.fseasy.imlog.domain.usecase.appinit.InitializeSharedStorageRootUseCase
 import javax.inject.Inject
 
 /**
  * V0 -> V1: 修复旧版 `needsCreateSubDirForRoot` 漏写 `!` 的历史问题。 若当前 Root 目录名不含 appStaticName，则在其中创建
- * `${appStaticName}-storage`， 将 marker 与 `ownerUserId/` 迁入并切换 SharedStorageRootStore。
+ * `${appStaticName}-storage`， 将 `ownerUserId/` 迁入并切换 SharedStorageRootStore。
  *
  * 尽量不使用 StorageRepository 因为这里要改变 root.
  */
@@ -25,7 +24,6 @@ constructor(
     private val safFileOps: SafMigrationFileOps,
     private val safTreeUriResolver: SafTreeUriResolver,
     private val sharedStorageRootStore: SharedStorageRootStore,
-    private val storagePathPolicy: StoragePathPolicy,
 ) : StorageDataMigration {
 
   override val fromVersion: Int = StorageDataVersionSpec.V0_LEGACY
@@ -55,15 +53,6 @@ constructor(
           is EnsureUriResult.Error.PermissionDenied -> throw ensured.cause
           is EnsureUriResult.Error.Unexpected -> throw ensured.cause
         }
-
-    val markerName =
-        storagePathPolicy.buildSharedStorageRootMarkerFilePath().fullRelativePath.single()
-    safFileOps.moveTopLevelChildIntoDir(
-        sourceParentRootUri = activeRootUri,
-        targetParentDirUri = subDirUri,
-        childName = markerName,
-        isDirectory = false,
-    )
 
     safFileOps.moveTopLevelChildIntoDir(
         sourceParentRootUri = activeRootUri,
