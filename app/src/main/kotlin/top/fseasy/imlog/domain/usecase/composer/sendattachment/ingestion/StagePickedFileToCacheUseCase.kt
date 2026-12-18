@@ -1,8 +1,6 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion
 
-import javax.inject.Inject
-import kotlin.time.Instant
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.StorageException
 import top.fseasy.imlog.domain.model.UriStr
@@ -13,6 +11,8 @@ import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
+import javax.inject.Inject
+import kotlin.time.Instant
 
 class StagePickedFileToCacheUseCase
 @Inject
@@ -58,7 +58,7 @@ constructor(
       )
     }
         .getOrElse { e ->
-          Timber.w(e, "Save internal cache path failed for $messageId")
+          KermitLoggers.usecase.w(e) { "Save internal cache path failed for $messageId" }
           return StageResult.Failure(
               stage = AttachmentProcessingStage.PersistState,
               retryable = true,

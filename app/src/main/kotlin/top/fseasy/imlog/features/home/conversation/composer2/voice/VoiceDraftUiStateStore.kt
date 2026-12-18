@@ -52,7 +52,8 @@ internal class VoiceDraftUiStateStore(
 
   private fun VoiceDraftUiState.toPersistTarget(): PersistTarget<VoiceDraft> =
       when (this) {
-        VoiceDraftUiState.Initializing -> PersistTarget.Skip
+        VoiceDraftUiState.Initializing,
+        is VoiceDraftUiState.Sending -> PersistTarget.Skip // ephemeral state, skip persist
         VoiceDraftUiState.Idle,
         is VoiceDraftUiState.ActiveRecording.Holding -> PersistTarget.Value(null)
         is VoiceDraftUiState.ActiveRecording.Locked -> PersistTarget.Value(draft)

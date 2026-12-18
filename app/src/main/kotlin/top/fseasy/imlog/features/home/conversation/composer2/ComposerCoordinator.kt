@@ -3,16 +3,18 @@ package top.fseasy.imlog.features.home.conversation.composer2
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
-import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import top.fseasy.imlog.common.CloseableScope
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.launchCatching
+import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.di.ApplicationDefaultScope
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.VoiceDraft
 import top.fseasy.imlog.domain.model.message.AttachmentHint
-import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.PickedAttachmentInput
 import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.domain.port.audio.VoiceDraftAudioProcessor
@@ -25,10 +27,7 @@ import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendPickedAttachm
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.SendVoiceMessageUseCase
 import top.fseasy.imlog.features.home.conversation.ConversationUiEvent
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceComposerStateHolder
-
-// SQLite writing is single thread, so it is useless that set it higher
-private const val ATTACHMENT_RESOLVE_METADATA_CONCURRENCY = 6
-private const val ATTACHMENT_COPY_CONCURRENCY = 3
+import kotlin.time.Clock
 
 /**
  * As a dependency aggregator. Collect all the composer holding states, will be injected to the ui
@@ -49,7 +48,7 @@ constructor(
     @Assisted private val viewModelScope: CoroutineScope,
     @Assisted private val onSendUiEvent: (ConversationUiEvent) -> Unit,
     private val sendTextMessageUseCase: SendTextMessageUseCase,
-    sendVoiceMessageUseCase: SendVoiceMessageUseCase,
+    private val sendVoiceMessageUseCase: SendVoiceMessageUseCase,
     private val topicRepository: TopicRepository,
     private val messageRepository: MessageRepository,
     private val sendPickedAttachmentsUseCase: SendPickedAttachmentsUseCase,
@@ -75,6 +74,8 @@ constructor(
   private val topicId = TopicId(topicIdRaw)
   private val userId = UserId(userIdRaw)
 
+  private var sendTextJob: Job? = null
+
   val voiceComposerStateHolder =
       VoiceComposerStateHolder(
               viewModelScope = viewModelScope,
@@ -84,9 +85,9 @@ constructor(
               userId = userId,
               storageRepository = storageRepository,
               topicRepository = topicRepository,
-              sendVoiceMessageUseCase = sendVoiceMessageUseCase,
               draftPathUseCase = voiceDraftPathPolicy,
               draftAudioProcessor = voiceDraftAudioProcessor,
+              sendVoiceDraft = ::sendVoiceDraft,
               onSendUiEvent = onSendUiEvent,
           )
           .also(::addCloseable)
@@ -137,6 +138,8 @@ constructor(
       uriStrs: List<UriStr>,
       messageTypeHint: AttachmentHint,
   ) {
+    if (uriStrs.isEmpty()) return
+    val quotedMessageId = quotedMessageDraftStateHolder.currentQuotedMessageId
     applicationDefaultScope.launchCatching {
       val inputs = uriStrs.map { uriStr ->
         PickedAttachmentInput(
@@ -144,33 +147,71 @@ constructor(
             hintMessageType = messageTypeHint,
         )
       }
-      sendPickedAttachmentsUseCase(
-          inputs = inputs,
-          userId = userId,
-          topicId = topicId,
-          baseTimestamp = Clock.System.now(),
-      )
+      val sendResult =
+          sendPickedAttachmentsUseCase(
+              inputs = inputs,
+              userId = userId,
+              topicId = topicId,
+              quotedMessageId = quotedMessageId,
+              baseTimestamp = Clock.System.now(),
+          )
+      sendResult.toFailureNoticeOrNull()?.let {
+        onSendUiEvent(ConversationUiEvent.ShowComposerSendFailureNotice(it))
+      }
+      if (sendResult.acceptedCount > 0) {
+        quotedMessageId?.let { quotedMessageDraftStateHolder.clearQuotedMessageIfMatches(it) }
+      }
     }
   }
 
   fun sendTextMessage() {
+    if (sendTextJob?.isActive == true) return
     val currentText = textDraftStateHolder.textFieldState.text.toString()
+    if (currentText.isBlank()) return
     val quotedMessageId = quotedMessageDraftStateHolder.currentQuotedMessageId
-    applicationDefaultScope.launchCatching {
+    sendTextJob = applicationDefaultScope.launchCatching {
       // 1. save to db
-      sendTextMessageUseCase(
-          topicId = topicId,
-          senderId = userId,
-          quotedMessageId = quotedMessageId,
-          text = currentText,
-          createdAt = Clock.System.now(),
-      )
-
-      // 2. clean the text & quoted
-      textDraftStateHolder.clearAfterSent()
-      quotedMessageDraftStateHolder.clearQuotedMessage()
+      runSuspendCatching {
+        sendTextMessageUseCase(
+            topicId = topicId,
+            senderId = userId,
+            quotedMessageId = quotedMessageId,
+            text = currentText,
+            createdAt = Clock.System.now(),
+        )
+      }
+          .onFailure { e ->
+            KermitLoggers.usecase.w(e) { "Failed to send text, draft will be kept" }
+            onSendUiEvent(
+                ConversationUiEvent.ShowComposerSendFailureNotice(
+                    ComposerSendFailureNotice.TotalFailureWithDraftRollback,
+                ),
+            )
+          }
+          .onSuccess {
+            // 2. clean the text & quoted only after DB persistence succeeds
+            textDraftStateHolder.clearTextIfMatchesInMainThread(currentText)
+            quotedMessageId?.let { quotedMessageDraftStateHolder.clearQuotedMessageIfMatches(it) }
+          }
     }
   }
 
-  fun quoteMessage(messageId: MessageId) = quotedMessageDraftStateHolder.quoteMessage(messageId)
+  /** expose the sending result to let the downstream decide the next state */
+  private suspend fun sendVoiceDraft(draft: VoiceDraft.Committed): Result<Unit> {
+    val quotedMessageId = quotedMessageDraftStateHolder.currentQuotedMessageId
+    // NOTE: here we don't send UiEvent when failure as it'll be processed in downstream for more
+    // accurate information about if draft could be saved
+    return runSuspendCatching {
+      sendVoiceMessageUseCase(
+          draft = draft,
+          userId = userId,
+          topicId = topicId,
+          quotedMessageId = quotedMessageId,
+          messageTimestamp = Clock.System.now(),
+      )
+    }
+        .onSuccess {
+          quotedMessageId?.let { quotedMessageDraftStateHolder.clearQuotedMessageIfMatches(it) }
+        }
+  }
 }

@@ -1,13 +1,13 @@
 package top.fseasy.imlog.domain.usecase.composer
 
-import javax.inject.Inject
-import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.repository.DbRunner
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
+import javax.inject.Inject
+import kotlin.time.Instant
 
 class SendTextMessageUseCase
 @Inject
@@ -20,7 +20,8 @@ constructor(
   /**
    * 1. insert text to messages 2. update last-read-message-id for topic-state
    *
-   * @throws Throwable
+   * @throws Exception when writing db
+   * @throws kotlinx.coroutines.CancellationException
    */
   suspend operator fun invoke(
       topicId: TopicId,

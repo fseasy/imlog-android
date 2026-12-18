@@ -1,9 +1,9 @@
 package top.fseasy.imlog.features.home.conversation.composer2.voice
 
 import androidx.compose.runtime.Immutable
-import top.fseasy.imlog.domain.port.audio.RecordingOsEvent
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.VoiceDraft
+import top.fseasy.imlog.domain.port.audio.RecordingOsEvent
 import top.fseasy.imlog.domain.usecase.composer.CommitDraftOnRecordingFailureResult
 import top.fseasy.imlog.domain.usecase.composer.VoiceDraftUseCase
 import kotlin.concurrent.atomics.AtomicLong
@@ -11,11 +11,36 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 
 /**
- * State rolling:
+ * State machine lifecycle of [VoiceDraftUiState]:
+ * ```text
+ * Initializing
+ *   ├── (no draft) ───────────────────────────────▶ Idle
+ *   └── (recovered draft) ────────────────────────▶ CommittedDraft
  *
- * Initializing -> Idle -> active-recording -> committed-draft -> CleanUp -> Idle
+ * Idle
+ *   ├── (start hold) ─────────────────────────────▶ ActiveRecording.Holding
+ *   └── (start lock) ─────────────────────────────▶ ActiveRecording.Locked
  *
- * In `active-recording`, it has multiple stages, we use [ActiveRecordingAction] to identify.
+ * ActiveRecording  [sub-stages via ActiveRecordingAction]
+ *   ├── (discard / fail w/o base) ────────────────▶ Idle
+ *   ├── (pause / os-event[Locked] / rollback) ────▶ CommittedDraft
+ *   ├── (send[Holding] / os-event[Holding]) ──────▶ Sending.Ephemeral
+ *   └── (send[Locked] / TooShort-send w/ base) ───▶ Sending.Draft
+ *
+ * CommittedDraft
+ *   ├── (resume) ─────────────────────────────────▶ ActiveRecording.Locked
+ *   ├── (discard) ────────────────────────────────▶ Idle
+ *   └── (send) ───────────────────────────────────▶ Sending.Draft
+ *
+ * Sending  [transient; skipped by DB persistence]
+ *   ├── Ephemeral ── (done) ──────────────────────▶ Idle
+ *   └── Draft ──────┬─ (success) ─────────────────▶ Idle
+ *                   └─ (failure) ─────────────────▶ CommittedDraft
+ * ```
+ *
+ * - [ActiveRecording]: tracks underlying OS recorder stages via [ActiveRecordingAction].
+ * - [Sending]: transient state (`PersistTarget.Skip` in DB); [Sending.Draft] rolls back to
+ *   [CommittedDraft] on send failure, while [Sending.Ephemeral] always settles to [Idle].
  */
 @Immutable
 internal sealed interface VoiceDraftUiState {
@@ -51,18 +76,28 @@ internal sealed interface VoiceDraftUiState {
   }
 
   @Immutable data class CommittedDraft(val draft: VoiceDraft.Committed) : VoiceDraftUiState
+
+  /**
+   * 正在异步提交发送消息的过渡态（不触发 DB 落盘，等待发送结果后决定终态）：
+   * - [Ephemeral]：来自 Holding，没有草稿态可退，发送失败清理文件后直接退回 [Idle]
+   * - [Draft]：来自 Locked / CommittedDraft，发送失败无损退回 [CommittedDraft]
+   */
+  @Immutable
+  sealed interface Sending : VoiceDraftUiState {
+    @Immutable data object Ephemeral : Sending
+
+    @Immutable data class Draft(val draft: VoiceDraft.Committed) : Sending
+  }
 }
 
 @Immutable
 @JvmInline
 internal value class RecordingSessionToken(val value: Long) {
   companion object {
-    @OptIn(ExperimentalAtomicApi::class)
-    private val generator = AtomicLong(0L)
+    @OptIn(ExperimentalAtomicApi::class) private val generator = AtomicLong(0L)
 
     @OptIn(ExperimentalAtomicApi::class)
-    fun next(): RecordingSessionToken =
-      RecordingSessionToken(generator.incrementAndFetch())
+    fun next(): RecordingSessionToken = RecordingSessionToken(generator.incrementAndFetch())
   }
 }
 
@@ -79,7 +114,7 @@ sealed interface StopSeriesAction : ActiveRecordingAction {
   val source: RecordingStopSource
 }
 
-sealed interface DiscardSeriesAction: ActiveRecordingAction
+sealed interface DiscardSeriesAction : ActiveRecordingAction
 
 sealed interface BeforeOsNativeStartedAction : ActiveRecordingAction {
   data object StartOsNative : BeforeOsNativeStartedAction
@@ -259,24 +294,52 @@ internal fun VoiceDraftUiState.ActiveRecording.nextOnStop(
   return this.withMeta(action = nextAction)
 }
 
+/** 录音成功提交后，根据来源决定直接保存为草稿还是进入发送中状态 */
+internal fun VoiceDraftUiState.ActiveRecording.nextOnRecordingSuccess(
+    committedDraft: VoiceDraft.Committed,
+    stopSource: RecordingStopSource,
+): VoiceDraftUiState =
+    if (!stopSource.shouldSendWhenStop(this)) {
+      VoiceDraftUiState.CommittedDraft(committedDraft)
+    } else {
+      when (this) {
+        is VoiceDraftUiState.ActiveRecording.Holding -> VoiceDraftUiState.Sending.Ephemeral
+        is VoiceDraftUiState.ActiveRecording.Locked ->
+            VoiceDraftUiState.Sending.Draft(committedDraft)
+      }
+    }
+
+/** 录音失败回滚后，根据是否存在 base 草稿及触发源决定下一状态 */
+internal fun VoiceDraftUiState.ActiveRecording.nextOnRecordingFailure(
+    committedBaseDraft: VoiceDraft.Committed?,
+    stopSource: RecordingStopSource,
+    isTooShortError: Boolean,
+): VoiceDraftUiState =
+    when {
+      committedBaseDraft == null -> VoiceDraftUiState.Idle
+      stopSource is RecordingStopSource.Send && isTooShortError ->
+          // 只有 Locked Appending 才会存在 committedBaseDraft，可直接走可回退发送态
+          VoiceDraftUiState.Sending.Draft(committedBaseDraft)
+      else -> VoiceDraftUiState.CommittedDraft(committedBaseDraft)
+    }
+
 internal sealed interface AbortActiveRecordingAction {
   val state: VoiceDraftUiState
   val filesToDelete: List<AppManagedPathModel.Internal>
 
   data class DiscardAll(
-    override val state: VoiceDraftUiState,
-    override val filesToDelete: List<AppManagedPathModel.Internal>,
+      override val state: VoiceDraftUiState,
+      override val filesToDelete: List<AppManagedPathModel.Internal>,
   ) : AbortActiveRecordingAction
 
   data class SendBaseDraft(
-    override val state: VoiceDraftUiState,
-    override val filesToDelete: List<AppManagedPathModel.Internal>,
-    val draftToSend: VoiceDraft.Committed,
+      override val state: VoiceDraftUiState.Sending.Draft,
+      override val filesToDelete: List<AppManagedPathModel.Internal>,
   ) : AbortActiveRecordingAction
 
   data class Rollback(
-    override val state: VoiceDraftUiState,
-    override val filesToDelete: List<AppManagedPathModel.Internal>,
+      override val state: VoiceDraftUiState,
+      override val filesToDelete: List<AppManagedPathModel.Internal>,
   ) : AbortActiveRecordingAction
 }
 
@@ -309,13 +372,12 @@ internal fun resolveAbortActiveRecordingAction(
     is StopSeriesAction -> {
       // draft will always roll back. state is based on if we should send.
       val committedResult = VoiceDraftUseCase.commitByRollbackOnRecordingFailure(currentState.draft)
-      val shouldSendBase =
-          action.source.shouldSendWhenStop(currentState) && committedResult.draft != null
+      val committedDraft = committedResult.draft
+      val shouldSendBase = action.source.shouldSendWhenStop(currentState) && committedDraft != null
       if (shouldSendBase) {
         AbortActiveRecordingAction.SendBaseDraft(
-            state = VoiceDraftUiState.Idle,
+            state = VoiceDraftUiState.Sending.Draft(committedDraft),
             filesToDelete = committedResult.filesToDelete,
-            draftToSend = committedResult.draft,
         )
       } else {
         // rollback
@@ -339,11 +401,29 @@ sealed interface ActiveRecordingTerminationAction {
   data class Stop(val source: RecordingStopSource) : ActiveRecordingTerminationAction
 }
 
-/** Next state for CommittedDraft: it's always Idle */
-internal fun VoiceDraftUiState.CommittedDraft.next() = VoiceDraftUiState.Idle
-
 /** 结束 CommittedDraft 状态时的行为，刨去了 Appending, 因为统一在 StartXXX 中处理 */
 internal enum class CommittedDraftFinalizeAction {
   Discard,
   Send,
 }
+
+internal fun VoiceDraftUiState.CommittedDraft.next(
+    finalizeAction: CommittedDraftFinalizeAction,
+): VoiceDraftUiState =
+    when (finalizeAction) {
+      CommittedDraftFinalizeAction.Discard -> VoiceDraftUiState.Idle
+      CommittedDraftFinalizeAction.Send -> VoiceDraftUiState.Sending.Draft(draft)
+    }
+
+/** Sending 状态在发送完成后的终态收敛规则 */
+internal fun VoiceDraftUiState.Sending.nextOnSendResult(
+    isSuccess: Boolean,
+): VoiceDraftUiState =
+    if (isSuccess) {
+      VoiceDraftUiState.Idle
+    } else {
+      when (this) {
+        VoiceDraftUiState.Sending.Ephemeral -> VoiceDraftUiState.Idle
+        is VoiceDraftUiState.Sending.Draft -> VoiceDraftUiState.CommittedDraft(draft)
+      }
+    }

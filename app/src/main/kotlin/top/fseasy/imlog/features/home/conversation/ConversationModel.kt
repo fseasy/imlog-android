@@ -1,7 +1,6 @@
 package top.fseasy.imlog.features.home.conversation
 
 import androidx.compose.runtime.Immutable
-import kotlin.time.Duration
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.Topic
 import top.fseasy.imlog.domain.model.message.MessageContent
@@ -11,8 +10,10 @@ import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.usecase.composer.DraftRecoveryNotice
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
+import top.fseasy.imlog.features.home.conversation.composer2.ComposerSendFailureNotice
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposerUiStateHolder
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceRecordingNotice
+import kotlin.time.Duration
 
 sealed interface ConversationBasicUiState {
   object Loading : ConversationBasicUiState
@@ -49,6 +50,9 @@ sealed interface ConversationUiEvent {
   data class ShowVoiceRecordingNotice(val notice: VoiceRecordingNotice) : ConversationUiEvent
 
   data class ShowVoiceDraftRecoveryNotice(val notice: DraftRecoveryNotice) : ConversationUiEvent
+
+  data class ShowComposerSendFailureNotice(val notice: ComposerSendFailureNotice) :
+      ConversationUiEvent
 
   data class ShowGeneralNotice(val notice: GeneralNotice) : ConversationUiEvent
 

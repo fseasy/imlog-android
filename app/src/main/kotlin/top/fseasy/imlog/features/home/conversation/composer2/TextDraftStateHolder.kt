@@ -4,31 +4,31 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
-import timber.log.Timber
-import top.fseasy.imlog.common.launchCatching
+import top.fseasy.imlog.common.KermitLoggers
+import top.fseasy.imlog.common.PersistTarget
+import top.fseasy.imlog.common.PersistedStateStore
+import top.fseasy.imlog.common.TransitionDecision
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.TopicRepository
+import kotlin.time.Duration.Companion.milliseconds
 
 private sealed interface TextDraftSyncState {
   data object Initializing : TextDraftSyncState
 
-  data class Ready(val lastSavedText: String?) : TextDraftSyncState
+  data class Ready(val text: String) : TextDraftSyncState
 }
 
 @OptIn(FlowPreview::class)
@@ -37,14 +37,36 @@ class TextDraftStateHolder(
     private val topicId: TopicId,
     private val topicRepository: TopicRepository,
     private val viewModelScope: CoroutineScope,
-    private val appScope: CoroutineScope,
+    appScope: CoroutineScope,
 ) : AutoCloseable {
 
-  val textFieldState = TextFieldState(initialText = "")
-  private var syncState: TextDraftSyncState = TextDraftSyncState.Initializing
+  private val store =
+      PersistedStateStore<TextDraftSyncState, String>(
+          initialState = TextDraftSyncState.Initializing,
+          appScope = appScope,
+          extractPersistTarget = { state ->
+            when (state) {
+              TextDraftSyncState.Initializing -> PersistTarget.Skip
+              is TextDraftSyncState.Ready -> PersistTarget.Value(state.text)
+            }
+          },
+          persist = { text ->
+            topicRepository.setMessageDraftTextContent(
+                userId = userId,
+                topicId = topicId,
+                draft = text.orEmpty(),
+            )
+          },
+          onPersistError = { e -> KermitLoggers.usecase.e(e) { "Failed to persist text draft" } },
+      )
 
-  private val _isInitialized = MutableStateFlow(false)
-  val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
+  val textFieldState = TextFieldState(initialText = "")
+
+  val isInitialized: StateFlow<Boolean> =
+      store.state
+          .map { it !is TextDraftSyncState.Initializing }
+          .distinctUntilChanged()
+          .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
   val hasText: StateFlow<Boolean> = snapshotFlow {
     textFieldState.text.isNotBlank()
@@ -53,19 +75,22 @@ class TextDraftStateHolder(
 
   suspend fun markInitialized(initialDraftText: String?) {
     withContext(Dispatchers.Main.immediate) {
-      if (_isInitialized.value) return@withContext
-      syncState = TextDraftSyncState.Ready(lastSavedText = initialDraftText)
+      if (store.state.value !is TextDraftSyncState.Initializing) return@withContext
 
-      if (!initialDraftText.isNullOrEmpty()) {
+      val normalized = initialDraftText.orEmpty()
+      if (normalized.isNotEmpty()) {
         textFieldState.edit {
           if (length == 0) {
-            append(initialDraftText)
+            append(normalized)
             placeCursorAtEnd()
           }
         }
       }
 
-      _isInitialized.value = true
+      store.markInitialized(
+          initialState = TextDraftSyncState.Ready(normalized),
+          initialPersistedValue = normalized,
+      )
       startAutoSave()
     }
   }
@@ -74,46 +99,38 @@ class TextDraftStateHolder(
     snapshotFlow { textFieldState.text }
         .debounce(500.milliseconds)
         .distinctUntilChanged { old, new -> old.contentEquals(new) }
-        .onEach { charSeq ->
-          val lastSaved = (syncState as? TextDraftSyncState.Ready)?.lastSavedText
-          if (charSeq.contentEquals(lastSaved)) return@onEach
-
-          val textToSave = charSeq.toString()
-          try {
-            topicRepository.setMessageDraftTextContent(
-                userId = userId,
-                topicId = topicId,
-                draft = textToSave,
-            )
-            syncState = TextDraftSyncState.Ready(lastSavedText = textToSave)
-          } catch (e: CancellationException) {
-            throw e
-          } catch (e: Exception) {
-            Timber.e(e, "Failed to auto-save text draft")
-          }
-        }
+        .onEach { charSeq -> updatePersistTarget(charSeq.toString()) }
         .launchIn(viewModelScope)
   }
 
-  suspend fun clearAfterSent() {
-    withContext(Dispatchers.Main.immediate) {
-      if (!_isInitialized.value) return@withContext
+  /**
+   * it's required to call clearText in main thread (as it's bind to UI). If caller was not in Main
+   * Thread (like in background coroutine), use this version!
+   */
+  suspend fun clearTextIfMatchesInMainThread(expectedText: String) {
+    withContext(Dispatchers.Main.immediate) { syncClearTextIfMatches(expectedText) }
+  }
+
+  fun syncClearTextIfMatches(expectedText: String) {
+    if (store.state.value is TextDraftSyncState.Initializing) return
+    if (textFieldState.text.contentEquals(expectedText)) {
       textFieldState.clearText()
+      updatePersistTarget("")
     }
   }
 
   override fun close() {
-    val state = syncState as? TextDraftSyncState.Ready ?: return
-    val currentText = textFieldState.text
-    if (currentText.contentEquals(state.lastSavedText)) return
+    updatePersistTarget(textFieldState.text.toString())
+  }
 
-    val textToSave = currentText.toString()
-    appScope.launchCatching {
-      topicRepository.setMessageDraftTextContent(
-          userId = userId,
-          topicId = topicId,
-          draft = textToSave,
-      )
+  private fun updatePersistTarget(text: String) {
+    store.tryTransition { current ->
+      when (current) {
+        TextDraftSyncState.Initializing -> TransitionDecision.Skip
+        is TextDraftSyncState.Ready ->
+            if (current.text == text) TransitionDecision.Skip
+            else TransitionDecision.Next(TextDraftSyncState.Ready(text))
+      }
     }
   }
 }

@@ -253,6 +253,14 @@
     <string name="notification_action_pause">Pause</string>
     <string name="notification_action_resume">Resume</string>
     <string name="notification_action_finish">Finish</string>
+    <!--  composer send failure Notice -->
+    <string name="composer_send_total_failure">Failed to send.</string>
+    <string name="composer_send_total_failure_saved_as_draft">Failed to send. Saved as a draft.</string>
+    <plurals name="composer_send_partial_failure">
+        <item quantity="one">%1$d attachment failed to send.</item>
+        <item quantity="other">%1$d attachments failed to send.</item>
+    </plurals>
+
     <string name="composer_voice_note_start_failed_tip">Start Voice Note Failed</string>
     <string name="composer_hold_to_record_failed_tip">Hold To Record Failed</string>
     <string name="composer_hold_to_record_lock_failed_tip">Hold To Record Lock Failed.</string>

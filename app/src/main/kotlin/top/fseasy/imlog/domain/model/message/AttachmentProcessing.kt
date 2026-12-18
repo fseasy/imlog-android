@@ -1,13 +1,16 @@
 package top.fseasy.imlog.domain.model.message
 
-import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.port.audio.Waveform
+import kotlin.time.Instant
 
 /** Stages for attachment processing */
 enum class AttachmentProcessingStage {
+  // Before work enqueue
   CopyExternalToInternalCache,
+  EnqueueBackgroundTask,
+  // In worker processing
   ReviewMetadata,
   RemuxAudio,
   GenerateThumbnail,
@@ -64,4 +67,7 @@ data class PickedAttachmentInput(
 data class SendPickedAttachmentsResult(
     val totalRequested: Int,
     val acceptedCount: Int,
-)
+) {
+  val failedCount: Int
+    get() = (totalRequested - acceptedCount).coerceAtLeast(0)
+}

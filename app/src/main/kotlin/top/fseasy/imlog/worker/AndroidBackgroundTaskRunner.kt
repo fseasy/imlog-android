@@ -20,6 +20,10 @@ constructor(
     @param:ApplicationContext private val context: Context,
 ) : BackgroundTaskRunner {
 
+  /**
+   * @throws IllegalStateException - If worker isn't initialized properly. generally, it can't
+   *   happen
+   */
   override suspend fun scheduleAttachmentProcessing(messageId: MessageId) {
     val request =
         OneTimeWorkRequestBuilder<FinishSendAttachmentMessageWorker>()

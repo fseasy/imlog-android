@@ -28,57 +28,6 @@ sealed interface QuoteDraftUiState {
   data class Ready(val quotedMessageId: MessageId? = null) : QuoteDraftUiState
 }
 
-internal class QuotedMessageIdStateStore(
-    appScope: CoroutineScope,
-    persistQuotedMessageId: suspend (MessageId?) -> Unit,
-) {
-  private val store =
-      PersistedStateStore<QuoteDraftUiState, MessageId>(
-          initialState = QuoteDraftUiState.Initializing,
-          appScope = appScope,
-          extractPersistTarget = { state ->
-            when (state) {
-              QuoteDraftUiState.Initializing -> PersistTarget.Skip
-              is QuoteDraftUiState.Ready -> PersistTarget.Value(state.quotedMessageId)
-            }
-          },
-          persist = persistQuotedMessageId,
-          onPersistError = { e -> Timber.e(e, "Failed to persist quotedMessageId") },
-      )
-
-  val state: StateFlow<QuoteDraftUiState>
-    get() = store.state
-
-  suspend fun markInitialized(initialQuotedMessageId: MessageId?) {
-    store.markInitialized(
-        initialState = QuoteDraftUiState.Ready(initialQuotedMessageId),
-        initialPersistedValue = initialQuotedMessageId,
-    )
-  }
-
-  fun quote(messageId: MessageId) {
-    store.tryTransition { current ->
-      when (current) {
-        QuoteDraftUiState.Initializing -> TransitionDecision.Skip
-        is QuoteDraftUiState.Ready ->
-            if (current.quotedMessageId == messageId) TransitionDecision.Skip
-            else TransitionDecision.Next(QuoteDraftUiState.Ready(messageId))
-      }
-    }
-  }
-
-  fun clear() {
-    store.tryTransition { current ->
-      when (current) {
-        QuoteDraftUiState.Initializing -> TransitionDecision.Skip
-        is QuoteDraftUiState.Ready ->
-            if (current.quotedMessageId == null) TransitionDecision.Skip
-            else TransitionDecision.Next(QuoteDraftUiState.Ready(null))
-      }
-    }
-  }
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class QuoteDraftStateHolder(
     private val userId: UserId,
@@ -130,5 +79,70 @@ class QuoteDraftStateHolder(
 
   fun quoteMessage(messageId: MessageId) = store.quote(messageId)
 
+  /** Clear without any checking. intended for UI callback */
   fun clearQuotedMessage() = store.clear()
+
+  /** Clear with checking if it matched. intended for ViewModel race condition. */
+  fun clearQuotedMessageIfMatches(expectedId: MessageId) = store.clearIfMatches(expectedId)
+}
+
+private class QuotedMessageIdStateStore(
+    appScope: CoroutineScope,
+    persistQuotedMessageId: suspend (MessageId?) -> Unit,
+) {
+  private val store =
+      PersistedStateStore<QuoteDraftUiState, MessageId>(
+          initialState = QuoteDraftUiState.Initializing,
+          appScope = appScope,
+          extractPersistTarget = { state ->
+            when (state) {
+              QuoteDraftUiState.Initializing -> PersistTarget.Skip
+              is QuoteDraftUiState.Ready -> PersistTarget.Value(state.quotedMessageId)
+            }
+          },
+          persist = persistQuotedMessageId,
+          onPersistError = { e -> Timber.e(e, "Failed to persist quotedMessageId") },
+      )
+
+  val state: StateFlow<QuoteDraftUiState>
+    get() = store.state
+
+  suspend fun markInitialized(initialQuotedMessageId: MessageId?) {
+    store.markInitialized(
+        initialState = QuoteDraftUiState.Ready(initialQuotedMessageId),
+        initialPersistedValue = initialQuotedMessageId,
+    )
+  }
+
+  fun quote(messageId: MessageId) {
+    store.tryTransition { current ->
+      when (current) {
+        QuoteDraftUiState.Initializing -> TransitionDecision.Skip
+        is QuoteDraftUiState.Ready ->
+            if (current.quotedMessageId == messageId) TransitionDecision.Skip
+            else TransitionDecision.Next(QuoteDraftUiState.Ready(messageId))
+      }
+    }
+  }
+
+  fun clear() = clearInternal(expectedId = null)
+
+  fun clearIfMatches(expectedId: MessageId) = clearInternal(expectedId = expectedId)
+
+  private fun clearInternal(expectedId: MessageId?) {
+    store.tryTransition { current ->
+      when (current) {
+        QuoteDraftUiState.Initializing -> TransitionDecision.Skip
+        is QuoteDraftUiState.Ready ->
+            if (
+                current.quotedMessageId == null ||
+                    (expectedId != null && current.quotedMessageId != expectedId)
+            ) {
+              TransitionDecision.Skip
+            } else {
+              TransitionDecision.Next(QuoteDraftUiState.Ready(null))
+            }
+      }
+    }
+  }
 }

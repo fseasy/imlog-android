@@ -109,6 +109,12 @@
     <string name="notification_action_pause">暂停</string>
     <string name="notification_action_resume">继续</string>
     <string name="notification_action_finish">完成</string>
+    <!--    发送消息失败-->
+    <string name="composer_send_total_failure">发送失败</string>
+    <string name="composer_send_total_failure_saved_as_draft">发送失败，已保留为草稿</string>
+    <plurals name="composer_send_partial_failure">
+        <item quantity="other">%1$d 个附件发送失败</item>
+    </plurals>
 
     <string name="avatar_type_preset">预设图标 %1$s</string>
     <string name="avatar_type_custom">自定义图片</string>
