@@ -1,4 +1,4 @@
-package top.fseasy.imlog.domain.repository
+package top.fseasy.imlog.domain.port
 
 import top.fseasy.imlog.domain.model.DbRetryModel
 

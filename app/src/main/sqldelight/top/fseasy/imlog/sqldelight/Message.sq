@@ -155,6 +155,12 @@ SET
     thumbnail_path = :thumbnailPath
 WHERE id = :messageId;
 
+updateWaveform:
+UPDATE messages
+SET
+    waveform = :waveform
+WHERE id = :messageId;
+
 updateAttachmentMetadata:
 UPDATE messages
 SET

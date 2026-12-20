@@ -7,6 +7,7 @@ import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.common.runSuspendCatching
@@ -99,7 +100,6 @@ internal constructor(
         SetupSharedStorageRootResult(actualSubDirSegments = actualSubDirSegments)
       }
 
-
   /**
    * 递归创建目录（若已存在则直接复用），并返回实际落盘后的 [T]。
    *
@@ -165,21 +165,14 @@ internal constructor(
     withContext(Dispatchers.IO) {
       val appendUri = uriResolver.resolveExisting(append).getOrThrow()
 
-      suspend fun appendToSingleTarget(target: AppManagedPathModel) {
-        val baseUri = uriResolver.resolveExisting(target).getOrThrow()
-        copyOnUri(
-                context = context,
-                srcFileUri = appendUri,
-                tgtFileUri = baseUri,
-                writeMode = FileWriteMode.WRITE_APPEND,
-            )
-            .getOrThrowStorageException()
-      }
-
-      when (base) {
-        is AppManagedPathModel.Internal,
-        is AppManagedPathModel.Shared -> appendToSingleTarget(base)
-      }
+      val baseUri = uriResolver.resolveExisting(base).getOrThrow()
+      copyOnUri(
+              context = context,
+              srcFileUri = appendUri,
+              tgtFileUri = baseUri,
+              writeMode = FileWriteMode.WRITE_APPEND,
+          )
+          .getOrThrowStorageException()
     }
   }
 
@@ -283,7 +276,11 @@ internal constructor(
     )
   }
 
-  /** 统一收口写入编排：负责处理 Internal / Shared 对齐策略，以及唯一一处受控的泛型强转。 */
+  /**
+   * 统一收口写入编排：负责处理 Internal / Shared 对齐策略，以及唯一一处受控的泛型强转。
+   *
+   * 注意：写失败的时候，如果是新建的文件，会删掉此文件，保证结果是干净的！但如果 targetPath 是 Internal 且之前已经存在了，则不删除
+   */
   private suspend fun <T : AppManagedPathModel, R> executeWrite(
       targetPath: T,
       mimeTypeProviderForSharedOnly: suspend () -> String,
@@ -291,24 +288,46 @@ internal constructor(
   ): WriteExecutionResult<T, R> =
       withContext(Dispatchers.IO) {
         val actualPath: AppManagedPathModel
-        val blockResult: R
+        val tgtUri: Uri
+        val shouldCleanupOnFailure: Boolean
 
         when (targetPath) {
           is AppManagedPathModel.Internal -> {
-            val uri = uriResolver.prepareInternalFileForWrite(targetPath).getOrThrow()
-            blockResult = block(uri)
+            val existedBefore = runSuspendCatching {
+              targetPath.toFile(context).exists()
+            }
+                .getOrDefault(false)
+            tgtUri = uriResolver.prepareInternalFileForWrite(targetPath).getOrThrow()
             actualPath = targetPath
+            shouldCleanupOnFailure = !existedBefore
           }
 
           is AppManagedPathModel.Shared -> {
             val mimeType = mimeTypeProviderForSharedOnly()
             val prepared = uriResolver.prepareSharedFileForWrite(targetPath, mimeType).getOrThrow()
-            blockResult = block(prepared.uri)
+            tgtUri = prepared.uri
             actualPath = prepared.actualPath
+            shouldCleanupOnFailure = true
           }
         }
 
-        // 因为 Internal/Shared 均为 final data class 且 when 覆盖了全部分支，此处强转绝对安全
+        val blockResult =
+            try {
+              block(tgtUri)
+            } catch (t: Throwable) {
+              if (shouldCleanupOnFailure) {
+                withContext(NonCancellable) {
+                  when (val delRes = deleteUri(context, tgtUri)) {
+                    is DeleteFileResult.Error ->
+                        Timber.w(delRes.cause, "Failed to cleanup partial file: $tgtUri")
+                    DeleteFileResult.Success,
+                    DeleteFileResult.FileNotExist -> Unit
+                  }
+                }
+              }
+              throw t
+            }
+
         @Suppress("UNCHECKED_CAST")
         WriteExecutionResult(actualPath = actualPath as T, result = blockResult)
       }

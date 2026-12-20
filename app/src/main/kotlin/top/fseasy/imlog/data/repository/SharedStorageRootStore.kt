@@ -10,7 +10,7 @@ import top.fseasy.imlog.data.mapper.toSupportedUriOrNull
 import top.fseasy.imlog.domain.StorageException
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.repository.AppStateRepository
-import top.fseasy.imlog.domain.repository.DbRunner
+import top.fseasy.imlog.domain.port.DbRunner
 
 /**
  * App 级 SAF 共享存储根目录 URI 的内存缓存与数据库持久化中心。 线程安全，供

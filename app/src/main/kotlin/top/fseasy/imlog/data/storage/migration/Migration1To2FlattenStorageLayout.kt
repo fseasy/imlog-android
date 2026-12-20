@@ -19,7 +19,7 @@ import top.fseasy.imlog.domain.model.InternalStorageRootSource
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.domain.port.storage.DataMigrationStep
-import top.fseasy.imlog.domain.repository.DbRunner
+import top.fseasy.imlog.domain.port.DbRunner
 import top.fseasy.imlog.domain.usecase.appinit.PrepareSharedStorageLayoutUseCase
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 import javax.inject.Inject

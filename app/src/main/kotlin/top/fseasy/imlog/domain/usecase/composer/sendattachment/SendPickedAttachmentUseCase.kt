@@ -19,11 +19,11 @@ import top.fseasy.imlog.domain.model.MimeCategory
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AttachmentHint
+import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.PickedAttachmentInput
 import top.fseasy.imlog.domain.model.message.SendPickedAttachmentsResult
-import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.model.resolveMimeCategory
 import top.fseasy.imlog.domain.port.storage.FileMetadataInspector
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.AttachmentInitialSourcePath
@@ -33,6 +33,7 @@ import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.Pending
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.ScheduleBackgroundTaskUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.StagePickedFileToCacheUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.taskstate.MarkAttachmentTaskFailedUseCase
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
@@ -186,27 +187,30 @@ class SendPickedAttachmentsUseCase(
       }
       return
     }
-    val result =
-        stagePickedFileToCacheUseCase(
-            messageId = record.messageId,
-            userId = userId,
-            srcUriStr = srcUriStr,
-            messageTimestamp = record.item.messageTimestamp,
-            originalDisplayName = record.item.metadataSnapshot.displayName,
-        )
 
-    when (result) {
-      is StageResult.Success -> {
-        scheduleBackgroundTaskUseCase(record.messageId)
+    try {
+      stagePickedFileToCacheUseCase(
+          messageId = record.messageId,
+          userId = userId,
+          srcUriStr = srcUriStr,
+          messageTimestamp = record.item.messageTimestamp,
+          originalDisplayName = record.item.metadataSnapshot.displayName,
+      )
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      KermitLoggers.usecase.w(e) {
+        "Failed to stage picked file to internal cache for ${record.messageId}"
       }
-      is StageResult.Failure -> {
-        markAttachmentTaskFailedUseCase(
-            messageId = record.messageId,
-            stage = result.stage,
-            errorUserRetryable = result.retryable,
-        )
-      }
+      markAttachmentTaskFailedUseCase(
+          messageId = record.messageId,
+          stage = AttachmentProcessingStage.CopyExternalToInternalCache,
+          errorUserRetryable = e.isAttachmentStepRetryable(),
+      )
+      return
     }
+
+    scheduleBackgroundTaskUseCase(record.messageId)
   }
 }
 

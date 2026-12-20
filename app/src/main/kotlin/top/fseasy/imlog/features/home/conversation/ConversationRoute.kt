@@ -40,6 +40,7 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposer
+import top.fseasy.imlog.features.home.conversation.composer2.toMessage
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toActionLabel
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
 import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainer
@@ -82,7 +83,8 @@ fun ConversationRoute(
         {
           focusManager.clearFocus()
           when (composerPresentation) {
-            is ComposerPresentation.Classic -> composerPresentation.uiStateHolder.dismissAttachmentPanel()
+            is ComposerPresentation.Classic ->
+                composerPresentation.uiStateHolder.dismissAttachmentPanel()
           }
         }
       }
@@ -131,6 +133,11 @@ fun ConversationRoute(
           }
         }
       }
+
+      is ConversationUiEvent.ShowComposerSendFailureNotice ->
+          launchLatest("snackbar") {
+            snackbarHostState.showSnackbar((event.notice.toMessage(resources)))
+          }
       is ConversationUiEvent.ShowGeneralNotice ->
           launchLatest("snackbar") {
             val message = event.notice.toMessage(resources)

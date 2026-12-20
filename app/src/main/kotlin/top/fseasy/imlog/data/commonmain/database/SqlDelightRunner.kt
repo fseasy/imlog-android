@@ -3,7 +3,7 @@ package top.fseasy.imlog.data.commonmain.database
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import top.fseasy.imlog.domain.model.DbRetryModel
-import top.fseasy.imlog.domain.repository.DbRunner
+import top.fseasy.imlog.domain.port.DbRunner
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 
 /**

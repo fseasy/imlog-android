@@ -1,11 +1,8 @@
 package top.fseasy.imlog.worker
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.ServiceInfo
-import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -32,7 +29,11 @@ internal constructor(
     val rawUserId = inputData.getString(KEY_MIGRATION_USER_ID) ?: return Result.failure()
     val userId = UserId(rawUserId)
 
-    ensureNotificationChannel()
+    WorkerNotificationHelper.ensureLowImportanceChannel(
+        context = applicationContext,
+        channelId = CHANNEL_ID,
+        channelName = applicationContext.getString(R.string.notification_channel_migration_name),
+    )
     setForeground(createForegroundInfo(DataMigrationStep.CheckingEnvironment, 0, 0))
 
     return try {
@@ -55,22 +56,10 @@ internal constructor(
 
   private fun createForegroundInfo(step: DataMigrationStep, done: Int, total: Int): ForegroundInfo {
     val notification = buildNotification(step, done, total)
-    return ForegroundInfo(
-        NOTIFICATION_ID,
-        notification,
-        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+    return WorkerNotificationHelper.createDataSyncForegroundInfo(
+        notificationId = NOTIFICATION_ID,
+        notification = notification,
     )
-  }
-
-  private fun ensureNotificationChannel() {
-    val manager = applicationContext.getSystemService(NotificationManager::class.java)
-    val channel =
-        NotificationChannel(
-            CHANNEL_ID,
-            applicationContext.getString(R.string.notification_channel_migration_name),
-            NotificationManager.IMPORTANCE_LOW,
-        )
-    manager.createNotificationChannel(channel)
   }
 
   private fun updateNotification(step: DataMigrationStep, done: Int, total: Int) {
@@ -80,14 +69,16 @@ internal constructor(
 
   private fun buildNotification(step: DataMigrationStep, done: Int, total: Int): Notification {
     val text = if (total > 0) "${stepLabel(step)} ($done/$total)" else stepLabel(step)
-    return NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-        .setSmallIcon(R.mipmap.ic_launcher)
-        .setContentTitle(applicationContext.getString(R.string.migration_notification_title))
-        .setContentText(text)
-        .setOngoing(true)
-        .setOnlyAlertOnce(true)
-        .setProgress(total, done, total <= 0)
-        .build()
+    return WorkerNotificationHelper.buildOngoingNotification(
+        context = applicationContext,
+        channelId = CHANNEL_ID,
+        smallIconRes = R.mipmap.ic_launcher,
+        title = applicationContext.getString(R.string.migration_notification_title),
+        text = text,
+        progressMax = total,
+        progressCurrent = done,
+        indeterminate = total <= 0,
+    )
   }
 
   private fun stepLabel(step: DataMigrationStep): String =

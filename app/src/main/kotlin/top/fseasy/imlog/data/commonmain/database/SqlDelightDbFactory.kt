@@ -68,7 +68,7 @@ object SqlDelightDbFactory {
                   external_picked_uri_strAdapter = uriStrAdapter,
                   internal_cached_file_pathAdapter = AppManagedInternalPathColumnAdapter,
                   task_start_timeAdapter = instantAdapter,
-                  error_stageAdapter = AttachmentProcessingStageAdapter,
+                  error_stageAdapter = attachmentProcessingStageAdapter,
               ),
           user_preferenceAdapter = UserPreferenceAdapter(user_idAdapter = userIdAdapter),
           usersAdapter =

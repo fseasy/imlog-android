@@ -86,6 +86,8 @@ interface StorageRepository {
   /**
    * Rule: Main-thread safe
    *
+   * copy 失败时，如果 target path 原本不存在，则会清理掉——所以通常情况下，copy 失败时 targetPath 是干净的，外部不用再删。
+   *
    * @param srcMimeType 如果 targetPath 是 [AppManagedPathModel.Internal], 则 [srcMimeType]
    *   不必传——无意义；否则，也可以为空，但内部会触发查询
    * @throws StorageException URI 非法、文件不可读、目标不可写或拷贝 I/O 失败时抛出。

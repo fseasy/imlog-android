@@ -1,11 +1,8 @@
 package top.fseasy.imlog.data.commonmain.database
 
 import app.cash.sqldelight.ColumnAdapter
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Instant
+import app.cash.sqldelight.EnumColumnAdapter
 import timber.log.Timber
-import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.commonmain.mapper.VoiceDraftJson
 import top.fseasy.imlog.data.commonmain.mapper.createAvatarAdapter
 import top.fseasy.imlog.data.commonmain.media.audio.WaveformCodec5Bit
@@ -19,6 +16,9 @@ import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.port.audio.Waveform
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 
 val userIdAdapter =
     object : ColumnAdapter<UserId, String> {
@@ -119,34 +119,21 @@ internal object WaveformAdapter : ColumnAdapter<Waveform, ByteArray> {
   }
 }
 
-object AttachmentProcessingStageAdapter : ColumnAdapter<AttachmentProcessingStage, String> {
+class DefaultEnumColumnAdapter<T : Enum<T>>(
+    private val delegate: ColumnAdapter<T, String>,
+    private val defaultValue: T,
+) : ColumnAdapter<T, String> {
 
-  override fun encode(value: AttachmentProcessingStage): String =
-      when (value) {
-        AttachmentProcessingStage.CopyExternalToInternalCache -> "copy_external_to_internal_cache"
-        AttachmentProcessingStage.ReviewMetadata -> "review_metadata"
-        AttachmentProcessingStage.RemuxAudio -> "remux_audio"
-        AttachmentProcessingStage.GenerateThumbnail -> "generate_thumbnail"
-        AttachmentProcessingStage.CopyToSharedStorage -> "copy_to_shared_storage"
-        AttachmentProcessingStage.Cleanup -> "cleanup"
-        AttachmentProcessingStage.PersistState -> "persist_state"
-      }
+  override fun encode(value: T): String = delegate.encode(value)
 
-  override fun decode(databaseValue: String): AttachmentProcessingStage =
-      when (databaseValue) {
-        "copy_external_to_internal_cache" -> AttachmentProcessingStage.CopyExternalToInternalCache
-        "review_metadata" -> AttachmentProcessingStage.ReviewMetadata
-        "remux_audio" -> AttachmentProcessingStage.RemuxAudio
-        "generate_thumbnail" -> AttachmentProcessingStage.GenerateThumbnail
-        "copy_to_shared_storage" -> AttachmentProcessingStage.CopyToSharedStorage
-        "cleanup" -> AttachmentProcessingStage.Cleanup
-        "persist_state" -> AttachmentProcessingStage.PersistState
-        else -> {
-          // 容错降级：记录告警日志，回退到起始阶段重新校验检查点
-          KermitLoggers.database.w {
-            "Unknown AttachmentProcessingStage: $databaseValue, fallback to initial stage"
-          }
-          AttachmentProcessingStage.CopyExternalToInternalCache
-        }
-      }
+  override fun decode(databaseValue: String): T = runCatching {
+    delegate.decode(databaseValue)
+  }
+      .getOrDefault(defaultValue)
 }
+
+val attachmentProcessingStageAdapter =
+    DefaultEnumColumnAdapter(
+        delegate = EnumColumnAdapter(),
+        defaultValue = AttachmentProcessingStage.ReadingTask,
+    )

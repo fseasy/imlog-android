@@ -3,6 +3,7 @@ package top.fseasy.imlog.di
 import android.content.Context
 import coil3.ImageLoader
 import coil3.request.crossfade
+import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -15,9 +16,13 @@ import top.fseasy.imlog.data.commonmain.media.player.MediaPlaybackControllerImpl
 import top.fseasy.imlog.data.commonmain.media.player.PlayerStateHolderFactory
 import top.fseasy.imlog.data.commonmain.storage.FileLeaseManager
 import top.fseasy.imlog.data.commonmain.storage.LeasedAttachmentFileResolverImpl
+import top.fseasy.imlog.data.media.audio.AdtsVoiceDraftAudioProcessor
+import top.fseasy.imlog.data.media.audio.AndroidAudioWaveformExtractor
 import top.fseasy.imlog.data.media.player.ExoPlayerStateHolder
 import top.fseasy.imlog.data.media.recorder.AndroidAudioRecorder
 import top.fseasy.imlog.data.media.recorder.AndroidRecordingGuardian
+import top.fseasy.imlog.domain.port.audio.AudioWaveformExtractor
+import top.fseasy.imlog.domain.port.audio.VoiceDraftAudioProcessor
 import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
 import top.fseasy.imlog.domain.port.player.MediaPlaybackController
 import top.fseasy.imlog.domain.port.storage.AppUniformPathUriResolver
@@ -29,6 +34,22 @@ import top.fseasy.imlog.ui.commonmain.CoilFetcherOnUniformPath
 import top.fseasy.imlog.ui.commonmain.CoilKeyerOnMessageIdModel
 import top.fseasy.imlog.ui.commonmain.CoilKeyerOnUniformPath
 import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class MediaAudioBindModule {
+  // No need to be Singleton
+  @Binds
+  abstract fun bindVoiceDraftAudioProcessor(
+      impl: AdtsVoiceDraftAudioProcessor,
+  ): VoiceDraftAudioProcessor
+
+  // No need to be Singleton
+  @Binds
+  abstract fun bindAudioWaveformExtractor(
+      impl: AndroidAudioWaveformExtractor,
+  ): AudioWaveformExtractor
+}
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -152,5 +173,4 @@ object MediaProviderModule {
         }
         .build()
   }
-
 }

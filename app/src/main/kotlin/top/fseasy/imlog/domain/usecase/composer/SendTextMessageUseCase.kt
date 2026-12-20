@@ -3,7 +3,7 @@ package top.fseasy.imlog.domain.usecase.composer
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.repository.DbRunner
+import top.fseasy.imlog.domain.port.DbRunner
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import javax.inject.Inject

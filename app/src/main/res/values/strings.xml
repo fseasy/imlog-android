@@ -161,7 +161,10 @@
     <string name="term_default_apk_file_stem">Installer</string>
     <string name="term_default_text_file_stem">Text</string>
     <string name="term_default_generic_file_stem">File</string>
-
+    <!--    Notification for background task processing attachment-->
+    <string name="notification_channel_attachment_name">Attachment Processing</string>
+    <string name="notification_channel_attachment_title">Processing attachment</string>
+    <string name="notification_channel_attachment_processing_content">Processing</string>
     <string name="prefix_open_file_by_chooser_with_name">Choose app to open \'%1$s\'</string>
     <string name="prefix_failed_to_resolve_file_with_name">Failed to resolve \'%1$s\'</string>
     <string name="term_full_screen_image">Full Screen Image</string>

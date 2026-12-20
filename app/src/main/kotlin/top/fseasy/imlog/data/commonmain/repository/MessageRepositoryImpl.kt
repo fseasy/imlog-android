@@ -8,17 +8,14 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOne
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import app.cash.sqldelight.paging3.QueryPagingSource
-import kotlin.time.Clock
-import kotlin.time.Duration
-import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import top.fseasy.imlog.common.KermitLoggers
+import top.fseasy.imlog.common.ObserveResult
+import top.fseasy.imlog.common.safeObserveFlow
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.repository.entitymapper.toDomain
 import top.fseasy.imlog.data.commonmain.repository.entitymapper.toMatchedDomain
-import top.fseasy.imlog.common.ObserveResult
-import top.fseasy.imlog.common.safeObserveFlow
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.Statistics
@@ -38,9 +35,12 @@ import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.repository.AttachmentMimeTypeMeta
 import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
 import top.fseasy.imlog.domain.repository.MessageRepository
+import top.fseasy.imlog.sqldelight.SqlDelightDb
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Instant
 import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states as AttachmentProcessingTaskStateEntity
 import top.fseasy.imlog.sqldelight.Messages as MessageEntity
-import top.fseasy.imlog.sqldelight.SqlDelightDb
 
 class MessageRepositoryImpl(
     private val database: SqlDelightDb,
@@ -238,6 +238,13 @@ class MessageRepositoryImpl(
             )
             .value > 0L
       }
+
+  override suspend fun setWaveform(
+      messageId: MessageId,
+      waveform: Waveform,
+  ): Boolean = dbRunner.write {
+    database.messageQueries.updateWaveform(waveform = waveform, messageId = messageId).value > 0L
+  }
 
   override suspend fun updateVoiceRemuxedMetadataAndCachePath(
       messageId: MessageId,

@@ -1,9 +1,6 @@
 package top.fseasy.imlog.domain.repository
 
 import androidx.paging.PagingData
-import kotlin.time.Clock
-import kotlin.time.Duration
-import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.domain.model.AppManagedPathModel
@@ -20,6 +17,9 @@ import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.QuotedMessage
 import top.fseasy.imlog.domain.model.message.TimelineMessage
 import top.fseasy.imlog.domain.port.audio.Waveform
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Instant
 
 data class AttachmentPlaybackMeta(
     val duration: Duration,
@@ -130,6 +130,11 @@ interface MessageRepository {
   suspend fun setAttachmentProcessingInternalCachePath(
       messageId: MessageId,
       cachePath: AppManagedPathModel.Internal,
+  ): Boolean
+
+  suspend fun setWaveform(
+    messageId: MessageId,
+    waveform: Waveform,
   ): Boolean
 
   /** Voice ADTS -> M4A 后原子更新缓存路径与文件元数据（mimeType / displayName） */

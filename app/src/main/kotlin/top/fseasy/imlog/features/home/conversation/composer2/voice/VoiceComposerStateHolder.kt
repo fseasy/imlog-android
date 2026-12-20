@@ -688,9 +688,8 @@ class VoiceComposerStateHolder(
     }
     if (!isSuccess) {
       val notice =
-          if (settledState is VoiceDraftUiState.Sending.Draft)
-              ComposerSendFailureNotice.TotalFailureWithDraftRollback
-          else ComposerSendFailureNotice.TotalFailure
+          if (settledState is VoiceDraftUiState.Idle) ComposerSendFailureNotice.TotalFailure
+          else ComposerSendFailureNotice.TotalFailureWithDraftRollback
       onSendUiEvent(ConversationUiEvent.ShowComposerSendFailureNotice(notice))
     }
     return isSuccess

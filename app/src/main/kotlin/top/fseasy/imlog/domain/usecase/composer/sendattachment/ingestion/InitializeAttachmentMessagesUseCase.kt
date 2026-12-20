@@ -9,7 +9,7 @@ import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.port.audio.Waveform
-import top.fseasy.imlog.domain.repository.DbRunner
+import top.fseasy.imlog.domain.port.DbRunner
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import javax.inject.Inject

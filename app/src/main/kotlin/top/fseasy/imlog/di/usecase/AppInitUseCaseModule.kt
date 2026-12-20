@@ -10,7 +10,7 @@ import top.fseasy.imlog.domain.port.ResourceProvider
 import top.fseasy.imlog.domain.port.storage.FileMetadataInspector
 import top.fseasy.imlog.domain.port.storage.SharedMediaIndexingGuard
 import top.fseasy.imlog.domain.repository.AppStateRepository
-import top.fseasy.imlog.domain.repository.DbRunner
+import top.fseasy.imlog.domain.port.DbRunner
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.repository.UserRepository

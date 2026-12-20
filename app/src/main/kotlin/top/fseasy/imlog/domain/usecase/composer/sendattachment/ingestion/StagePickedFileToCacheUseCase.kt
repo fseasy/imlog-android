@@ -1,16 +1,13 @@
 package top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion
 
-import top.fseasy.imlog.common.KermitLoggers
-import top.fseasy.imlog.common.runSuspendCatching
-import top.fseasy.imlog.domain.StorageException
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.model.message.StageResult
 import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.StorageRepository
+import top.fseasy.imlog.domain.repository.withProvisionalFiles
+import top.fseasy.imlog.domain.usecase.composer.sendattachment.PermanentStepException
 import javax.inject.Inject
 import kotlin.time.Instant
 
@@ -29,60 +26,32 @@ constructor(
       srcUriStr: UriStr,
       messageTimestamp: Instant,
       originalDisplayName: String?,
-  ): StageResult {
+  ) {
     val cachePath =
         attachmentPathPolicy.generateInternalCachePath(
             messageTimestamp,
             originalDisplayName = originalDisplayName,
         )
 
-    val copyResult = runSuspendCatching {
-      storageRepository.copyFromUri(
-          srcUriStr = srcUriStr,
-          targetPath = cachePath,
-      )
-    }
-        .getOrElse { e ->
-          return StageResult.Failure(
-              stage = AttachmentProcessingStage.CopyExternalToInternalCache,
-              retryable =
-                  (e as? StorageException)?.let(::isSrcToInternalCopyErrorRetriable) ?: false,
-              cause = e,
+    storageRepository.withProvisionalFiles {
+      val copyResult =
+          storageRepository.copyFromUri(
+              srcUriStr = srcUriStr,
+              targetPath = cachePath,
           )
-        }
+      track(copyResult.actualPath)
 
-    val isSetSuccess = runSuspendCatching {
-      messageRepository.setAttachmentProcessingInternalCachePath(
-          messageId = messageId,
-          cachePath = copyResult.actualPath,
-      )
-    }
-        .getOrElse { e ->
-          KermitLoggers.usecase.w(e) { "Save internal cache path failed for $messageId" }
-          return StageResult.Failure(
-              stage = AttachmentProcessingStage.PersistState,
-              retryable = true,
-              cause = e,
-          )
-        }
+      val isSetSuccess =
+          commitWithDb(copyResult.actualPath) {
+            messageRepository.setAttachmentProcessingInternalCachePath(
+                messageId = messageId,
+                cachePath = copyResult.actualPath,
+            )
+          }
 
-    return if (isSetSuccess) {
-      StageResult.Success
-    } else {
-      StageResult.Failure(
-          stage = AttachmentProcessingStage.PersistState,
-          retryable = false,
-          cause = IllegalStateException("Save InternalCachePath db run ok, while no affected rows"),
-      )
+      if (!isSetSuccess) {
+        throw PermanentStepException("Save internalCachePath affected 0 rows for $messageId")
+      }
     }
   }
-
-  private fun isSrcToInternalCopyErrorRetriable(cause: StorageException): Boolean =
-      when (cause) {
-        is StorageException.RootUnavailable,
-        is StorageException.InvalidPath,
-        is StorageException.NotFound,
-        is StorageException.PermissionDenied -> false
-        is StorageException.IoFailed -> true
-      }
 }

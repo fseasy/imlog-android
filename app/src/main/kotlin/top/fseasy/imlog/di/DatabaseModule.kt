@@ -11,7 +11,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import top.fseasy.imlog.data.commonmain.database.SqlDelightDbFactory
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.database.createAndroidSqliteDriver
-import top.fseasy.imlog.domain.repository.DbRunner
+import top.fseasy.imlog.domain.port.DbRunner
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 
 @Module

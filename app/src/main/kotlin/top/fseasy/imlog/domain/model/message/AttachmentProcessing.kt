@@ -5,18 +5,30 @@ import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.port.audio.Waveform
 import kotlin.time.Instant
 
+enum class AttachmentProcessingPhase {
+  /** 后台任务调度前（外部进缓存 / 调度后台任务）：需靠启动扫描或用户手动重试恢复 */
+  PRE_BACKGROUND,
+
+  /** 后台任务运行中：靠后台引擎自动重试，耗尽后转用户手动重试 */
+  BACKGROUND,
+}
+
 /** Stages for attachment processing */
-enum class AttachmentProcessingStage {
-  // Before work enqueue
-  CopyExternalToInternalCache,
-  EnqueueBackgroundTask,
-  // In worker processing
-  ReviewMetadata,
-  RemuxAudio,
-  GenerateThumbnail,
-  CopyToSharedStorage,
-  Cleanup,
-  PersistState,
+enum class AttachmentProcessingStage(
+    val phase: AttachmentProcessingPhase,
+) {
+  // Before background task enqueue
+  CopyExternalToInternalCache(AttachmentProcessingPhase.PRE_BACKGROUND),
+  EnqueueBackgroundTask(AttachmentProcessingPhase.PRE_BACKGROUND),
+
+  // In background task processing
+  ReadingTask(AttachmentProcessingPhase.BACKGROUND),
+  ReviewMetadata(AttachmentProcessingPhase.BACKGROUND),
+  RemuxAudio(AttachmentProcessingPhase.BACKGROUND),
+  ExtractWaveform(AttachmentProcessingPhase.BACKGROUND),
+  GenerateThumbnail(AttachmentProcessingPhase.BACKGROUND),
+  CopyToSharedStorage(AttachmentProcessingPhase.BACKGROUND),
+  Cleanup(AttachmentProcessingPhase.BACKGROUND),
 }
 
 data class AttachmentProcessingTask(
@@ -36,16 +48,6 @@ data class AttachmentProcessingTask(
     val persistedPath: AppManagedPathModel.Shared?,
     val lastErrorStage: AttachmentProcessingStage?,
 )
-
-sealed interface StageResult {
-  data object Success : StageResult
-
-  data class Failure(
-      val stage: AttachmentProcessingStage,
-      val retryable: Boolean,
-      val cause: Throwable? = null,
-  ) : StageResult
-}
 
 sealed interface AttachmentHint {
   /** 明确知道具体类型（如：拍照 -> Image，录像 -> Video，录音机 -> Voice） */
