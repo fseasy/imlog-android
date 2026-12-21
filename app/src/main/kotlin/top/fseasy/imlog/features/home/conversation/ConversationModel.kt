@@ -1,6 +1,5 @@
 package top.fseasy.imlog.features.home.conversation
 
-import androidx.compose.runtime.Immutable
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.Topic
 import top.fseasy.imlog.domain.model.message.MessageContent
@@ -11,7 +10,7 @@ import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
 import top.fseasy.imlog.domain.usecase.composer.DraftRecoveryNotice
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerSendFailureNotice
-import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposerUiStateHolder
+import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.SimpleComposerUiStateHolder
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceRecordingNotice
 import kotlin.time.Duration
 
@@ -26,9 +25,9 @@ sealed interface ConversationBasicUiState {
 }
 
 sealed interface ComposerPresentation {
-  data class Classic(
+  data class Simple(
       val coordinator: ComposerCoordinator,
-      val uiStateHolder: ClassicComposerUiStateHolder,
+      val uiStateHolder: SimpleComposerUiStateHolder,
   ) : ComposerPresentation
 
   // 未来加第二套 UI 时只在这里扩一个分支：
@@ -64,12 +63,12 @@ sealed interface ConversationUiEvent {
 
   data object PopBackStack : ConversationUiEvent
 
-  data object Vibrate : ConversationUiEvent
+  /** When Recorder really started, send this event */
+  data object RecordingStartedVibrate : ConversationUiEvent
 }
 
 data object EmptyVideoSurfaceSource : VideoSurfaceSource
 
-@Immutable
 data class MediaPlaybackUiBridge(
     val activePlaybackState: () -> MediaPlaybackState,
     val activePlayPositionProvider: () -> Duration,
@@ -80,12 +79,21 @@ data class MediaPlaybackUiBridge(
     val videoSurfaceSource: VideoSurfaceSource = EmptyVideoSurfaceSource,
 )
 
-@Immutable
-data class ShowFullScreenMessageUiModelAction(
-    val showImage: (MessageId) -> Unit,
-    val showVideo: (MessageId, MessageContent.Video) -> Unit,
-    val showTextSelection: (MessageId, text: String) -> Unit,
-)
+sealed interface ShowFullScreenAction {
+  data class ShowImage(val messageId: MessageId) : ShowFullScreenAction
+
+  data class ShowVideo(val messageId: MessageId, val content: MessageContent.Video) :
+      ShowFullScreenAction
+
+  data class ShowTextSelection(val messageId: MessageId, val text: String) : ShowFullScreenAction
+}
+
+sealed interface ContextMenuAction {
+  data class Quote(val messageId: MessageId) : ContextMenuAction
+
+  data class ShowFullScreenTextSelection(val messageId: MessageId, val text: String) :
+      ContextMenuAction
+}
 
 // We don't limit it to GenericFile
 /** displayName must be existed in UI side */

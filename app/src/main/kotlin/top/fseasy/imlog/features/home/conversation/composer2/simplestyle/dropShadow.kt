@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classicstyle
+package top.fseasy.imlog.features.home.conversation.composer2.simplestyle
 
 import android.graphics.BlurMaskFilter
 import androidx.compose.ui.Modifier

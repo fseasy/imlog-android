@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classicstyle
+package top.fseasy.imlog.features.home.conversation.composer2.simplestyle
 
 import android.Manifest
 import androidx.compose.foundation.layout.Box
@@ -21,22 +21,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
-import kotlin.time.Duration
 import top.fseasy.imlog.domain.port.audio.AudioRecordError
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
-import top.fseasy.imlog.features.home.conversation.composer2.GestureEvaluation
-import top.fseasy.imlog.features.home.conversation.composer2.HoldToSpeakOverlay
-import top.fseasy.imlog.features.home.conversation.composer2.HoldToTalkGestureTarget
-import top.fseasy.imlog.features.home.conversation.composer2.RadialGeometry
-import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.attachment.AttachmentFloatingMenuOverlay
+import top.fseasy.imlog.features.home.conversation.composer2.holdtorecord.GestureEvaluation
+import top.fseasy.imlog.features.home.conversation.composer2.holdtorecord.HoldToRecordGestureTarget
+import top.fseasy.imlog.features.home.conversation.composer2.holdtorecord.HoldToRecordOverlay
+import top.fseasy.imlog.features.home.conversation.composer2.holdtorecord.RadialGeometry
+import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.attachment.AttachmentFloatingMenuOverlay
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceRecordingNotice
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
 import top.fseasy.imlog.ui.util.LocalSnackbarController
+import kotlin.time.Duration
 
 @Composable
-fun ClassicComposer(
+fun SimpleComposer(
     coordinator: ComposerCoordinator,
-    uiStateHolder: ClassicComposerUiStateHolder,
+    uiStateHolder: SimpleComposerUiStateHolder,
     modifier: Modifier = Modifier,
     onBaseHeightPxChanged: (Int) -> Unit = {},
 ) {
@@ -76,6 +76,7 @@ fun ClassicComposer(
             ComposerBarAction.LogEntry -> coordinator.sendTextMessage()
             ComposerBarAction.ToggleAttachment -> uiStateHolder.toggleAttachmentPanel()
             ComposerBarAction.StartDirectVoiceNote -> uiStateHolder.startDirectVoiceNote()
+            ComposerBarAction.DismissAttachment -> uiStateHolder.dismissAttachmentPanel()
           }
         }
       }
@@ -92,7 +93,7 @@ fun ClassicComposer(
         }
       }
 
-  ClassicComposerContent(
+  SimpleComposerContent(
       dockState = dockState,
       textFieldState = coordinator.textDraftStateHolder.textFieldState,
       pulseProvider = pulseProvider,
@@ -115,7 +116,7 @@ fun ClassicComposer(
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-private fun ClassicComposerContent(
+private fun SimpleComposerContent(
     dockState: ComposerDockState,
     textFieldState: TextFieldState,
     pulseProvider: () -> Float,
@@ -169,7 +170,6 @@ private fun ClassicComposerContent(
       is ComposerHoldToRecordAction.StartHoldToTalk -> {
         onDismissAttachmentMenu()
         if (micPermissionState.status.isGranted) {
-          haptic.performHapticFeedback(HapticFeedbackType.LongPress)
           val geometry =
               RadialGeometry.create(
                   originPosition = action.rootOffset,
@@ -177,7 +177,10 @@ private fun ClassicComposerContent(
               )
           activeGeometry = geometry
           holdGestureEvaluation = geometry.evaluate(action.rootOffset)
+          onComposerBarAction(ComposerBarAction.DismissAttachment)
           onStartHoldingVoice()
+          // 注意，这里不触发震动——而是等底层 recorder 真的启动的时候，由其触发一个震动事件——
+          // 也就是当录音机启动的时候才震动。
         } else {
           pendingDirectRecordAfterPermission = false
           micPermissionState.launchPermissionRequest()
@@ -190,7 +193,7 @@ private fun ClassicComposerContent(
         val target = currentEvaluation.confirmedTarget
         if (
             target != holdGestureEvaluation.confirmedTarget &&
-                target != HoldToTalkGestureTarget.Normal
+                target != HoldToRecordGestureTarget.Normal
         ) {
           haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
         }
@@ -200,9 +203,9 @@ private fun ClassicComposerContent(
       is ComposerHoldToRecordAction.ReleaseHoldToTalk -> {
         if (activeGeometry != null) {
           when (holdGestureEvaluation.confirmedTarget) {
-            HoldToTalkGestureTarget.Normal -> onSendHoldingVoice()
-            HoldToTalkGestureTarget.Cancel -> onCancelHoldingVoice()
-            HoldToTalkGestureTarget.Lock -> onLockHoldingVoice()
+            HoldToRecordGestureTarget.Normal -> onSendHoldingVoice()
+            HoldToRecordGestureTarget.Cancel -> onCancelHoldingVoice()
+            HoldToRecordGestureTarget.Lock -> onLockHoldingVoice()
           }
           haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
         }
@@ -232,7 +235,7 @@ private fun ClassicComposerContent(
     )
 
     // 2. 底部 Dock（负责汇报真实高度给 Timeline 的 bottomPadding）
-    ClassicComposerDock(
+    SimpleComposerDock(
         state = dockState,
         textFieldState = textFieldState,
         pulseProvider = pulseProvider,
@@ -252,11 +255,12 @@ private fun ClassicComposerContent(
 
     // 3. 最顶层：长按说话全屏 Overlay
     activeGeometry?.run {
-      HoldToSpeakOverlay(
+      HoldToRecordOverlay(
           geometry = this,
           evaluationProvider = { holdGestureEvaluation },
           pulseProvider = pulseProvider,
           recordingDurationProvider = recordingDurationProvider,
+          quotedMessage = (dockState as? ComposerDockState.Ready)?.quotedMessage,
           modifier = Modifier.matchParentSize(),
       )
     }

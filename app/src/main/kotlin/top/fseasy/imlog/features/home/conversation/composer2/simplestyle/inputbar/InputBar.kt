@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar
+package top.fseasy.imlog.features.home.conversation.composer2.simplestyle.inputbar
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -28,8 +28,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ComposerBarAction
-import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.LocalComposerFocusRequester
+import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.ComposerBarAction
+import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.LocalComposerFocusRequester
 
 @Composable
 internal fun InputBar(

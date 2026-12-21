@@ -41,18 +41,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
-import kotlin.time.Instant
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
 import top.fseasy.imlog.features.home.conversation.OpenFileAction
 import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRenderForMessage
-import top.fseasy.imlog.features.home.conversation.ShowFullScreenMessageUiModelAction
+import top.fseasy.imlog.features.home.conversation.ShowFullScreenAction
 import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiModel
 import top.fseasy.imlog.features.home.conversation.timeline.isOwn
 import top.fseasy.imlog.features.home.conversation.timeline.toTextString
 import top.fseasy.imlog.ui.commonmain.util.LocalImTimeFormatter
 import top.fseasy.imlog.ui.components.contextmenu.contextMenuClickable
+import kotlin.math.roundToInt
+import kotlin.time.Instant
 
 enum class ThreadStackPosition {
   STANDALONE,
@@ -71,7 +71,7 @@ sealed interface AsrDisplayState {
 fun MessageCard(
     messageItem: TimelineMessageUiModel,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
-    onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
+    onShowFullScreenMessage: (ShowFullScreenAction) -> Unit,
     onOpenFile: OpenFileAction,
     onShowContextMenu: (IntOffset) -> Unit,
     modifier: Modifier = Modifier,
@@ -92,8 +92,12 @@ fun MessageCard(
 
   val cardClickAction: (() -> Unit)? =
       when (val content = messageItem.content) {
-        is MessageContent.Image -> ({ onShowFullScreenMessage.showImage(messageItem.id) })
-        is MessageContent.Video -> ({ onShowFullScreenMessage.showVideo(messageItem.id, content) })
+        is MessageContent.Image -> ({
+              onShowFullScreenMessage(ShowFullScreenAction.ShowImage(messageItem.id))
+            })
+        is MessageContent.Video -> ({
+              onShowFullScreenMessage(ShowFullScreenAction.ShowVideo(messageItem.id, content))
+            })
         is MessageContent.GenericFile -> ({
               val displayNameText =
                   content.displayFilename.toTextString(

@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2
+package top.fseasy.imlog.features.home.conversation.composer2.holdtorecord
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.IntSize
 
 /**
  * see also
- * [Modifier.tapOrHoldToRecordGesture][top.fseasy.imlog.features.home.conversation.composer2.tapOrHoldToRecordGesture]
+ * [Modifier.tapOrHoldToRecordGesture][tapOrHoldToRecordGesture]
  */
 fun Modifier.holdToRecordGesture(
   onHoldStart: (initialOffsetInRoot: Offset) -> Unit,

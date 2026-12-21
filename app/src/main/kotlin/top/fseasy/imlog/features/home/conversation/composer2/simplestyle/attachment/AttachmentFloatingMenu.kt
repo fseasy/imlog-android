@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classicstyle.attachment
+package top.fseasy.imlog.features.home.conversation.composer2.simplestyle.attachment
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,7 +46,7 @@ import top.fseasy.imlog.data.mapper.toUriStr
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.message.AttachmentHint
 import top.fseasy.imlog.domain.model.message.MessageType
-import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.dropShadow
+import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.dropShadow
 
 /** 向上展开的悬浮附件菜单（放在 ClassicComposer 的全屏 Box 中，独立于 Dock 高度之外， 避免展开时导致列表 bottomPadding 跳动）。 */
 @Composable

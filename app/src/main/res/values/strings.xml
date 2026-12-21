@@ -294,4 +294,6 @@
     <string name="term_gallery">Gallery</string>
     <string name="term_audio">Audio</string>
     <string name="composer_new_voice_note">new voice note</string>
+    <string name="term_quote">Quote</string>
+    <string name="term_deleted_quoted_message">Original message deleted</string>
 </resources>

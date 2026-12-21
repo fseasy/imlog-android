@@ -78,17 +78,17 @@ constructor(
 
   val voiceComposerStateHolder =
       VoiceComposerStateHolder(
-              viewModelScope = viewModelScope,
-              appScope = applicationDefaultScope,
-              coordinator = recordingCoordinator,
-              topicId = topicId,
-              userId = userId,
-              storageRepository = storageRepository,
-              topicRepository = topicRepository,
-              draftPathUseCase = voiceDraftPathPolicy,
-              draftAudioProcessor = voiceDraftAudioProcessor,
-              sendVoiceDraft = ::sendVoiceDraft,
-              onSendUiEvent = onSendUiEvent,
+        viewModelScope = viewModelScope,
+        appScope = applicationDefaultScope,
+        recordingCoordinator = recordingCoordinator,
+        topicId = topicId,
+        userId = userId,
+        storageRepository = storageRepository,
+        topicRepository = topicRepository,
+        draftPathUseCase = voiceDraftPathPolicy,
+        draftAudioProcessor = voiceDraftAudioProcessor,
+        sendVoiceDraft = ::sendVoiceDraft,
+        onSendUiEvent = onSendUiEvent,
           )
           .also(::addCloseable)
 

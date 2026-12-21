@@ -1,15 +1,15 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classicstyle
+package top.fseasy.imlog.features.home.conversation.composer2.simplestyle
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
-import kotlin.time.Duration
 import top.fseasy.imlog.domain.model.ScreenOrientation
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.message.AttachmentHint
 import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.features.home.conversation.timeline.QuotedMessageUiModel
+import kotlin.time.Duration
 
 /** 真正决定 Dock 顶部浮层展示什么内容的唯一状态 */
 @Immutable
@@ -109,6 +109,8 @@ internal sealed interface ComposerBarAction : ClassicComposerAction {
   data object StartDirectVoiceNote : ComposerBarAction
 
   data object ToggleAttachment : ComposerBarAction
+
+  data object DismissAttachment : ComposerBarAction
 }
 
 sealed interface ComposerAttachmentPanelAction : ClassicComposerAction {

@@ -1,6 +1,5 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classicstyle
+package top.fseasy.imlog.features.home.conversation.composer2.simplestyle
 
-import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,13 +16,14 @@ import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceComposerMode
+import kotlin.time.Duration
 
 /**
  * 将 voiceComposer, mediaPlaybackController 全部汇集到这里，形成统一的 ui state.
  *
  * Gemini 4 hydrogen 写的，真的妙啊，看完直呼妙妙
  */
-class ClassicComposerUiStateHolder(
+class SimpleComposerUiStateHolder(
     private val topicId: TopicId,
     private val mediaPlaybackController: MediaPlaybackController,
     composerCoordinator: ComposerCoordinator,

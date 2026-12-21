@@ -41,12 +41,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.features.home.conversation.ContextMenuAction
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
 import top.fseasy.imlog.features.home.conversation.OpenFileAction
-import top.fseasy.imlog.features.home.conversation.ShowFullScreenMessageUiModelAction
-import top.fseasy.imlog.features.home.conversation.timeline.contextmenu.MessageContextMenu
+import top.fseasy.imlog.features.home.conversation.ShowFullScreenAction
 import top.fseasy.imlog.features.home.conversation.timeline.card.MessageCard
 import top.fseasy.imlog.features.home.conversation.timeline.card.ThreadStackPosition
+import top.fseasy.imlog.features.home.conversation.timeline.contextmenu.MessageContextMenu
 import top.fseasy.imlog.ui.components.contextmenu.rememberContextMenuState
 import top.fseasy.imlog.ui.components.overlaylayout.overlayRegisterViewport
 
@@ -57,7 +58,8 @@ fun MessageTimelineRoute(
     composerBaseHeightPx: Int, // TODO: 可以传入一个 state? provider? 现在 Int 会导致高度改变时会依旧重组
     onTapEmptyArea: () -> Unit,
     onDragList: () -> Unit,
-    onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
+    onContextMenuAction: (ContextMenuAction) -> Unit,
+    onShowFullScreen: (ShowFullScreenAction) -> Unit,
     onOpenFile: OpenFileAction,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
     modifier: Modifier = Modifier,
@@ -82,7 +84,8 @@ fun MessageTimelineRoute(
       onTapEmptyArea = onTapEmptyArea,
       onDragList = onDragList,
       mediaPlaybackUiBridge = mediaPlaybackUiBridge,
-      onShowFullScreenMessage = onShowFullScreenMessage,
+      onShowFullScreenMessage = onShowFullScreen,
+      onContextMenuAction = onContextMenuAction,
       onOpenFile = onOpenFile,
       onOpenThread = onOpenThread,
       onTagClick = onTagClick,
@@ -97,7 +100,8 @@ fun TimelineContent(
     onTapEmptyArea: () -> Unit,
     onDragList: () -> Unit,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
-    onShowFullScreenMessage: ShowFullScreenMessageUiModelAction,
+    onShowFullScreenMessage: (ShowFullScreenAction) -> Unit,
+    onContextMenuAction: (ContextMenuAction) -> Unit,
     onOpenFile: OpenFileAction,
     modifier: Modifier = Modifier,
     topicKey: String = "",
@@ -315,6 +319,6 @@ fun TimelineContent(
 
   MessageContextMenu(
       contextMenuState,
-      onShowFullScreenTextSelection = onShowFullScreenMessage.showTextSelection,
+      onContextMenuAction = onContextMenuAction,
   )
 }

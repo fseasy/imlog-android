@@ -1,15 +1,18 @@
-package top.fseasy.imlog.features.home.conversation.composer2
+package top.fseasy.imlog.features.home.conversation.composer2.holdtorecord
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.IntSize
 
 fun Modifier.tapOrHoldToRecordGesture(
     onTap: () -> Unit,
@@ -104,9 +107,9 @@ private class TapOrHoldToTalkNode(
       )
 
   override fun onPointerEvent(
-      pointerEvent: androidx.compose.ui.input.pointer.PointerEvent,
-      pass: androidx.compose.ui.input.pointer.PointerEventPass,
-      bounds: androidx.compose.ui.unit.IntSize,
+      pointerEvent: PointerEvent,
+      pass: PointerEventPass,
+      bounds: IntSize,
   ) {
     pointerInputNode.onPointerEvent(pointerEvent, pass, bounds)
   }

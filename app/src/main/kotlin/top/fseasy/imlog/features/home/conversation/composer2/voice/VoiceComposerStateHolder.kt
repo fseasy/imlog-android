@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -54,7 +55,7 @@ class VoiceComposerStateHolder(
     private val topicRepository: TopicRepository,
     private val draftPathUseCase: VoiceDraftPathPolicy,
     draftAudioProcessor: VoiceDraftAudioProcessor,
-    private val coordinator: VoiceRecordingCoordinator,
+    private val recordingCoordinator: VoiceRecordingCoordinator,
     private val sendVoiceDraft: suspend (VoiceDraft.Committed) -> Result<Unit>,
     private val onSendUiEvent: (ConversationUiEvent) -> Unit,
     private val viewModelScope: CoroutineScope,
@@ -64,7 +65,7 @@ class VoiceComposerStateHolder(
       VoiceDraftUseCase(
           storageRepository = storageRepository,
           topicRepository = topicRepository,
-          outputAudioFileExtension = coordinator.outputAudioFileExtension,
+          outputAudioFileExtension = recordingCoordinator.outputAudioFileExtension,
           draftPathUseCase = draftPathUseCase,
           audioProcessor = draftAudioProcessor,
       )
@@ -84,6 +85,7 @@ class VoiceComposerStateHolder(
     get() = draftStateStore.state
 
   // 低频状态
+  // 注意：这里 holding/locked 只响应 UI 状态——并不代表底层录音机已经启动！
   val composerMode: StateFlow<VoiceComposerMode> =
       draftState
           .map { currentDraftState ->
@@ -111,16 +113,16 @@ class VoiceComposerStateHolder(
               initialValue = VoiceComposerMode.Initializing,
           )
 
-  // 实时脉冲流（高频 30~60Hz：直接透传 coordinator 的 pulse）
+  // 实时脉冲流（高频 30~60Hz：直接透传 coordinator 的 pulse）. 使用冷流，按需创建；底层已经是 StateFlow
   val currentPulse: Flow<Float> =
-      coordinator.recordingSnapshot.map { it.currentPulse }.distinctUntilChanged()
+      recordingCoordinator.recordingSnapshot.map { it.currentPulse }.distinctUntilChanged()
 
-  //  录音中的时长流：不管静态时的时间展示
+  //  录音中的时长流：不管静态时的时间展示；冷流，按需创建
   //  - 中频 1Hz：按秒节流，避免毫秒级重组
   //  - 因为底层 recorder 只管当前录音片段，所以这里要加上 draft base 的时间偏移
   val currentRecordingDuration: Flow<Duration> =
       combine(
-              coordinator.recordingSnapshot,
+              recordingCoordinator.recordingSnapshot,
               draftState,
           ) { snapshot, currentDraftState ->
             val baseDuration =
@@ -150,6 +152,7 @@ class VoiceComposerStateHolder(
         onSendUiEvent(ConversationUiEvent.ShowVoiceDraftRecoveryNotice(it))
       }
     }
+    observeRecordingStartVibrate()
   }
 
   fun onStartDirectLock() {
@@ -235,7 +238,7 @@ class VoiceComposerStateHolder(
           )
         },
         startRecordingExecutor = { destinationPath, sessionToken ->
-          coordinator.start(
+          recordingCoordinator.start(
               destinationPath = destinationPath,
               onOsEvent = { event ->
                 terminateActiveRecording(
@@ -264,7 +267,7 @@ class VoiceComposerStateHolder(
       return
     }
     // NOTE: it's a sync fun
-    coordinator.guarding(RecordingPrompt.Default)
+    recordingCoordinator.guarding(RecordingPrompt.Default)
   }
 
   fun onDiscardHolding() {
@@ -293,7 +296,7 @@ class VoiceComposerStateHolder(
       destinationPath: AppManagedPathModel.Internal,
       sessionToken: RecordingSessionToken,
   ) =
-      coordinator.startAndGuarding(
+      recordingCoordinator.startAndGuarding(
           prompt = RecordingPrompt.Default,
           destinationPath = destinationPath,
           onOsEvent = { event ->
@@ -451,9 +454,9 @@ class VoiceComposerStateHolder(
     // `Try` to handle CancellationException.
     try {
       if (currentState.action is OsNativeStartedAction) {
-        coordinator.cancel()
+        recordingCoordinator.cancel()
       } else {
-        coordinator.stopGuarding()
+        recordingCoordinator.stopGuarding()
       }
     } finally {
       val abortAction = resolveAbortActiveRecordingAction(currentState)
@@ -591,7 +594,7 @@ class VoiceComposerStateHolder(
 
       val stopResult =
           try {
-            coordinator.stop()
+            recordingCoordinator.stop()
           } catch (e: CancellationException) {
             // Have to rollback
             executeOnFailure(null)
@@ -707,5 +710,20 @@ class VoiceComposerStateHolder(
           }
         },
     )
+  }
+
+  private fun observeRecordingStartVibrate() {
+    viewModelScope.launch {
+      draftState
+          .map { state ->
+            state is VoiceDraftUiState.ActiveRecording &&
+                state.action is OsNativeStartedAction.Recording
+          }
+          .distinctUntilChanged()
+          .filter { it }
+          .collect {
+            onSendUiEvent(ConversationUiEvent.RecordingStartedVibrate)
+          }
+    }
   }
 }

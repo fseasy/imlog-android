@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classicstyle
+package top.fseasy.imlog.features.home.conversation.composer2.simplestyle
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -15,14 +16,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.dp
 import kotlin.time.Duration
 
-// ClassicComposerDock.kt
+@OptIn(ExperimentalStdlibApi::class)
 @Composable
-internal fun ClassicComposerDock(
+internal fun SimpleComposerDock(
     state: ComposerDockState,
     textFieldState: TextFieldState,
     pulseProvider: () -> Float,
@@ -59,10 +63,27 @@ internal fun ClassicComposerDock(
     }
     wasImeVisible = isImeVisible
   }
-
+  val maskColor = MaterialTheme.colorScheme.background
   // 直接透明悬浮，靠自身内容和 padding 撑起，不画底部整块白底
   Box(
-      modifier = modifier.fillMaxWidth().navigationBarsPadding().imePadding(),
+      modifier =
+          modifier
+              .fillMaxWidth()
+              .drawBehind {
+                if (size.height <= 0f) return@drawBehind
+                val fadeHeightPx = 10.dp.toPx().coerceAtMost(size.height)
+                val fadeStop = (fadeHeightPx / size.height).coerceIn(0f, 1f)
+                drawRect(
+                    brush =
+                        Brush.verticalGradient(
+                            0f to maskColor.copy(alpha = 0f),
+                            fadeStop to maskColor,
+                            1f to maskColor,
+                        ),
+                )
+              }
+              .navigationBarsPadding()
+              .imePadding(),
   ) {
     CompositionLocalProvider(LocalComposerFocusRequester provides focusRequester) {
       DockFloatingContent(

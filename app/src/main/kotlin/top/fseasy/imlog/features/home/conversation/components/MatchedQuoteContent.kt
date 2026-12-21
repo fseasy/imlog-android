@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classicstyle.quotedmsgbanner
+package top.fseasy.imlog.features.home.conversation.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -19,6 +20,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.AppUniformPathModel
@@ -38,19 +40,22 @@ internal fun MatchedQuoteContent(
     messageId: MessageId,
     sender: QuotedMessageSenderUiModel,
     content: QuotedMessageContent,
+    baseTextStyle: TextStyle =
+        MaterialTheme.typography.bodySmall.copy(
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    textMaxLines: Int = 2,
+    mediaThumbnailSize: Dp = 40.dp,
 ) {
-  val colorScheme = MaterialTheme.colorScheme
-  val baseTextStyle = MaterialTheme.typography.bodySmall.copy(color = colorScheme.onSurfaceVariant)
-  val senderColor = colorScheme.primary
   val senderTextStyle =
-      remember(baseTextStyle, senderColor) {
-        baseTextStyle.copy(color = senderColor, fontWeight = FontWeight.SemiBold)
+      remember(baseTextStyle, accentColor) {
+        baseTextStyle.copy(color = accentColor, fontWeight = FontWeight.SemiBold)
       }
   val resources = LocalResources.current
 
   when (content) {
     is QuotedMessageContent.Text -> {
-      // 折叠换行、制表符及连续空白，防止带有空行的多段文字把预览栏撑空
       val singleLineText =
           remember(content.text) { content.text.trim().replace(WhitespaceCollapseRegex, " ") }
       Text(
@@ -64,30 +69,30 @@ internal fun MatchedQuoteContent(
                 append(singleLineText)
               },
           style = baseTextStyle,
-          maxLines = 2,
+          maxLines = textMaxLines,
           overflow = TextOverflow.Ellipsis,
       )
     }
 
-    is QuotedMessageContent.Image -> {
-      QuoteMediaRow(
-          messageId = messageId,
-          sender = sender,
-          senderTextStyle = senderTextStyle,
-          thumbnailPath = content.thumbnailPath,
-          isVideo = false,
-      )
-    }
+    is QuotedMessageContent.Image ->
+        QuoteMediaRow(
+            messageId,
+            sender,
+            senderTextStyle,
+            content.thumbnailPath,
+            isVideo = false,
+            mediaThumbnailSize,
+        )
 
-    is QuotedMessageContent.Video -> {
-      QuoteMediaRow(
-          messageId = messageId,
-          sender = sender,
-          senderTextStyle = senderTextStyle,
-          thumbnailPath = content.thumbnailPath,
-          isVideo = true,
-      )
-    }
+    is QuotedMessageContent.Video ->
+        QuoteMediaRow(
+            messageId,
+            sender,
+            senderTextStyle,
+            content.thumbnailPath,
+            isVideo = true,
+            mediaThumbnailSize,
+        )
 
     is QuotedMessageContent.Voice -> {
       val voiceTag = stringResource(R.string.home_topic_message_snippet_voice_type_note)
@@ -161,7 +166,7 @@ internal fun MatchedQuoteContent(
         Icon(
             painter = painterResource(content.mimeType.mimeTypeToIconResId()),
             contentDescription = null,
-            tint = colorScheme.primary,
+            tint = accentColor,
             modifier = Modifier.size(16.dp),
         )
         Text(
@@ -188,6 +193,7 @@ private fun QuoteMediaRow(
     senderTextStyle: TextStyle,
     thumbnailPath: AppUniformPathModel?,
     isVideo: Boolean,
+    thumbnailSize: Dp = 40.dp,
 ) {
   Row(
       verticalAlignment = Alignment.CenterVertically,
@@ -203,6 +209,7 @@ private fun QuoteMediaRow(
         cacheKey = cacheKey,
         thumbnailPath = thumbnailPath,
         isVideo = isVideo,
+        modifier = Modifier.size(thumbnailSize),
     )
   }
 }

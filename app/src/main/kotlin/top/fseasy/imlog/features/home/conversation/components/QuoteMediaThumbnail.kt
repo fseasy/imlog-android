@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classicstyle.quotedmsgbanner
+package top.fseasy.imlog.features.home.conversation.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box

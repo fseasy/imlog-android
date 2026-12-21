@@ -39,7 +39,7 @@ import androidx.media3.common.util.UnstableApi
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposer
+import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.SimpleComposer
 import top.fseasy.imlog.features.home.conversation.composer2.toMessage
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toActionLabel
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
@@ -83,7 +83,7 @@ fun ConversationRoute(
         {
           focusManager.clearFocus()
           when (composerPresentation) {
-            is ComposerPresentation.Classic ->
+            is ComposerPresentation.Simple ->
                 composerPresentation.uiStateHolder.dismissAttachmentPanel()
           }
         }
@@ -145,7 +145,7 @@ fun ConversationRoute(
           }
 
       ConversationUiEvent.PopBackStack -> onNavigateBack() // TODO: CHECK
-      ConversationUiEvent.Vibrate -> {
+      ConversationUiEvent.RecordingStartedVibrate -> {
         haptic.performHapticFeedback(HapticFeedbackType.Confirm) // TODO: CHECK
       }
     }
@@ -167,34 +167,47 @@ fun ConversationRoute(
         )
       }
 
-  val showFullScreenMessage =
+  val onShowFullScreen: (ShowFullScreenAction) -> Unit =
       remember(handleComposerDismiss) {
-        ShowFullScreenMessageUiModelAction(
-            showImage = { messageId ->
-              handleComposerDismiss() // first close the composer if opened
-              currentFullScreenViewMessage = FullScreenContainerUiModel.ImageShow(messageId)
-            },
-            showVideo = { messageId, content ->
-              handleComposerDismiss()
-              currentFullScreenViewMessage =
-                  FullScreenContainerUiModel.VideoShow(
-                      messageId,
-                      totalDuration = content.duration,
-                      waveform = content.waveform,
-                  )
-            },
-            showTextSelection = { messageId, text ->
-              handleComposerDismiss()
-              currentFullScreenViewMessage =
-                  FullScreenContainerUiModel.TextSelection(messageId, text)
-            },
-        )
+        { action ->
+          handleComposerDismiss()
+          currentFullScreenViewMessage =
+              when (action) {
+                is ShowFullScreenAction.ShowImage -> {
+                  FullScreenContainerUiModel.ImageShow(action.messageId)
+                }
+                is ShowFullScreenAction.ShowVideo ->
+                    FullScreenContainerUiModel.VideoShow(
+                        action.messageId,
+                        totalDuration = action.content.duration,
+                        waveform = action.content.waveform,
+                    )
+                is ShowFullScreenAction.ShowTextSelection ->
+                    FullScreenContainerUiModel.TextSelection(action.messageId, action.text)
+              }
+        }
       }
 
   val scope = rememberCoroutineScope()
   val snackbarController =
       remember(snackbarHostState, scope) {
         DefaultSnackbarController(hostState = snackbarHostState, scope = scope)
+      }
+
+  val onContextMenuAction: (ContextMenuAction) -> Unit =
+      remember(viewModel.composerCoordinator, onShowFullScreen) {
+        { action ->
+          when (action) {
+            is ContextMenuAction.Quote ->
+                viewModel.composerCoordinator.quotedMessageDraftStateHolder.quoteMessage(
+                    action.messageId,
+                )
+            is ContextMenuAction.ShowFullScreenTextSelection ->
+                onShowFullScreen(
+                    ShowFullScreenAction.ShowTextSelection(action.messageId, action.text),
+                )
+          }
+        }
       }
 
   CompositionLocalProvider(LocalSnackbarController provides snackbarController) {
@@ -215,7 +228,8 @@ fun ConversationRoute(
                     composerBaseHeightPx = composerBaseHeightPx,
                     onTapEmptyArea = handleComposerDismiss,
                     onDragList = handleComposerDismiss,
-                    onShowFullScreenMessage = showFullScreenMessage,
+                    onContextMenuAction = onContextMenuAction,
+                    onShowFullScreen = onShowFullScreen,
                     mediaPlaybackUiBridge = playbackBridge,
                     onOpenFile = viewModel::requestOpenGenericFile,
                     modifier = modifier,
@@ -223,8 +237,8 @@ fun ConversationRoute(
               },
               composerSection = { onBaseHeightPxChanged ->
                 when (composerPresentation) {
-                  is ComposerPresentation.Classic -> {
-                    ClassicComposer(
+                  is ComposerPresentation.Simple -> {
+                    SimpleComposer(
                         coordinator = composerPresentation.coordinator,
                         uiStateHolder = composerPresentation.uiStateHolder,
                         onBaseHeightPxChanged = onBaseHeightPxChanged,

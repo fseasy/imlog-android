@@ -7,8 +7,6 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
@@ -26,7 +24,9 @@ import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
-import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ClassicComposerUiStateHolder
+import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.SimpleComposerUiStateHolder
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Conversation view model.
@@ -124,7 +124,7 @@ constructor(
           .also(::addCloseable)
 
   private val classicUiStateHolder by lazy {
-    ClassicComposerUiStateHolder(
+    SimpleComposerUiStateHolder(
         topicId = topicId,
         mediaPlaybackController = mediaPlaybackController,
         composerCoordinator = composerCoordinator,
@@ -144,7 +144,7 @@ constructor(
   //      }
   //      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ...)
   // 现在直接赋值
-  val composerPresentation = ComposerPresentation.Classic(composerCoordinator, classicUiStateHolder)
+  val composerPresentation = ComposerPresentation.Simple(composerCoordinator, classicUiStateHolder)
 
   val basicUiStateFlow =
       topicRepository

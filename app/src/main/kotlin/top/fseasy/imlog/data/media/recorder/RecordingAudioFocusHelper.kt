@@ -10,8 +10,8 @@ import android.media.AudioRecordingMonitor
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import java.util.concurrent.atomic.AtomicBoolean
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 关闭录音时的 Focus.
@@ -134,17 +134,25 @@ class RecordingAudioFocusHelper(context: Context) {
     }
     modeChangedListener = null
 
-    recordingCallback?.let { cb ->
-      val monitor = boundMonitor
-      if (monitor != null) {
-        // 防御：避免调用方先 release() 了 recorder 再调用 abandonFocus() 导致异常
-        runCatching { monitor.unregisterAudioRecordingCallback(cb) }
-      } else {
-        audioManager.unregisterAudioRecordingCallback(cb)
-      }
-    }
+    unregisterRecordingMonitor()
+  }
+
+  /**
+   * 在 mediaRecorder.stop() / release() 之前调用，避免停录瞬间收到回调触发 getPortId failed
+   *
+   * No exception will be thrown.
+   */
+  fun unregisterRecordingMonitor() = runCatching {
+    val cb = recordingCallback ?: return@runCatching
     recordingCallback = null
+    val monitor = boundMonitor
     boundMonitor = null
+    if (monitor != null) {
+      // 防御：避免调用方先 release() 了 recorder 再调用 abandonFocus() 导致异常
+      runCatching { monitor.unregisterAudioRecordingCallback(cb) }
+    } else {
+      audioManager.unregisterAudioRecordingCallback(cb)
+    }
   }
 
   private fun registerRecordingMonitor(recorder: AudioRecordingMonitor?) {

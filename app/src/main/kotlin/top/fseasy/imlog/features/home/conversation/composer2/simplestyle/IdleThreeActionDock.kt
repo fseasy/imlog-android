@@ -1,20 +1,21 @@
-package top.fseasy.imlog.features.home.conversation.composer2.classicstyle.inputbar
+package top.fseasy.imlog.features.home.conversation.composer2.simplestyle
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -32,9 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.ComposerHoldToRecordAction
-import top.fseasy.imlog.features.home.conversation.composer2.classicstyle.dropShadow
-import top.fseasy.imlog.features.home.conversation.composer2.holdToRecordGesture
+import top.fseasy.imlog.features.home.conversation.composer2.holdtorecord.holdToRecordGesture
 
 @Composable
 internal fun IdleThreeActionDock(
@@ -45,8 +45,18 @@ internal fun IdleThreeActionDock(
     modifier: Modifier = Modifier,
 ) {
   val colorScheme = MaterialTheme.colorScheme
+  val isDark = isSystemInDarkTheme()
   val sideShape = CircleShape
-  val micShape = RoundedCornerShape(26.dp)
+  val micShape = CircleShape
+
+  val subtleBorder =
+      BorderStroke(
+          width = 0.5.dp,
+          color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f),
+      )
+  // 浅色用纯白浮起，深色用高阶炭灰浮起
+  val sideBgColor = if (isDark) colorScheme.surfaceContainerHigh else colorScheme.surface
+  val shadowColor = Color.Black.copy(alpha = if (isDark) 0.25f else 0.08f)
 
   val plusRotateAngle by
       animateFloatAsState(
@@ -56,7 +66,7 @@ internal fun IdleThreeActionDock(
       )
   val plusBgColor by
       animateColorAsState(
-          targetValue = if (isAttachmentActive) colorScheme.inverseSurface else colorScheme.surface,
+          targetValue = if (isAttachmentActive) colorScheme.inverseSurface else sideBgColor,
           animationSpec = tween(durationMillis = 200),
           label = "IdlePlusBgColor",
       )
@@ -68,14 +78,12 @@ internal fun IdleThreeActionDock(
           label = "IdlePlusContentColor",
       )
 
-  val sideBorder = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.55f))
-
   Row(
-      modifier = modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+      modifier = modifier.fillMaxWidth().padding(bottom = 4.dp),
+      horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    // 1. 左侧：T（点击展开为全宽 InputBar）
+    // 1. 左侧：T
     Surface(
         onClick = onEnterTypingClick,
         modifier =
@@ -84,12 +92,12 @@ internal fun IdleThreeActionDock(
                     shape = sideShape,
                     blur = 10.dp,
                     offsetY = 3.dp,
-                    color = colorScheme.onSurface.copy(alpha = 0.06f),
+                    color = shadowColor,
                 ),
         shape = sideShape,
-        color = colorScheme.surface,
+        color = sideBgColor,
         contentColor = colorScheme.onSurface,
-        border = sideBorder,
+        border = subtleBorder,
     ) {
       Box(contentAlignment = Alignment.Center) {
         Text(
@@ -100,16 +108,18 @@ internal fun IdleThreeActionDock(
       }
     }
 
-    // 2. 中间 C 位：0ms 按住录音 + 上滑锁定
+    // 2. 中间：🎤（稍微拉长一点到 92.dp，比例更舒展）
     Surface(
         modifier =
-            Modifier.width(84.dp)
+            Modifier.width(92.dp)
                 .height(52.dp)
                 .dropShadow(
                     shape = micShape,
                     blur = 12.dp,
                     offsetY = 4.dp,
-                    color = colorScheme.primary.copy(alpha = 0.28f),
+                    color =
+                        if (isDark) Color.Black.copy(alpha = 0.28f)
+                        else colorScheme.primary.copy(alpha = 0.24f),
                 )
                 .holdToRecordGesture(
                     onHoldStart = {
@@ -135,7 +145,7 @@ internal fun IdleThreeActionDock(
       }
     }
 
-    // 3. 右侧：+（向上弹出附件胶囊）
+    // 3. 右侧：+
     Surface(
         onClick = onToggleAttachmentClick,
         modifier =
@@ -144,12 +154,12 @@ internal fun IdleThreeActionDock(
                     shape = sideShape,
                     blur = 10.dp,
                     offsetY = 3.dp,
-                    color = colorScheme.onSurface.copy(alpha = 0.06f),
+                    color = shadowColor,
                 ),
         shape = sideShape,
         color = plusBgColor,
         contentColor = plusContentColor,
-        border = if (isAttachmentActive) null else sideBorder,
+        border = if (isAttachmentActive) null else subtleBorder,
     ) {
       Box(contentAlignment = Alignment.Center) {
         Icon(

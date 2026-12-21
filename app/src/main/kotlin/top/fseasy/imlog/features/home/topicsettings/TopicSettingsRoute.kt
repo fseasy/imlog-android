@@ -141,6 +141,7 @@ fun TopicSettingsRoute(
                 onUpdateTopicDescription = viewModel::updateTopicDescription,
                 onSelectPresetAvatar = viewModel::selectPresetAvatar,
                 onPickAvatarFromGallery = launchGalleryPicker,
+                modifier = Modifier.padding(innerPadding),
             )
       }
     }
@@ -157,6 +158,7 @@ internal fun TopicSettingsBody(
     onUpdateTopicDescription: (String) -> Unit,
     onSelectPresetAvatar: (AvatarModel.Preset<TopicPresetAvatar>) -> Unit,
     onPickAvatarFromGallery: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
   var showAvatarPickerSheet by rememberSaveable { mutableStateOf(false) }
   var showEditNameDialog by rememberSaveable { mutableStateOf(false) }
@@ -168,7 +170,8 @@ internal fun TopicSettingsBody(
 
   Column(
       modifier =
-          Modifier.fillMaxSize()
+          modifier
+              .fillMaxSize()
               .verticalScroll(rememberScrollState())
               .padding(horizontal = 16.dp, vertical = 16.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),

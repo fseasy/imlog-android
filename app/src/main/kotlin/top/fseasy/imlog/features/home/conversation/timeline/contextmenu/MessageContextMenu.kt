@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.message.MessageContent
-import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.features.home.conversation.ContextMenuAction
 import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiModel
 import top.fseasy.imlog.features.home.conversation.timeline.card.BUBBLE_MAX_WIDTH_IN_DP
 import top.fseasy.imlog.features.home.conversation.timeline.card.TextMessageTypograph
@@ -34,7 +34,7 @@ import top.fseasy.imlog.ui.util.rememberPx
 @Composable
 fun MessageContextMenu(
     contextMenuState: ContextMenuState<TimelineMessageUiModel>,
-    onShowFullScreenTextSelection: (messageId: MessageId, text: String) -> Unit,
+    onContextMenuAction: (ContextMenuAction) -> Unit,
 ) {
   val clipboard = LocalClipboard.current
   val coroutineScope = rememberCoroutineScope()
@@ -70,11 +70,23 @@ fun MessageContextMenu(
                       (item.content as? MessageContent.Text)?.text ?: return@ContextMenuItem
                   val lineCount = textMessageContentLineCalculator(fullText)
                   if (lineCount > MIN_LINES_FOR_FULL_SCREEN_TEXT_SELECTION) {
-                    onShowFullScreenTextSelection(item.id, fullText)
+                    onContextMenuAction(
+                        ContextMenuAction.ShowFullScreenTextSelection(
+                            messageId = item.id,
+                            text = fullText,
+                        ),
+                    )
                   } else {
                     textSelectionBottomSheetPayload = fullText
                   }
                 },
+            ),
+            ContextMenuItem(
+                title = stringResource(R.string.term_quote),
+                iconVector = ImageVector.vectorResource(R.drawable.icon_format_quote_rounded_24),
+                isDestructive = false,
+                isApplicable = { true }, // applies all
+                onClick = { onContextMenuAction(ContextMenuAction.Quote(item.id)) },
             ),
         )
       },

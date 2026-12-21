@@ -6,15 +6,6 @@ import android.content.pm.PackageManager
 import android.media.MediaRecorder
 import android.os.Build
 import androidx.core.content.ContextCompat
-import java.io.File
-import java.io.IOException
-import kotlin.concurrent.atomics.AtomicBoolean
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.math.pow
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,12 +17,21 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.port.audio.AudioRecordCancelResult
 import top.fseasy.imlog.domain.port.audio.AudioRecordError
 import top.fseasy.imlog.domain.port.audio.AudioRecordException
 import top.fseasy.imlog.domain.port.audio.AudioRecordResult
 import top.fseasy.imlog.domain.port.audio.RecordingOsEvent
-import top.fseasy.imlog.domain.model.AppManagedPathModel
+import java.io.File
+import java.io.IOException
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.math.pow
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private class OsErrorState
 @OptIn(ExperimentalAtomicApi::class)
@@ -165,6 +165,8 @@ private constructor(
    * @return stop() 抛出的异常；null 表示成功
    */
   private fun stopAndReleaseResource(): AudioRecordException? {
+    // 需要先取消内部注册的监听，再去停止 recorder
+    audioFocusHelper.unregisterRecordingMonitor()
     return try {
       mediaRecorder.stop()
       null
@@ -189,12 +191,12 @@ private constructor(
 
     /** @throws AudioRecordException */
     suspend fun start(
-      context: Context,
-      scope: CoroutineScope,
-      destinationPath: AppManagedPathModel.Internal,
-      sampleInterval: Duration,
-      onSnapshot: (duration: Duration, pulse: Float) -> Unit,
-      onOsEvent: (event: RecordingOsEvent) -> Unit,
+        context: Context,
+        scope: CoroutineScope,
+        destinationPath: AppManagedPathModel.Internal,
+        sampleInterval: Duration,
+        onSnapshot: (duration: Duration, pulse: Float) -> Unit,
+        onOsEvent: (event: RecordingOsEvent) -> Unit,
     ): RecordingSession {
 
       /**
@@ -260,10 +262,11 @@ private constructor(
       } catch (e: Throwable) {
         // 必须包裹在 NonCancellable, 否则前面如果因为 CancellationException 异常到这里，下面的操作会直接失败！
         withContext(Dispatchers.IO + NonCancellable) {
-          // 需要先停掉 ticker, 再去 release recorder! 因为 ticker 里面会读 recorder 的状态！反过来容易卡死！
+          // 需要先停掉 ticker, 再取消监听(abandonFocus)，
+          // 最后再去 release recorder! 因为 ticker 里面会读 recorder 的状态！反过来容易卡死！
           startedSession?.abortTicker()
-          runCatching { preparedMediaRecorder?.release() }
           audioFocusHelper.abandonFocus() // 不会抛异常
+          runCatching { preparedMediaRecorder?.release() }
         }
         throw e
       }

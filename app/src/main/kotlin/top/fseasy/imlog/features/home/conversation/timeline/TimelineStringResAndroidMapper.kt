@@ -9,6 +9,10 @@ import top.fseasy.imlog.domain.model.mimeTypeToExtensionOrNull
 import top.fseasy.imlog.ui.commonmain.util.buildAttachmentFallbackDisplayName
 import top.fseasy.imlog.ui.mapper.toDefaultFileStemResId
 
+@Suppress("UnusedReceiverParameter")
+fun QuotedMessageUiModel.Deleted.toTextString(resources: Resources) =
+    resources.getString(R.string.term_deleted_quoted_message)
+
 fun QuotedMessageSenderUiModel.Other.toTextString(resources: Resources) =
     name.toTextString(resources)
 

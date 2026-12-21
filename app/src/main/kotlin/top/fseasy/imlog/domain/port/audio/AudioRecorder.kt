@@ -1,13 +1,16 @@
 package top.fseasy.imlog.domain.port.audio
 
-import kotlin.time.Duration
 import kotlinx.coroutines.flow.StateFlow
 import top.fseasy.imlog.domain.model.AppManagedPathModel
+import kotlin.time.Duration
 
 /**
  * 录音状态快照（纯 Kotlin，支持 Compose 跨平台）
  *
  * NOTE: we don't report the accumulated waveform in the snapshot.
+ *
+ * rule:
+ * - [status]: 代表真实的录音机状态——只有当录音机真的开始启动的时候，才设置为 Recording.
  */
 data class RecordingSnapshot(
     val status: Status = Status.Idle,
@@ -59,9 +62,9 @@ sealed interface AudioRecordResult {
   val filePath: AppManagedPathModel.Internal
 
   data class Success(
-    override val filePath: AppManagedPathModel.Internal,
-    val duration: Duration,
-    val amplitudes: FloatArray,
+      override val filePath: AppManagedPathModel.Internal,
+      val duration: Duration,
+      val amplitudes: FloatArray,
   ) : AudioRecordResult {
     override fun equals(other: Any?): Boolean {
       if (this === other) return true
@@ -85,8 +88,8 @@ sealed interface AudioRecordResult {
   }
 
   data class Failure(
-    override val filePath: AppManagedPathModel.Internal,
-    val error: AudioRecordError,
+      override val filePath: AppManagedPathModel.Internal,
+      val error: AudioRecordError,
   ) : AudioRecordResult
 }
 
@@ -118,8 +121,8 @@ interface AudioRecorder : AutoCloseable {
    * @throws AudioRecordException
    */
   suspend fun start(
-    destinationPath: AppManagedPathModel.Internal,
-    onOsEvent: (RecordingOsEvent) -> Unit,
+      destinationPath: AppManagedPathModel.Internal,
+      onOsEvent: (RecordingOsEvent) -> Unit,
   )
 
   /**
