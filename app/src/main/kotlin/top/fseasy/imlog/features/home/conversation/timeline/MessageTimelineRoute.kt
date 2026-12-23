@@ -9,17 +9,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,36 +28,44 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.features.home.conversation.ContextMenuAction
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
 import top.fseasy.imlog.features.home.conversation.OpenFileAction
 import top.fseasy.imlog.features.home.conversation.ShowFullScreenAction
-import top.fseasy.imlog.features.home.conversation.timeline.card.TimelineDefaults
-import top.fseasy.imlog.features.home.conversation.timeline.card.TimelineMessageItem
-import top.fseasy.imlog.features.home.conversation.timeline.card.VoiceDetailBottomSheet
 import top.fseasy.imlog.features.home.conversation.timeline.contextmenu.MessageContextMenu
+import top.fseasy.imlog.features.home.conversation.timeline.item.TimelineDefaults
+import top.fseasy.imlog.features.home.conversation.timeline.item.TimelineMessageItem
+import top.fseasy.imlog.features.home.conversation.timeline.item.VoiceDetailBottomSheet
 import top.fseasy.imlog.ui.components.contextmenu.rememberContextMenuState
 import top.fseasy.imlog.ui.components.overlaylayout.overlayRegisterViewport
+
+private const val COMPOSER_GAP_DP = 8
+private const val FIRST_HEADER_TOP_DP = 4
+private const val DATE_GROUP_GAP_DP = 24
+private const val TIME_GROUP_GAP_DP = 18
+private const val HEADER_TO_CONTENT_GAP_DP = 6
+private const val SAME_GROUP_MESSAGE_SPACING_DP = 10
 
 @Composable
 fun MessageTimelineRoute(
     topicId: TopicId,
     userId: UserId,
-    composerBaseHeightPx: Int,
+    composerPadding: PaddingValues,
     onTapEmptyArea: () -> Unit,
     onDragList: () -> Unit,
     onContextMenuAction: (ContextMenuAction) -> Unit,
@@ -82,7 +87,7 @@ fun MessageTimelineRoute(
   TimelineContent(
       pagedItems = lazyPagingMessages,
       topicKey = topicId.value,
-      composerBaseHeightPx = composerBaseHeightPx,
+      composerPadding = composerPadding,
       onTapEmptyArea = onTapEmptyArea,
       onDragList = onDragList,
       mediaPlaybackUiBridge = mediaPlaybackUiBridge,
@@ -98,7 +103,7 @@ fun MessageTimelineRoute(
 @Composable
 fun TimelineContent(
     pagedItems: LazyPagingItems<TimelineItemUiModel>,
-    composerBaseHeightPx: Int,
+    composerPadding: PaddingValues,
     onTapEmptyArea: () -> Unit,
     onDragList: () -> Unit,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
@@ -111,8 +116,22 @@ fun TimelineContent(
     onTagClick: (String) -> Unit = {},
 ) {
   val messageListState = rememberLazyListState()
+  // 只保存详情种类和 ID。旋转后用 Paging 的当前快照恢复，避免把长文本塞进 Bundle。
+  var detailId by rememberSaveable(topicKey) { mutableStateOf<String?>(null) }
+  var detailKind by rememberSaveable(topicKey) { mutableStateOf(DetailKind.Voice) }
+  var fallback by remember(topicKey) { mutableStateOf<TimelineMessageUiModel?>(null) }
+  val readerOpen by rememberUpdatedState(detailKind == DetailKind.Text && detailId != null)
+
+  fun openDetail(kind: DetailKind, message: TimelineMessageUiModel) {
+    onTapEmptyArea()
+    fallback = message
+    detailKind = kind
+    detailId = message.id.value
+  }
+
   val coroutineScope = rememberCoroutineScope()
 
+  val currentOnTapEmptyArea by rememberUpdatedState(onTapEmptyArea)
   val currentOnDragList by rememberUpdatedState(onDragList)
   LaunchedEffect(messageListState) {
     messageListState.interactionSource.interactions.collect { interaction ->
@@ -140,7 +159,7 @@ fun TimelineContent(
             lastSeenMessageKey = latestItem.key
             val isViewingHistory = messageListState.firstVisibleItemIndex >= 2
             val isOwnMessage = latestItem.message.sender.isOwn()
-            if (isOwnMessage || !isViewingHistory) {
+            if (!readerOpen && (isOwnMessage || !isViewingHistory)) {
               if (messageListState.firstVisibleItemIndex >= 6) {
                 messageListState.scrollToItem(0)
               } else {
@@ -156,53 +175,38 @@ fun TimelineContent(
 
   val contextMenuState = rememberContextMenuState<TimelineMessageUiModel>()
 
-  // 语音详情 Bottom Sheet 状态：存 messageId + 快照兜底，支持 ASR 流式更新时 Sheet 实时刷新
-  var activeVoiceMessageIdRaw by rememberSaveable(topicKey) { mutableStateOf<String?>(null) }
-  var voiceSheetFallback by remember(topicKey) { mutableStateOf<TimelineMessageUiModel?>(null) }
-  val activeVoiceMessage = activeVoiceMessageIdRaw?.let { targetId ->
-    pagedItems.itemSnapshotList.items
-        .firstOrNull {
-          it is TimelineItemUiModel.MessageItem && it.message.id.value == targetId
-        }
-        ?.let { (it as TimelineItemUiModel.MessageItem).message }
-        ?: voiceSheetFallback?.takeIf { it.id.value == targetId }
-  }
-
   val onJumpToQuotedMessage: (MessageId) -> Unit = { targetMessageId ->
+    val snapshot = pagedItems.itemSnapshotList
     val snapshotIndex =
-        pagedItems.itemSnapshotList.items.indexOfFirst {
+        snapshot.items.indexOfFirst {
           it is TimelineItemUiModel.MessageItem && it.message.id == targetMessageId
         }
     if (snapshotIndex >= 0) {
       coroutineScope.launch {
         // +1 补偿索引 0 的 BOTTOM_IME_INSET_SPACER
-        messageListState.animateScrollToItem(snapshotIndex + 1)
+        messageListState.animateScrollToItem(snapshot.placeholdersBefore + snapshotIndex + 1)
       }
     }
   }
 
-  val density = LocalDensity.current
-  val imeInsets = WindowInsets.ime
-  val isAtBottom by remember { derivedStateOf { messageListState.firstVisibleItemIndex <= 1 } }
-  LaunchedEffect(Unit) {
-    snapshotFlow { imeInsets.getBottom(density) }
-        .collect { height ->
-          if (height > 0 && isAtBottom) {
-            messageListState.scrollToItem(0, 0)
-          }
-        }
-  }
+  //  val density = LocalDensity.current
+  //  val imeInsets = WindowInsets.ime
+  //  val isAtBottom by remember { derivedStateOf { messageListState.firstVisibleItemIndex <= 1 } }
+  //  LaunchedEffect(imeInsets, density, messageListState) {
+  //    snapshotFlow { imeInsets.getBottom(density) }
+  //        .collect { height ->
+  //          if (height > 0 && isAtBottom && !readerOpen) {
+  //            messageListState.scrollToItem(0, 0)
+  //          }
+  //        }
+  //  }
 
   Box(
       modifier =
           modifier
               .fillMaxSize()
-              .statusBarsPadding()
               .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { onTapEmptyArea() },
-                    onLongPress = {},
-                )
+                detectTapGestures(onTap = { currentOnTapEmptyArea() }, onLongPress = {})
               }
               .overlayRegisterViewport(),
   ) {
@@ -210,53 +214,49 @@ fun TimelineContent(
         modifier = Modifier.fillMaxSize(),
         state = messageListState,
         reverseLayout = true,
-        contentPadding = PaddingValues(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(TimelineDefaults.SameGroupMessageSpacing),
+        // TOP -> make sure ure it lays in top when few messages
+        verticalArrangement = Arrangement.Top,
+        contentPadding = PaddingValues(vertical = TimelineDefaults.LIST_EDGE_PADDING_DP.dp),
     ) {
       item(key = "BOTTOM_IME_INSET_SPACER") {
         Spacer(
-            modifier =
-                Modifier.fillMaxWidth().layout { measurable, constraints ->
-                  val totalSpacerHeight = composerBaseHeightPx
-                  val placeable =
-                      measurable.measure(
-                          constraints.copy(
-                              minHeight = totalSpacerHeight,
-                              maxHeight = totalSpacerHeight,
-                          ),
-                      )
-                  layout(placeable.width, placeable.height) {
-                    placeable.place(0, 0)
-                  }
-                },
+            modifier = Modifier.fillMaxWidth().padding(composerPadding).height(COMPOSER_GAP_DP.dp),
         )
       }
 
-      items(pagedItems.itemCount, key = pagedItems.itemKey { it.key }) { index ->
-        when (val item = pagedItems[index]) {
+      items(
+          count = pagedItems.itemCount,
+          key = pagedItems.itemKey { it.key },
+          contentType =
+              pagedItems.itemContentType { item ->
+                when (item) {
+                  is TimelineItemUiModel.TimeGroupHeader -> item::class
+                  is TimelineItemUiModel.MessageItem -> item.message.content::class
+                }
+              },
+      ) { index ->
+        val item = pagedItems[index] ?: return@items
+        // 倒序下屏幕上方是 index + 1。peek 仅读当前快照，不为计算间距触发翻页。
+        val older = if (index + 1 < pagedItems.itemCount) pagedItems.peek(index + 1) else null
+        val spacing = Modifier.padding(top = gapAbove(item, older))
+        when (item) {
           is TimelineItemUiModel.TimeGroupHeader -> {
             TimelineTimeGroupHeader(
                 timestampMs = item.timestampMs,
                 showDate = item.showDate,
-                modifier =
-                    Modifier.padding(
-                        top = if (index == pagedItems.itemCount - 1) 4.dp else 16.dp,
-                    ),
+                modifier = spacing,
             )
           }
-
           is TimelineItemUiModel.MessageItem -> {
             val threadId = item.message.threadId
             TimelineMessageItem(
                 messageItem = item.message,
+                modifier = spacing,
+                onReadFullText = { openDetail(DetailKind.Text, item.message) },
                 mediaPlaybackUiBridge = mediaPlaybackUiBridge,
                 onShowFullScreenMessage = onShowFullScreenMessage,
                 onOpenFile = onOpenFile,
-                onOpenVoiceDetail = { clickedMessage ->
-                  onTapEmptyArea()
-                  voiceSheetFallback = clickedMessage
-                  activeVoiceMessageIdRaw = clickedMessage.id.value
-                },
+                onOpenVoiceDetail = { openDetail(DetailKind.Voice, it) },
                 onShowContextMenu = { position ->
                   contextMenuState.show(item.message, position)
                 },
@@ -265,33 +265,95 @@ fun TimelineContent(
                 onOpenThread = if (threadId != null) ({ onOpenThread(threadId) }) else null,
             )
           }
-
-          null -> Unit
         }
       }
     }
 
-    val composerBaseHeightDp = with(density) { composerBaseHeightPx.toDp() }
     AnimatedVisibility(
         visible = isListEmpty,
         enter = fadeIn(),
         exit = fadeOut(),
-        modifier = Modifier.align(Alignment.Center).padding(bottom = composerBaseHeightDp),
+        modifier = Modifier.align(Alignment.Center).padding(composerPadding),
     ) {
       EmptyTimelinePlaceholder()
     }
   }
 
-  MessageContextMenu(
-      contextMenuState = contextMenuState,
-      onContextMenuAction = onContextMenuAction,
-  )
+  MessageContextMenu(contextMenuState = contextMenuState, onContextMenuAction = onContextMenuAction)
 
-  if (activeVoiceMessage != null) {
-    VoiceDetailBottomSheet(
-        message = activeVoiceMessage,
+  detailId?.let { id ->
+    TimelineDetailHost(
+        id = id,
+        kind = detailKind,
+        pagedItems = pagedItems,
+        fallback = fallback,
         mediaPlaybackUiBridge = mediaPlaybackUiBridge,
-        onDismiss = { activeVoiceMessageIdRaw = null },
+        dismiss = {
+          detailId = null
+          fallback = null
+        },
     )
   }
 }
+
+@Composable
+private fun TimelineDetailHost(
+    id: String,
+    kind: DetailKind,
+    pagedItems: LazyPagingItems<TimelineItemUiModel>,
+    fallback: TimelineMessageUiModel?,
+    mediaPlaybackUiBridge: MediaPlaybackUiBridge,
+    dismiss: () -> Unit,
+) {
+  // 语音详情优先使用最新快照，支持 ASR 流式刷新。翻页暂时移出窗口时使用打开时的消息。
+  val message =
+      (pagedItems.itemSnapshotList.items.firstOrNull {
+            it is TimelineItemUiModel.MessageItem && it.message.id.value == id
+          } as? TimelineItemUiModel.MessageItem)
+          ?.message ?: fallback?.takeIf { it.id.value == id }
+  if (message != null) {
+    when (kind) {
+      DetailKind.Text -> {
+        val original =
+            (message.content as? MessageContent.Text)?.text
+                ?: (message.note as? TimelineContentNoteUiModel.Caption)?.text
+        if (original != null) {
+          TimelineTextReader(text = original, createdAt = message.createdAt, onDismiss = dismiss)
+        } else {
+          LaunchedEffect(id) { dismiss() }
+        }
+      }
+      DetailKind.Voice ->
+          VoiceDetailBottomSheet(
+              message = message,
+              mediaPlaybackUiBridge = mediaPlaybackUiBridge,
+              onDismiss = dismiss,
+          )
+    }
+  } else if (pagedItems.loadState.refresh is LoadState.NotLoading) {
+    // 进程重建后若原消息没有重新加载，解除阅读态，避免后续消息不再自动定位。
+    LaunchedEffect(id) { dismiss() }
+  }
+}
+
+private enum class DetailKind {
+  Text,
+  Voice,
+}
+
+/** DESC + reverseLayout 下，older 是屏幕上方的邻居。每个 item 只负责自己上方的间距。 */
+private fun gapAbove(item: TimelineItemUiModel, older: TimelineItemUiModel?): Dp =
+    when (item) {
+      is TimelineItemUiModel.TimeGroupHeader ->
+          when {
+            older == null -> FIRST_HEADER_TOP_DP.dp
+            item.showDate -> DATE_GROUP_GAP_DP.dp
+            else -> TIME_GROUP_GAP_DP.dp
+          }
+      is TimelineItemUiModel.MessageItem ->
+          when (older) {
+            is TimelineItemUiModel.TimeGroupHeader -> HEADER_TO_CONTENT_GAP_DP.dp
+            is TimelineItemUiModel.MessageItem -> SAME_GROUP_MESSAGE_SPACING_DP.dp
+            null -> 0.dp
+          }
+    }

@@ -9,46 +9,32 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import top.fseasy.imlog.features.home.conversation.timeline.card.TimelineDefaults
+import top.fseasy.imlog.features.home.conversation.timeline.item.TimelineDefaults
+import top.fseasy.imlog.features.home.conversation.timeline.item.TimelineTypography
 import top.fseasy.imlog.ui.commonmain.util.LocalImTimeFormatter
 import kotlin.time.Instant
 
+private const val HEADER_LABEL_GAP_DP = 8
+private const val TIME_ALPHA = 0.84f
+
 @Composable
-fun TimelineTimeGroupHeader(
-    timestampMs: Long,
-    showDate: Boolean,
-    modifier: Modifier = Modifier,
-) {
-  val timeFormatter = LocalImTimeFormatter.current
+fun TimelineTimeGroupHeader(timestampMs: Long, showDate: Boolean, modifier: Modifier = Modifier) {
+  val formatter = LocalImTimeFormatter.current
   val instant = Instant.fromEpochMilliseconds(timestampMs)
-  val dayText = if (showDate) timeFormatter.formatImDay(instant) else null
-  val timeText = timeFormatter.formatMessageTime(instant)
-
+  val color = MaterialTheme.colorScheme.onSurfaceVariant
   Row(
-      modifier =
-          modifier.fillMaxWidth().padding(horizontal = TimelineDefaults.HorizontalStartPadding),
+      modifier = modifier.fillMaxWidth().padding(horizontal = TimelineDefaults.PAGE_INSET_DP.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      horizontalArrangement = Arrangement.spacedBy(HEADER_LABEL_GAP_DP.dp),
   ) {
-    if (dayText != null) {
-      Text(
-          text = dayText,
-          style =
-              MaterialTheme.typography.labelMedium.copy(
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Medium,
-              ),
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+    if (showDate) {
+      Text(text = formatter.formatImDay(instant), style = TimelineTypography.Meta, color = color)
     }
-
     Text(
-        text = timeText,
-        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+        text = formatter.formatMessageTime(instant),
+        style = TimelineTypography.Time,
+        color = color.copy(alpha = TIME_ALPHA),
     )
   }
 }

@@ -22,6 +22,7 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import top.fseasy.imlog.domain.port.audio.AudioRecordError
+import top.fseasy.imlog.features.home.conversation.ComposerOccupiedSpace
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.holdtorecord.GestureEvaluation
 import top.fseasy.imlog.features.home.conversation.composer2.holdtorecord.HoldToRecordGestureTarget
@@ -38,7 +39,7 @@ fun SimpleComposer(
     coordinator: ComposerCoordinator,
     uiStateHolder: SimpleComposerUiStateHolder,
     modifier: Modifier = Modifier,
-    onBaseHeightPxChanged: (Int) -> Unit = {},
+    composerOccupiedSpace: ComposerOccupiedSpace,
 ) {
   val dockState by uiStateHolder.dockUiState.collectAsStateWithLifecycle()
 
@@ -108,7 +109,7 @@ fun SimpleComposer(
       onTextFieldFocusChanged = uiStateHolder::onTextFieldFocusChanged,
       onComposerBarAction = onComposerBarAction,
       onAttachmentPanelAction = onAttachmentPanelAction,
-      onBaseHeightPxChanged = onBaseHeightPxChanged,
+      composerOccupiedSpace = composerOccupiedSpace,
       onDismissAttachmentMenu = uiStateHolder::dismissAttachmentPanel,
       modifier = modifier,
   )
@@ -132,8 +133,8 @@ private fun SimpleComposerContent(
     onComposerBarAction: (ComposerBarAction) -> Unit,
     onAttachmentPanelAction: (ComposerAttachmentPanelAction) -> Unit,
     onDismissAttachmentMenu: () -> Unit,
+    composerOccupiedSpace: ComposerOccupiedSpace,
     modifier: Modifier = Modifier,
-    onBaseHeightPxChanged: (Int) -> Unit = {},
 ) {
   val haptic = LocalHapticFeedback.current
   val density = LocalDensity.current
@@ -215,15 +216,14 @@ private fun SimpleComposerContent(
     }
   }
 
-  var dockHeightPx by remember { mutableIntStateOf(0) }
   val isAttachmentActive =
       (dockState as? ComposerDockState.Ready)?.activePanel?.isAttachmentActive() == true
 
   Box(modifier = modifier.fillMaxSize()) {
-    // 1. + 向上弹出的附件菜单与点击空白遮罩（padding 不计入 onBaseHeightPxChanged，列表不会跳动）
+    // 1. + 向上弹出的附件菜单与点击空白遮罩
     AttachmentFloatingMenuOverlay(
         visible = isAttachmentActive,
-        dockBottomPadding = with(density) { dockHeightPx.toDp() },
+        dockPadding = composerOccupiedSpace,
         onDismiss = {
           if (isAttachmentActive) onComposerBarAction(ComposerBarAction.ToggleAttachment)
         },
@@ -248,8 +248,7 @@ private fun SimpleComposerContent(
         onHoldToRecordAction = onHoldToRecordAction,
         modifier =
             Modifier.align(Alignment.BottomCenter).onSizeChanged {
-              dockHeightPx = it.height
-              onBaseHeightPxChanged(it.height)
+              composerOccupiedSpace.updateHeightPx(it.height)
             },
     )
 

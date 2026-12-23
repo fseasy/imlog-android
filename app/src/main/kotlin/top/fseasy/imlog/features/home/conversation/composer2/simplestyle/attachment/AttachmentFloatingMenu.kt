@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -39,7 +40,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.data.mapper.toUriStr
@@ -52,7 +52,7 @@ import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.dropSha
 @Composable
 fun AttachmentFloatingMenuOverlay(
     visible: Boolean,
-    dockBottomPadding: Dp,
+    dockPadding: PaddingValues,
     onDismiss: () -> Unit,
     onSendAttachments: (uriStrs: List<UriStr>, hint: AttachmentHint) -> Unit,
     modifier: Modifier = Modifier,
@@ -137,7 +137,8 @@ fun AttachmentFloatingMenuOverlay(
                 ),
         modifier =
             Modifier.align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = dockBottomPadding + 8.dp),
+                .padding(end = 16.dp, bottom = 8.dp)
+                .padding(dockPadding),
     ) {
       Column(
           horizontalAlignment = Alignment.End,

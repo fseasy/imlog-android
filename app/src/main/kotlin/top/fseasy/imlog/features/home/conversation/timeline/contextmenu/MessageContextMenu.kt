@@ -23,8 +23,8 @@ import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.features.home.conversation.ContextMenuAction
 import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiModel
-import top.fseasy.imlog.features.home.conversation.timeline.card.BUBBLE_MAX_WIDTH_IN_DP
-import top.fseasy.imlog.features.home.conversation.timeline.card.TextMessageTypograph
+import top.fseasy.imlog.features.home.conversation.timeline.item.BUBBLE_MAX_WIDTH_IN_DP
+import top.fseasy.imlog.features.home.conversation.timeline.item.TextMessageTypograph
 import top.fseasy.imlog.ui.components.contextmenu.ContextMenuItem
 import top.fseasy.imlog.ui.components.contextmenu.ContextMenuState
 import top.fseasy.imlog.ui.components.contextmenu.VerticalContextMenu

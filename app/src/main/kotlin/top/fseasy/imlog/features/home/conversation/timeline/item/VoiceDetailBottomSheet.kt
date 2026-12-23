@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.timeline.card
+package top.fseasy.imlog.features.home.conversation.timeline.item
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,11 +11,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.Close
@@ -61,6 +65,30 @@ import top.fseasy.imlog.ui.components.waveform.rememberProgressProvider
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+private const val HORIZONTAL_INSET_DP = 20
+private const val BOTTOM_INSET_DP = 24
+private const val CAPTION_LINES = 2
+private const val FILENAME_MAX_HEIGHT_DP = 96
+private const val TITLE_GAP_DP = 20
+private const val BAR_WIDTH_DP = 2.5f
+private const val WAVE_HEIGHT_DP = 48
+private const val CONTROLS_TOP_GAP_DP = 16
+private const val CONTROL_BUTTON_GAP_DP = 12
+private const val SEEK_SECONDS = 10
+private const val PLAY_SIZE_DP = 54
+private const val ICON_SIZE_DP = 28
+private const val SPEED_INSET_DP = 10
+private const val SPEED_VERTICAL_INSET_DP = 8
+private const val ASR_GAP_DP = 22
+private const val STROKE_DP = 1.8f
+private const val ARROW_TOP_DP = 2
+private const val ARROW_WING_DP = 4
+private const val ARROW_HALF_DP = 3
+private const val ARROW_OFFSET_DP = 0.5f
+private const val SEEK_FONT_SP = 10
+private const val SEEK_TEXT_INSET_DP = 1
+private const val SPEED_CORNER_DP = 10
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoiceDetailBottomSheet(
@@ -76,18 +104,13 @@ fun VoiceDetailBottomSheet(
   val resources = LocalResources.current
   val timeFormatter = LocalImTimeFormatter.current
 
-  val captionText = (message.note as? TimelineContentNoteUiModel.Caption)?.text
-  val headerTitle =
-      when {
-        !captionText.isNullOrBlank() -> captionText
-        playable is MessageContent.Audio ->
-            playable.displayFilename.toTextString(
-                messageType = playable.type,
-                mimeType = playable.mimeType,
-                resources = resources,
-            )
-        else -> stringResource(R.string.term_voice_detail_title)
+  val captionText =
+      (message.note as? TimelineContentNoteUiModel.Caption)?.text?.takeIf { it.isNotBlank() }
+  val filename =
+      (playable as? MessageContent.Audio)?.let {
+        it.displayFilename.toTextString(it.type, it.mimeType, resources)
       }
+  val headerTitle = captionText ?: filename ?: stringResource(R.string.term_voice_detail_title)
   val headerTime =
       "${timeFormatter.formatImDay(message.createdAt)}  ${timeFormatter.formatMessageTime(message.createdAt)}"
 
@@ -130,33 +153,53 @@ fun VoiceDetailBottomSheet(
           modifier =
               Modifier.fillMaxWidth()
                   .navigationBarsPadding()
-                  .padding(horizontal = 20.dp)
-                  .padding(bottom = 24.dp),
+                  .padding(horizontal = HORIZONTAL_INSET_DP.dp)
+                  .padding(bottom = BOTTOM_INSET_DP.dp),
       ) {
         // 1. 头部：标题 + 时间 + 关闭按钮
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
           Column(
               modifier = Modifier.weight(1f),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
+              verticalArrangement = Arrangement.spacedBy(TimelineDefaults.RELATED_TEXT_GAP_DP.dp),
           ) {
-            Text(
-                text = headerTitle,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // 备注优先作为标题。音频的完整文件名始终可查、可选择，不把长文件名塞回列表。
+            if (captionText != null || filename == null) {
+              Text(
+                  text = headerTitle,
+                  style = TimelineTypography.Caption.copy(fontWeight = FontWeight.Medium),
+                  color = MaterialTheme.colorScheme.onSurface,
+                  maxLines = CAPTION_LINES,
+                  overflow = TextOverflow.Ellipsis,
+              )
+            }
+            if (filename != null) {
+              SelectionContainer(
+                  modifier =
+                      Modifier.heightIn(max = FILENAME_MAX_HEIGHT_DP.dp)
+                          .verticalScroll(rememberScrollState()),
+              ) {
+                Text(
+                    text = filename,
+                    style =
+                        if (captionText == null) TimelineTypography.Caption
+                        else TimelineTypography.Secondary,
+                    color =
+                        if (captionText == null) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
             Text(
                 text = headerTime,
-                style = MaterialTheme.typography.bodySmall,
+                style = TimelineTypography.Time,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
 
-          IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+          IconButton(
+              onClick = onDismiss,
+              modifier = Modifier.size(TimelineDefaults.TOUCH_SIZE_DP.dp),
+          ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(R.string.term_close),
@@ -165,7 +208,7 @@ fun VoiceDetailBottomSheet(
           }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(TITLE_GAP_DP.dp))
 
         // 2. 可精拖进度波形 + 双侧时间
         val progressProvider =
@@ -180,18 +223,18 @@ fun VoiceDetailBottomSheet(
             onSeek = { ratio -> mediaPlaybackUiBridge.onSeek(playTarget, ratio) },
             interactive = true,
             stretchToFit = true,
-            barWidth = 2.5.dp,
-            barGap = 2.dp,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            barWidth = BAR_WIDTH_DP.dp,
+            barGap = WAVE_BAR_GAP_DP.dp,
+            modifier = Modifier.fillMaxWidth().height(WAVE_HEIGHT_DP.dp),
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(TimelineDefaults.BLOCK_GAP_DP.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-          val durationStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp)
+          val durationStyle = TimelineTypography.Detail
           LiveDurationText(
               durationProvider = playPositionProvider,
               style = durationStyle,
@@ -204,24 +247,24 @@ fun VoiceDetailBottomSheet(
           )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(CONTROLS_TOP_GAP_DP.dp))
 
         // 3. 播放控制栏：快退10s | 主播放按钮 | 快进10s | 倍速
         Box(modifier = Modifier.fillMaxWidth()) {
           Row(
               modifier = Modifier.align(Alignment.Center),
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(24.dp),
+              horizontalArrangement = Arrangement.spacedBy(CONTROL_BUTTON_GAP_DP.dp),
           ) {
             SeekStepButton(
                 isForward = false,
                 contentDescription = stringResource(R.string.term_media_rewind_10s),
-                onClick = { seekByDelta((-10).seconds) },
+                onClick = { seekByDelta((-SEEK_SECONDS).seconds) },
             )
 
             Box(
                 modifier =
-                    Modifier.size(54.dp)
+                    Modifier.size(PLAY_SIZE_DP.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
                         .clickable(role = Role.Button) {
@@ -241,14 +284,14 @@ fun VoiceDetailBottomSheet(
                           if (isPlaying) R.string.term_media_pause else R.string.term_media_play,
                       ),
                   tint = MaterialTheme.colorScheme.onPrimary,
-                  modifier = Modifier.size(28.dp),
+                  modifier = Modifier.size(ICON_SIZE_DP.dp),
               )
             }
 
             SeekStepButton(
                 isForward = true,
                 contentDescription = stringResource(R.string.term_media_forward_10s),
-                onClick = { seekByDelta(10.seconds) },
+                onClick = { seekByDelta(SEEK_SECONDS.seconds) },
             )
           }
 
@@ -262,17 +305,20 @@ fun VoiceDetailBottomSheet(
           Box(
               modifier =
                   Modifier.align(Alignment.CenterEnd)
-                      .clip(RoundedCornerShape(10.dp))
+                      .clip(RoundedCornerShape(SPEED_CORNER_DP.dp))
                       .semantics { contentDescription = speedDesc }
                       .clickable(role = Role.Button) {
                         mediaPlaybackUiBridge.onCycleSpeed(playTarget)
                       }
-                      .padding(horizontal = 10.dp, vertical = 8.dp),
+                      .padding(
+                          horizontal = SPEED_INSET_DP.dp,
+                          vertical = SPEED_VERTICAL_INSET_DP.dp,
+                      ),
               contentAlignment = Alignment.Center,
           ) {
             Text(
                 text = speedText,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = TimelineTypography.Meta,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
@@ -280,7 +326,7 @@ fun VoiceDetailBottomSheet(
 
         // 4. 预留 ASR 槽位（当前未传时为零间距、不占高度）
         if (asrSection != null) {
-          Spacer(modifier = Modifier.height(22.dp))
+          Spacer(modifier = Modifier.height(ASR_GAP_DP.dp))
           asrSection(seekToPosition)
         }
       }
@@ -289,22 +335,18 @@ fun VoiceDetailBottomSheet(
 }
 
 @Composable
-private fun SeekStepButton(
-    isForward: Boolean,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
+private fun SeekStepButton(isForward: Boolean, contentDescription: String, onClick: () -> Unit) {
   val iconColor = MaterialTheme.colorScheme.onSurfaceVariant
   Box(
       modifier =
-          Modifier.size(44.dp)
+          Modifier.size(TimelineDefaults.TOUCH_SIZE_DP.dp)
               .clip(CircleShape)
               .semantics { this.contentDescription = contentDescription }
               .clickable(role = Role.Button, onClick = onClick),
       contentAlignment = Alignment.Center,
   ) {
-    Canvas(modifier = Modifier.size(28.dp)) {
-      val stroke = 1.8.dp.toPx()
+    Canvas(modifier = Modifier.size(ICON_SIZE_DP.dp)) {
+      val stroke = STROKE_DP.dp.toPx()
       val inset = stroke
       val arcSize = size.width - inset * 2
       drawArc(
@@ -317,13 +359,13 @@ private fun SeekStepButton(
           style = Stroke(width = stroke, cap = StrokeCap.Round),
       )
       val tipX = if (isForward) size.width * 0.72f else size.width * 0.28f
-      val tipY = inset + 2.dp.toPx()
+      val tipY = inset + ARROW_TOP_DP.dp.toPx()
       val dir = if (isForward) 1f else -1f
       val arrow =
           Path().apply {
-            moveTo(tipX - 4.dp.toPx() * dir, tipY - 3.dp.toPx())
-            lineTo(tipX, tipY + 0.5.dp.toPx())
-            lineTo(tipX - 4.5.dp.toPx() * dir, tipY + 3.dp.toPx())
+            moveTo(tipX - ARROW_WING_DP.dp.toPx() * dir, tipY - ARROW_HALF_DP.dp.toPx())
+            lineTo(tipX, tipY + ARROW_OFFSET_DP.dp.toPx())
+            lineTo(tipX - ARROW_WING_DP.dp.toPx() * dir, tipY + ARROW_HALF_DP.dp.toPx())
           }
       drawPath(
           path = arrow,
@@ -332,14 +374,14 @@ private fun SeekStepButton(
       )
     }
     Text(
-        text = "10",
+        text = SEEK_SECONDS.toString(),
         style =
-            MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
+            TimelineTypography.Detail.copy(
+                fontSize = SEEK_FONT_SP.sp,
                 fontWeight = FontWeight.Bold,
             ),
         color = iconColor,
-        modifier = Modifier.padding(top = 1.dp),
+        modifier = Modifier.padding(top = SEEK_TEXT_INSET_DP.dp),
     )
   }
 }

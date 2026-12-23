@@ -1,7 +1,8 @@
 package top.fseasy.imlog.features.home.conversation
 
-import android.annotation.SuppressLint
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
@@ -19,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,12 +27,10 @@ import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
@@ -221,11 +219,11 @@ fun ConversationRoute(
               topicName = topicName,
               onNavigateBack = onNavigateBack, // 直接使用路由返回的 onNavigateBack
               onSettingsClick = onSettingsClick,
-              timelineSection = { modifier, composerBaseHeightPx ->
+              timelineSection = { modifier, composerPadding ->
                 MessageTimelineRoute(
                     topicId = topicId,
                     userId = userId,
-                    composerBaseHeightPx = composerBaseHeightPx,
+                    composerPadding = composerPadding,
                     onTapEmptyArea = handleComposerDismiss,
                     onDragList = handleComposerDismiss,
                     onContextMenuAction = onContextMenuAction,
@@ -235,13 +233,13 @@ fun ConversationRoute(
                     modifier = modifier,
                 )
               },
-              composerSection = { onBaseHeightPxChanged ->
+              composerSection = { composerOccupiedSpace ->
                 when (composerPresentation) {
                   is ComposerPresentation.Simple -> {
                     SimpleComposer(
                         coordinator = composerPresentation.coordinator,
                         uiStateHolder = composerPresentation.uiStateHolder,
-                        onBaseHeightPxChanged = onBaseHeightPxChanged,
+                        composerOccupiedSpace = composerOccupiedSpace,
                     )
                   }
                 }
@@ -258,25 +256,18 @@ fun ConversationRoute(
   }
 }
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 private fun ConversationContent(
     topicId: TopicId,
     topicName: String?,
     onNavigateBack: () -> Unit,
     onSettingsClick: (TopicId) -> Unit,
-    timelineSection: @Composable (modifier: Modifier, composerBaseHeightPx: Int) -> Unit,
-    composerSection: @Composable (onBaseHeightChanged: (Int) -> Unit) -> Unit,
+    timelineSection: @Composable (modifier: Modifier, composerPadding: PaddingValues) -> Unit,
+    composerSection: @Composable (composerOccupiedSpace: ComposerOccupiedSpace) -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
 ) {
-
-  // 记录输入栏本身的真实高度（不包含键盘）. 初始时用预设高度，防止跳变
-  val density = LocalDensity.current
-  val initialComposerBaseHeightPx =
-      with(density) { COMPOSER_MIN_ACTION_HEIGHT_IN_DP.dp.toPx().toInt() }
-  var composerBaseHeightPx by remember { mutableIntStateOf(initialComposerBaseHeightPx) }
-
+  val composerOccupiedSpace = rememberComposerOccupiedSpace()
   // For timeline
   Scaffold(
       topBar = {
@@ -304,17 +295,15 @@ private fun ConversationContent(
       },
       snackbarHost = { SnackbarHost(snackbarHostState) },
       modifier = modifier.fillMaxSize(),
-  ) {
-    // 1. 列表铺满整个空间，完全不再做 layout 压缩裁切！
+  ) { innerPadding ->
+    // 1. 列表铺满整个空间，完全不再做 layout 压缩裁切！但是 padding top, 免得最旧的消息被 top bar 挡住。
     timelineSection(
-        Modifier.fillMaxSize(),
-        composerBaseHeightPx,
+        Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding()),
+        composerOccupiedSpace,
     )
   }
   // 2. Composer part, now it's totally a full-screen overlay (to support internal e2e overlay)
-  composerSection { baseHeight ->
-    composerBaseHeightPx = baseHeight
-  }
+  composerSection(composerOccupiedSpace)
 }
 
 private const val COMPOSER_MIN_ACTION_HEIGHT_IN_DP = 60

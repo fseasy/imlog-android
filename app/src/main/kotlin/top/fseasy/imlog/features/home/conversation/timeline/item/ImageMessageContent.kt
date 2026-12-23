@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.timeline.card
+package top.fseasy.imlog.features.home.conversation.timeline.item
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -9,14 +9,14 @@ import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
 
 @Composable
 fun ImageMessageContent(
-    messageId: MessageId,
-    content: MessageContent.Image,
-    modifier: Modifier = Modifier,
+  messageId: MessageId,
+  content: MessageContent.Image,
+  modifier: Modifier = Modifier,
 ) {
   MediaThumbnailContent(
-      content = content,
-      coilCacheKey = toCoilThumbnailCacheKey(messageId),
-      overlayItemKey = toOverlayItemKey(messageId),
-      modifier = modifier,
+    content = content,
+    coilCacheKey = toCoilThumbnailCacheKey(messageId),
+    overlayItemKey = toOverlayItemKey(messageId),
+    modifier = modifier,
   )
 }

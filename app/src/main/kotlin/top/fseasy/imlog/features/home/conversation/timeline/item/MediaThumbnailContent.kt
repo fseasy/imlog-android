@@ -1,13 +1,15 @@
-package top.fseasy.imlog.features.home.conversation.timeline.card
+package top.fseasy.imlog.features.home.conversation.timeline.item
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -24,7 +26,9 @@ import top.fseasy.imlog.domain.model.message.aspectRatioOrNull
 import top.fseasy.imlog.domain.policy.TimelineMediaSpec
 import top.fseasy.imlog.ui.components.overlaylayout.recordThumbnailBounds
 
-/** NOTE: there is no click function, please put click function to the upper level */
+const val BUBBLE_MEDIA_INNER_CORNER_DP = TimelineDefaults.CARD_CORNER_DP
+
+/** 缩略图不拦截点击。由上层消息行统一打开全屏，长按仍进入上下文菜单。 */
 @Composable
 fun MediaThumbnailContent(
     content: MessageContent.WithDimension,
@@ -37,26 +41,22 @@ fun MediaThumbnailContent(
   val density = LocalDensity.current
   val mediaSize =
       remember(content.width, content.height, density) {
-        calculateIMMediaSize(
-            srcWidthPx = content.width,
-            srcHeightPx = content.height,
-            density = density,
-        )
+        calculateIMMediaSize(content.width, content.height, density)
       }
-  val mediaRatio = content.aspectRatioOrNull()
+  val radius = BUBBLE_MEDIA_INNER_CORNER_DP.dp
+  val imageRequest =
+      remember(content.thumbnailPath, context, coilCacheKey) {
+        // placeholderMemoryCacheKey 用于切换数据时临时顶替，防闪烁。
+        ImageRequest.Builder(context)
+            .data(content.thumbnailPath)
+            .memoryCacheKey(coilCacheKey)
+            .placeholderMemoryCacheKey(coilCacheKey)
+            .build()
+      }
   Box(
-      modifier = modifier.size(mediaSize),
+      modifier = modifier.size(mediaSize).clip(RoundedCornerShape(radius)),
       contentAlignment = Alignment.Center,
   ) {
-    val imageRequest =
-        remember(content.thumbnailPath, context, coilCacheKey) {
-          // placeholderMemoryCacheKey 用于切换数据时临时顶替，防闪烁
-          ImageRequest.Builder(context)
-              .data(content.thumbnailPath)
-              .memoryCacheKey(coilCacheKey)
-              .placeholderMemoryCacheKey(coilCacheKey)
-              .build()
-        }
     AsyncImage(
         model = imageRequest,
         contentDescription = null,
@@ -65,14 +65,12 @@ fun MediaThumbnailContent(
             Modifier.fillMaxSize()
                 .recordThumbnailBounds(
                     overlayItemKey,
-                    cornerRadius = BUBBLE_MEDIA_INNER_CORNER_DP.dp,
-                    aspectRatio = mediaRatio,
+                    cornerRadius = radius,
+                    aspectRatio = content.aspectRatioOrNull(),
                 ),
         fallback = painterResource(R.drawable.icon_broken_image),
         error = painterResource(R.drawable.icon_error),
     )
-
-    // 2. overlay contents
     overlayContent?.invoke(this)
   }
 }
@@ -91,11 +89,10 @@ fun calculateIMMediaSize(
   if (srcWidthPx == null || srcWidthPx <= 0 || srcHeightPx == null || srcHeightPx <= 0) {
     return DpSize(minWidth, minHeight)
   }
-
   val originalWidthDp = with(density) { srcWidthPx.toDp() }
   val originalHeightDp = with(density) { srcHeightPx.toDp() }
 
-  // 1. 先限制极端宽高比，得到受控的基准尺寸（可能比原图略大/略小）
+  // 1. 先限制极端宽高比，得到受控的基准尺寸。
   val rawRatio = srcWidthPx.toFloat() / srcHeightPx
   val (baseWidth, baseHeight) =
       when {
@@ -103,19 +100,13 @@ fun calculateIMMediaSize(
         rawRatio > maxRatio -> originalWidthDp to originalWidthDp / maxRatio // 太宽 → 以宽度为基准拉高
         else -> originalWidthDp to originalHeightDp
       }
-
-  // 2. 等比缩放：优先保持原尺寸，超出 max 再缩小，不足 min 再放大
+  // 2. 优先保持原尺寸，超出 max 再缩小，不足 min 再放大。
   val scaleDown = minOf(maxWidth / baseWidth, maxHeight / baseHeight, 1f)
   val scaledW = baseWidth * scaleDown
   val scaledH = baseHeight * scaleDown
+  val scaleUp = maxOf(1f, minWidth / scaledW, minHeight / scaledH)
 
-  val scaleUp =
-      maxOf(
-          if (scaledW < minWidth) minWidth / scaledW else 1f,
-          if (scaledH < minHeight) minHeight / scaledH else 1f,
-      )
-
-  // 3. 最终尺寸（coerceIn 作为安全兜底，极端情况下可能轻微破坏比例）
+  // 3. coerceIn 作为安全兜底，极端情况下可能轻微破坏比例。
   return DpSize(
       (scaledW * scaleUp).coerceIn(minWidth, maxWidth),
       (scaledH * scaleUp).coerceIn(minHeight, maxHeight),

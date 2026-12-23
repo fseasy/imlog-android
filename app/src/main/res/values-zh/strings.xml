@@ -41,6 +41,12 @@
     <string name="term_media_rewind_10s">快退 10 秒</string>
     <string name="term_media_forward_10s">快进 10 秒</string>
     <string name="term_more_actions">更多操作</string>
+    <string name="timeline_read_more">查看全文</string>
+    <string name="timeline_copy_all">复制全文</string>
+    <string name="timeline_back">返回</string>
+    <string name="timeline_thread">讨论串</string>
+    <string name="timeline_open_audio_detail">打开音频详情</string>
+    <string name="timeline_copy_failed">无法复制全文，请分段选择复制</string>
     <!-- 数据迁移 -->
     <string name="notification_channel_migration_name">数据升级</string>
     <string name="migration_notification_title">正在升级本地存储结构</string>

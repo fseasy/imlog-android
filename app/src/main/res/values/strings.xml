@@ -150,6 +150,12 @@
     <string name="term_video">Video</string>
     <string name="term_file">File</string>
     <string name="term_failed_to_resolve_file">Failed to resolve file</string>
+    <string name="timeline_read_more">Read more</string>
+    <string name="timeline_copy_all">Copy all</string>
+    <string name="timeline_back">Back</string>
+    <string name="timeline_thread">Thread</string>
+    <string name="timeline_open_audio_detail">Open audio details</string>
+    <string name="timeline_copy_failed">Unable to copy all text. Select a smaller section.</string>
 
     <string name="term_voice_detail_title">Voice Note</string>
     <string name="term_transcript">Transcript</string>
