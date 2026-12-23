@@ -1,0 +1,77 @@
+package top.fseasy.imlog.ui.components.contextmenu
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
+
+@Stable
+class PopupAnchor {
+  internal var coordinatesProvider: (() -> LayoutCoordinates?)? = null
+
+  /** Get the Center position of the current anchor, in Window Coordinator */
+  fun centerInWindow(): IntOffset {
+    val coords = coordinatesProvider?.invoke() ?: return IntOffset.Zero
+    val pos =
+        coords.localToWindow(
+            Offset(coords.size.width / 2f, coords.size.height / 2f),
+        )
+    return IntOffset(pos.x.roundToInt(), pos.y.roundToInt())
+  }
+}
+
+@Composable fun rememberPopupAnchor(): PopupAnchor = remember { PopupAnchor() }
+
+fun Modifier.popupAnchor(anchor: PopupAnchor): Modifier = this then PopupAnchorElement(anchor)
+
+private data class PopupAnchorElement(
+    val anchor: PopupAnchor,
+) : ModifierNodeElement<PopupAnchorNode>() {
+
+  override fun create(): PopupAnchorNode = PopupAnchorNode(anchor)
+
+  override fun update(node: PopupAnchorNode) {
+    node.bind(anchor)
+  }
+
+  override fun InspectorInfo.inspectableProperties() {
+    name = "popupAnchor"
+    properties["anchor"] = anchor
+  }
+}
+
+private class PopupAnchorNode(
+    private var anchor: PopupAnchor,
+) : Modifier.Node() {
+
+  private val coordinatesProvider: () -> LayoutCoordinates? = {
+    if (!isAttached) null else requireLayoutCoordinates().takeIf { it.isAttached }
+  }
+
+  fun bind(newAnchor: PopupAnchor) {
+    if (anchor !== newAnchor) {
+      if (anchor.coordinatesProvider === coordinatesProvider) {
+        anchor.coordinatesProvider = null
+      }
+      anchor = newAnchor
+    }
+    anchor.coordinatesProvider = coordinatesProvider
+  }
+
+  override fun onAttach() {
+    anchor.coordinatesProvider = coordinatesProvider
+  }
+
+  override fun onDetach() {
+    if (anchor.coordinatesProvider === coordinatesProvider) {
+      anchor.coordinatesProvider = null
+    }
+  }
+}

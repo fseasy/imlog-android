@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -30,6 +31,7 @@ internal fun QuoteMediaThumbnail(
     thumbnailPath: AppUniformPathModel?,
     isVideo: Boolean,
     modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
 ) {
   val context = LocalContext.current
   val imageRequest =
@@ -42,7 +44,7 @@ internal fun QuoteMediaThumbnail(
       }
 
   Box(
-      modifier = modifier.size(40.dp).clip(RoundedCornerShape(8.dp)),
+      modifier = Modifier.size(size).then(modifier).clip(RoundedCornerShape(8.dp)),
       contentAlignment = Alignment.Center,
   ) {
     AsyncImage(

@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
@@ -37,16 +38,14 @@ fun VideoMessageContent(
   ) {
     // Play button
     Box(
-        modifier =
-            Modifier.size(48.dp)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f), CircleShape),
+        modifier = Modifier.size(44.dp).background(Color.Black.copy(alpha = 0.48f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
       Icon(
           imageVector = Icons.Default.PlayArrow,
           contentDescription = stringResource(R.string.term_media_play),
-          tint = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.size(28.dp),
+          tint = Color.White,
+          modifier = Modifier.size(26.dp),
       )
     }
 
@@ -55,15 +54,13 @@ fun VideoMessageContent(
         modifier =
             Modifier.align(Alignment.BottomEnd)
                 .padding(8.dp)
-                .background(
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-                    RoundedCornerShape(4.dp),
-                )
+                .background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(6.dp))
                 .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
       StaticDurationText(
           duration = content.duration,
           style = MaterialTheme.typography.labelSmall,
+          color = Color.White,
       )
     }
   }

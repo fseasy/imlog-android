@@ -32,6 +32,15 @@
         <item>飞行员</item>
     </string-array>
 
+    <string name="term_image">图片</string>
+    <string name="term_video">视频</string>
+    <string name="term_voice_detail_title">语音记录</string>
+    <string name="term_transcript">转写</string>
+    <string name="term_transcript_loading">正在转写语音…</string>
+    <string name="term_transcript_empty">暂无转写内容</string>
+    <string name="term_media_rewind_10s">快退 10 秒</string>
+    <string name="term_media_forward_10s">快进 10 秒</string>
+    <string name="term_more_actions">更多操作</string>
     <!-- 数据迁移 -->
     <string name="notification_channel_migration_name">数据升级</string>
     <string name="migration_notification_title">正在升级本地存储结构</string>

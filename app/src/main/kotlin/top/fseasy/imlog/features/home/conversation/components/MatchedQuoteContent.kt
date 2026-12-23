@@ -47,6 +47,7 @@ internal fun MatchedQuoteContent(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     textMaxLines: Int = 2,
     mediaThumbnailSize: Dp = 40.dp,
+    showMediaTypeLabel: Boolean = false,
 ) {
   val senderTextStyle =
       remember(baseTextStyle, accentColor) {
@@ -76,22 +77,26 @@ internal fun MatchedQuoteContent(
 
     is QuotedMessageContent.Image ->
         QuoteMediaRow(
-            messageId,
-            sender,
-            senderTextStyle,
-            content.thumbnailPath,
+            messageId = messageId,
+            sender = sender,
+            senderTextStyle = senderTextStyle,
+            baseTextStyle = baseTextStyle,
+            thumbnailPath = content.thumbnailPath,
             isVideo = false,
-            mediaThumbnailSize,
+            mediaThumbnailSize = mediaThumbnailSize,
+            mediaLabel = if (showMediaTypeLabel) stringResource(R.string.term_image) else null,
         )
 
     is QuotedMessageContent.Video ->
         QuoteMediaRow(
-            messageId,
-            sender,
-            senderTextStyle,
-            content.thumbnailPath,
+            messageId = messageId,
+            sender = sender,
+            senderTextStyle = senderTextStyle,
+            baseTextStyle = baseTextStyle,
+            thumbnailPath = content.thumbnailPath,
             isVideo = true,
-            mediaThumbnailSize,
+            mediaThumbnailSize = mediaThumbnailSize,
+            mediaLabel = if (showMediaTypeLabel) stringResource(R.string.term_video) else null,
         )
 
     is QuotedMessageContent.Voice -> {
@@ -191,13 +196,15 @@ private fun QuoteMediaRow(
     messageId: MessageId,
     sender: QuotedMessageSenderUiModel,
     senderTextStyle: TextStyle,
+    baseTextStyle: TextStyle,
     thumbnailPath: AppUniformPathModel?,
     isVideo: Boolean,
-    thumbnailSize: Dp = 40.dp,
+    mediaThumbnailSize: Dp = 40.dp,
+    mediaLabel: String? = null,
 ) {
   Row(
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(4.dp),
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     SenderPrefixText(
         sender = sender,
@@ -209,8 +216,16 @@ private fun QuoteMediaRow(
         cacheKey = cacheKey,
         thumbnailPath = thumbnailPath,
         isVideo = isVideo,
-        modifier = Modifier.size(thumbnailSize),
+        size = mediaThumbnailSize,
     )
+    if (!mediaLabel.isNullOrBlank()) {
+      Text(
+          text = mediaLabel,
+          style = baseTextStyle,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+      )
+    }
   }
 }
 

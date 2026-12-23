@@ -38,7 +38,7 @@ fun GenericFileMessageContent(
       modifier =
           modifier
               .background(
-                  MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
+                  MaterialTheme.colorScheme.surfaceContainer,
                   RoundedCornerShape(BUBBLE_MEDIA_INNER_CORNER_DP.dp),
               )
               .padding(10.dp),

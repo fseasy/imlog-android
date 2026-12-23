@@ -150,6 +150,15 @@
     <string name="term_video">Video</string>
     <string name="term_file">File</string>
     <string name="term_failed_to_resolve_file">Failed to resolve file</string>
+
+    <string name="term_voice_detail_title">Voice Note</string>
+    <string name="term_transcript">Transcript</string>
+    <string name="term_transcript_loading">Transcribing...</string>
+    <string name="term_transcript_empty">No transcript available</string>
+    <string name="term_media_rewind_10s">Rewind 10 seconds</string>
+    <string name="term_media_forward_10s">Forward 10 seconds</string>
+    <string name="term_more_actions">More actions</string>
+
     <!-- >>   TERM - file stem-->
     <string name="term_default_image_file_stem">Image</string>
     <string name="term_default_video_file_stem">Video</string>
@@ -296,4 +305,5 @@
     <string name="composer_new_voice_note">new voice note</string>
     <string name="term_quote">Quote</string>
     <string name="term_deleted_quoted_message">Original message deleted</string>
+    <string name="term_media_speed">Speed</string>
 </resources>

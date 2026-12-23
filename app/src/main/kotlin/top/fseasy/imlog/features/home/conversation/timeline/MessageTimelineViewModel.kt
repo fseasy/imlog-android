@@ -17,6 +17,7 @@ import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.ui.commonmain.util.toLocaleEpochDays
+import kotlin.time.Duration.Companion.minutes
 
 @HiltViewModel(assistedFactory = MessageTimelineViewModel.Factory::class)
 class MessageTimelineViewModel
@@ -89,22 +90,34 @@ private fun pagingDataInsertSeparators(
     olderMessageItem: TimelineItemUiModel?,
     timeZone: TimeZone,
 ): TimelineItemUiModel? {
-  val newerMessage = (newerMessageItem as? TimelineItemUiModel.MessageItem)?.message
-  val olderMessage = (olderMessageItem as? TimelineItemUiModel.MessageItem)?.message
-  // olderMessage is the first item of the paging. No separator
-  if (newerMessage == null) return null
-  // newerMessage is the last item of the paging. Always insert a separator
-  if (olderMessage == null) {
-    return TimelineItemUiModel.DateSeparator(
-        separatingDateMs = newerMessage.createdAt.toEpochMilliseconds(),
-    )
-  }
+  val newerMessage = (newerMessageItem as? TimelineItemUiModel.MessageItem)?.message ?: return null
+  val olderMessage =
+      (olderMessageItem as? TimelineItemUiModel.MessageItem)?.message
+          ?: return TimelineItemUiModel.TimeGroupHeader(
+              anchorMessageId = newerMessage.id,
+              timestampMs = newerMessage.createdAt.toEpochMilliseconds(),
+              showDate = true,
+          )
+
   val newerMessageDay = newerMessage.createdAt.toLocaleEpochDays(timeZone)
   val olderMessageDay = olderMessage.createdAt.toLocaleEpochDays(timeZone)
   if (newerMessageDay != olderMessageDay) {
-    return TimelineItemUiModel.DateSeparator(
-        separatingDateMs = newerMessage.createdAt.toEpochMilliseconds(),
+    return TimelineItemUiModel.TimeGroupHeader(
+        anchorMessageId = newerMessage.id,
+        timestampMs = newerMessage.createdAt.toEpochMilliseconds(),
+        showDate = true,
     )
   }
+
+  if ((newerMessage.createdAt - olderMessage.createdAt) >= TIME_GROUP_INTERVAL) {
+    return TimelineItemUiModel.TimeGroupHeader(
+        anchorMessageId = newerMessage.id,
+        timestampMs = newerMessage.createdAt.toEpochMilliseconds(),
+        showDate = false,
+    )
+  }
+
   return null
 }
+
+private val TIME_GROUP_INTERVAL = 5.minutes

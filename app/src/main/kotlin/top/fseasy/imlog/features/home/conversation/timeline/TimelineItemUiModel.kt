@@ -1,23 +1,30 @@
 package top.fseasy.imlog.features.home.conversation.timeline
 
+import androidx.compose.runtime.Immutable
+import top.fseasy.imlog.domain.model.message.MessageId
+
+@Immutable
 sealed interface TimelineItemUiModel {
   val key: String
 
-  data class MessageItem(val message: TimelineMessageUiModel) : TimelineItemUiModel {
+  data class MessageItem(
+      val message: TimelineMessageUiModel,
+  ) : TimelineItemUiModel {
     override val key: String
-      get() = message.id.value
+      get() = "msg_${message.id.value}"
   }
 
   /**
-   * Date separator in a timeline.
-   *
-   * 只保留绝对时间戳，具体展示文案由 UI 层通过 [LocalImTimeFormatter] 实时格式化， 避免 ViewModel 耦合 Context，也防止跨零点后 Paging
-   * 缓存里的 "Today" 过期。
+   * 时间聚簇组头：
+   * - showDate = true: 跨天或最早一条记录，显示「日期 + 时间」（例如 Today 4:32 PM）
+   * - showDate = false: 同日且与前一条间隔 >= 5 分钟，仅显示「时间」（例如 6:10 PM）
    */
-  data class DateSeparator(
-      val separatingDateMs: Long,
+  data class TimeGroupHeader(
+      val anchorMessageId: MessageId,
+      val timestampMs: Long,
+      val showDate: Boolean,
   ) : TimelineItemUiModel {
     override val key: String
-      get() = "ds_$separatingDateMs"
+      get() = "time_hdr_${anchorMessageId.value}"
   }
 }

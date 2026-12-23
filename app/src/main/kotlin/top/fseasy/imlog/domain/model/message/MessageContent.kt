@@ -1,8 +1,8 @@
 package top.fseasy.imlog.domain.model.message
 
-import kotlin.time.Duration
 import top.fseasy.imlog.domain.model.AppUniformPathModel
 import top.fseasy.imlog.domain.port.audio.Waveform
+import kotlin.time.Duration
 
 sealed interface MessageContent {
   val type: MessageType // 用来和 MessageType 内部的继承关系绑定，防止那边改了这边忘了；不增加内存消耗
@@ -33,11 +33,17 @@ sealed interface MessageContent {
     val height: Int?
   }
 
+  sealed interface WithCaption : MessageContent {
+    val caption: String?
+  }
+
   sealed interface Playable : MessageContent {
     override val type: MessageType.Playable
-
     val duration: Duration?
     val waveform: Waveform?
+
+    /** 这里只存 Timeline 需要显示的内容——不会显示全部，全部在 detail/expand 页面才展示，那时直接查库 */
+    val asrPreview: String?
   }
 
   data class Text(val text: String) : MessageContent {
@@ -49,7 +55,8 @@ sealed interface MessageContent {
       override val thumbnailPath: AppUniformPathModel?,
       override val width: Int?,
       override val height: Int?,
-  ) : WithDimension {
+      override val caption: String? = null,
+  ) : WithDimension, WithCaption {
     override val type: MessageType.Image
       get() = MessageType.Image
   }
@@ -60,7 +67,9 @@ sealed interface MessageContent {
       override val height: Int?,
       override val duration: Duration?,
       override val waveform: Waveform?,
-  ) : WithDimension, Playable {
+      override val caption: String? = null,
+      override val asrPreview: String? = null,
+  ) : WithDimension, Playable, WithCaption {
     override val type: MessageType.Video
       get() = MessageType.Video
   }
@@ -68,7 +77,9 @@ sealed interface MessageContent {
   data class Voice(
       override val duration: Duration?,
       override val waveform: Waveform?,
-  ) : Playable {
+      override val caption: String? = null,
+      override val asrPreview: String? = null,
+  ) : Playable, WithCaption {
     override val type: MessageType.Voice
       get() = MessageType.Voice
   }
@@ -78,7 +89,9 @@ sealed interface MessageContent {
       val mimeType: String?,
       override val duration: Duration?,
       override val waveform: Waveform?,
-  ) : Playable {
+      override val caption: String? = null,
+      override val asrPreview: String? = null,
+  ) : Playable, WithCaption {
     override val type: MessageType.Audio
       get() = MessageType.Audio
   }
@@ -87,7 +100,8 @@ sealed interface MessageContent {
       val displayFilename: LoadedDisplayName,
       val mimeType: String?,
       val fileByteSize: Long?,
-  ) : MessageContent {
+      override val caption: String? = null,
+  ) : WithCaption {
     override val type: MessageType.GenericFile
       get() = MessageType.GenericFile
   }
