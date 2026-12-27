@@ -2,11 +2,13 @@
 
 审查基线为 [141b996](https://github.com/fseasy/imlog-android/commit/141b996b03fc4a8fdd963afbad675d0fd614b075)。共 44 项，沿用原审查编号 R01–R44。本文按处理优先级排列，**进度以 GitHub 汇总 Issue 中的复选框为准**。文档保留审查时的快照，不自动同步。
 
-本批已修复 R01、R03、R04、R36，R44 部分完成。勾选表示已提交修复，真机验收情况见各项说明。Debug 编译和现有 10 个单元测试通过，现有测试主要覆盖迁移。
+本批已修复 R01、R03、R04、R36，R44 部分完成。R08、R09 已按开发数据范围接受风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 编译和现有 10 个单元测试通过，现有测试主要覆盖迁移。
 
-建议优先处理 R08、R10 的文件误删风险，再处理 R09 的迁移版本推进。补齐 R02 归档入口后，与 R01 一起验收。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
+当前唯一未处理的 P0 是 R10，优先保障语音草稿保存失败时仍可恢复。补齐 R02 归档入口后，与 R01 一起验收。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
 
 ## 按模块跟踪
+
+下表统计审查时的原始优先级，包含已修复及已关闭项。
 
 | GitHub 汇总 Issue | P0 | P1 | P2 | P3 | 合计 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -26,21 +28,7 @@
 - 优先级综合考虑数据损失、功能阻塞和恢复难度。P0 优先阻断数据风险，P1 修复业务与恢复路径，P2 改善性能及交互，P3 处理低风险优化和待确认事项。
 - 本地链接指向当前工作区，行号以审查基线为准。GitHub Issue 中的代码链接固定到该提交。
 
-## P0 · 数据安全与记录可访问性（4 项）
-
-### [#61 存储与迁移](https://github.com/fseasy/imlog-android/issues/61)
-
-- [ ] **R08 · P0 SAF 未确认源目录为空就尝试删除**
-  - 位置　[SafMigrationFileOps.kt:98](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L98) · [SafMigrationFileOps.kt:138](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L138) · [SafMigrationFileOps.kt:164](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L164) · [SafMigrationFileOps.kt:268](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L268) · [SafMigrationFileOps.kt:297](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L297)
-  - 影响　目录查询返回 null、缺列或跳过不完整记录时，代码仍可能判空。文件流打开失败也可能正常返回。若 Provider 支持递归删除，未迁移的原件可能丢失。
-  - 建议　区分空、非空和无法判断。子项查询、复制或校验失败应中止并保留源文件。清理前重新枚举，仅在确认空目录后删除。
-  - 验收　模拟 null 游标、缺列、部分结果和空输入输出流，断言未删除源目录，失败可重试。
-
-- [ ] **R09 · P0 部分迁移失败仍推进存储版本**
-  - 位置　[Migration1To2FlattenStorageLayout.kt:136](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L136) · [Migration1To2FlattenStorageLayout.kt:186](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L186) · [Migration1To2FlattenStorageLayout.kt:210](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L210) · [SafMigrationFileOps.kt:225](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L225) · [SafMigrationFileOps.kt:319](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L319) · [AndroidStorageDataMigrationRunner.kt:74](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L74) · [AndroidStorageDataMigrationRunner.kt:84](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L84)
-  - 影响　本地移动失败、共享文件未匹配或复制返回 false 时可能继续执行。正常返回后版本会推进，下次启动跳过未完成项。
-  - 建议　逐项记录已迁移、已存在、确认缺失和失败。对可恢复错误保留旧版本，检查版本写入结果，允许按已完成项续跑。
-  - 验收　中途注入 IO 失败，再启动迁移。版本只在成功后推进，已完成文件不重复复制。
+## P0 · 数据安全与记录可访问性（原 4 项，剩余 1 项）
 
 ### [#62 输入与录音](https://github.com/fseasy/imlog-android/issues/62)
 
@@ -164,7 +152,7 @@
 - [ ] **R42 · P1 关键失败路径缺少自动化测试**
   - 位置　[Migrate2To4Test.kt:1](../app/src/test/kotlin/top/fseasy/imlog/data/commonmain/database/migration/Migrate2To4Test.kt#L1) · [LegacyTreeIndexTest.kt:1](../app/src/test/kotlin/top/fseasy/imlog/data/storage/migration/LegacyTreeIndexTest.kt#L1)
   - 影响　本轮仅发现两个受版本控制的测试文件，主要覆盖迁移。文件交接、协程取消和后台恢复容易回归。
-  - 建议　优先为 R08、R10、R09、R05、R06、R13 补故障注入测试。用 Fake Repository 和可控调度器覆盖取消时序，用 Android 测试验证 Provider 行为。
+  - 建议　优先为 R10、R05、R06、R13 补故障注入测试。用 Fake Repository 和可控调度器覆盖取消时序，用 Android 测试验证附件处理中的 Provider 行为。
   - 验收　每个已修复的高风险问题都有修复前能复现、修复后能通过的用例。
 
 ## P2 · 性能、资源管理与交互（19 项）
@@ -342,3 +330,15 @@
   - 影响　pagenation、thumnail、timeing、DatabseModel 等影响检索。附件渠道 ID 的下划线后有空格，但目前创建和使用同一常量。
   - 建议　修正注释。若渠道已发布，先评估用户设置兼容性，再决定保留原 ID 或迁移。
   - 验收　核对注释及新装和升级后的通知渠道，避免重复创建或丢失设置。
+
+## 已关闭 · 仅开发数据的历史迁移
+
+### [#61 存储与迁移](https://github.com/fseasy/imlog-android/issues/61)
+
+- [x] **R08 · 已关闭 · SAF 未确认源目录为空就尝试删除**
+  - 处理决定　仅涉及开发数据的旧版存储迁移（V0 → V1 → V2），接受风险，不修改代码。相同范围的后续审查不再告警。若用于正式用户数据或复用于新迁移，需重新评估。
+  - 位置　[SafMigrationFileOps.kt:98](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L98) · [SafMigrationFileOps.kt:138](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L138) · [SafMigrationFileOps.kt:164](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L164) · [SafMigrationFileOps.kt:268](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L268) · [SafMigrationFileOps.kt:297](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L297)
+
+- [x] **R09 · 已关闭 · 部分迁移失败仍推进存储版本**
+  - 处理决定　仅涉及开发数据的旧版存储迁移（V0 → V1 → V2），接受风险，不修改代码。相同范围的后续审查不再告警。若用于正式用户数据或复用于新迁移，需重新评估。
+  - 位置　[Migration1To2FlattenStorageLayout.kt:136](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L136) · [Migration1To2FlattenStorageLayout.kt:186](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L186) · [Migration1To2FlattenStorageLayout.kt:210](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L210) · [SafMigrationFileOps.kt:225](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L225) · [SafMigrationFileOps.kt:319](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L319) · [AndroidStorageDataMigrationRunner.kt:74](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L74) · [AndroidStorageDataMigrationRunner.kt:84](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L84)
