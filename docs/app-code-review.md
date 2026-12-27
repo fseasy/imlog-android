@@ -2,9 +2,9 @@
 
 审查基线为 [141b996](https://github.com/fseasy/imlog-android/commit/141b996b03fc4a8fdd963afbad675d0fd614b075)。共 44 项，沿用原审查编号 R01–R44。本文按处理优先级排列，**进度以 GitHub 汇总 Issue 中的复选框为准**。文档保留审查时的快照，不自动同步。
 
-本批已修复 R01、R03、R04、R36，R44 部分完成。R08、R09 已按开发数据范围接受风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 编译和现有 10 个单元测试通过，现有测试主要覆盖迁移。
+本批已修复 R01、R03、R04、R10、R36，R44 部分完成。R08、R09 已按开发数据范围接受风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 26 项，全部通过，其中 16 项覆盖持久化和语音草稿。
 
-当前唯一未处理的 P0 是 R10，优先保障语音草稿保存失败时仍可恢复。补齐 R02 归档入口后，与 R01 一起验收。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
+P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和内部录音打开。补齐 R02 归档入口后，与 R01 一起验收。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
 
 ## 按模块跟踪
 
@@ -28,11 +28,13 @@
 - 优先级综合考虑数据损失、功能阻塞和恢复难度。P0 优先阻断数据风险，P1 修复业务与恢复路径，P2 改善性能及交互，P3 处理低风险优化和待确认事项。
 - 本地链接指向当前工作区，行号以审查基线为准。GitHub Issue 中的代码链接固定到该提交。
 
-## P0 · 数据安全与记录可访问性（原 4 项，剩余 1 项）
+## P0 · 数据安全与记录可访问性（原 4 项，剩余 0 项）
 
 ### [#62 输入与录音](https://github.com/fseasy/imlog-android/issues/62)
 
-- [ ] **R10 · P0 语音草稿保存失败后仍清理旧录音**
+- [x] **R10 · P0 语音草稿保存失败后仍清理旧录音**
+  - 已修复　[47102f3](https://github.com/fseasy/imlog-android/commit/47102f325abb8254090266312294c05077cdc493) 仅在确认草稿写入成功后清理旧片段。发送时在同一事务中创建消息并清除匹配的草稿。保存失败时回退并尝试备份新录音，备份失败时可从提示临时打开内部原件。
+  - 已验证　[持久化测试](../app/src/test/kotlin/top/fseasy/imlog/common/PersistedStateStoreTest.kt) 和[语音测试](../app/src/test/kotlin/top/fseasy/imlog/features/home/conversation/composer2/voice/VoicePersistenceTest.kt) 覆盖写入异常、零行更新、延迟保存、事务回滚及备份失败时保留原件。尚未真机验证。
   - 位置　[StateFlowPersistedStore.kt:69](../app/src/main/kotlin/top/fseasy/imlog/common/StateFlowPersistedStore.kt#L69) · [VoiceDraftUseCase.kt:157](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/composer/VoiceDraftUseCase.kt#L157) · [VoiceComposerStateHolder.kt:76](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/voice/VoiceComposerStateHolder.kt#L76) · [VoiceComposerStateHolder.kt:465](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/voice/VoiceComposerStateHolder.kt#L465) · [VoiceComposerStateHolder.kt:573](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/voice/VoiceComposerStateHolder.kt#L573)
   - 影响　持久化异常只记日志，Boolean 返回值也会被 Unit 回调丢弃。追加录音合并后，数据库可能仍指向已删除的旧文件。
   - 建议　为文件交接提供必须确认成功的保存接口。检查影响行数，仅在提交成功后更新持久化基准并清理旧录音。
