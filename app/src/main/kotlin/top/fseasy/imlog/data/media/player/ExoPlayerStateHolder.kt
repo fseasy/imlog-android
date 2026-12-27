@@ -211,10 +211,9 @@ class ExoPlayerStateHolder(
             val status = getCurrentExoPlayerPlaybackStatus()
             when (state) {
               Player.STATE_READY -> {
-                val duration = exoPlayer.duration
-                val realDuration = if (duration != C.TIME_UNSET) duration.coerceAtLeast(0L) else 0L
+                val duration = exoPlayer.duration.takeIf { it > 0L }?.milliseconds
                 _playbackState.update {
-                  it.copy(status = status, totalDuration = realDuration.milliseconds, error = null)
+                  it.copy(status = status, totalDuration = duration ?: it.totalDuration, error = null)
                 }
               }
               else -> {
