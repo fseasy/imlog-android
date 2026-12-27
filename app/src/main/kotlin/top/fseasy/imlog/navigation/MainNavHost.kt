@@ -67,11 +67,11 @@ private fun NavHostContent(navHostController: NavHostController) {
           },
       )
     }
-    composable<MainScreen.TopicSettings> {backStackEntry ->
-      val route = backStackEntry.toRoute<MainScreen.Conversation>()
+    composable<MainScreen.TopicSettings> { backStackEntry ->
+      val route = backStackEntry.toRoute<MainScreen.TopicSettings>()
 
       TopicSettingsRoute(
-        topicId = TopicId(route.topicId),
+          topicId = TopicId(route.topicId),
           onBack = { navHostController.popBackStack() },
           afterDeleteNavigate = {
             navHostController.popBackStack(MainScreen.MainTabs, inclusive = false)
