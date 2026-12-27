@@ -3,6 +3,7 @@ package top.fseasy.imlog.domain.repository
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
 import top.fseasy.imlog.domain.model.MessageBasicDraft
@@ -87,6 +88,13 @@ interface TopicRepository {
   // | Message Drafts
   // =======
   suspend fun getMessageBasicDraft(userId: UserId, topicId: TopicId): MessageBasicDraft?
+
+  /** Only inside the transaction that transfers this recording to an attachment task. */
+  fun syncClearVoiceDraftIfMatching(
+      userId: UserId,
+      topicId: TopicId,
+      path: AppManagedPathModel.Internal,
+  )
 
   suspend fun getMessageVoiceDraft(userId: UserId, topicId: TopicId): LoadedVoiceDraft
 

@@ -53,32 +53,48 @@ class PersistedStateStore<S, P>(
       val prev = extractPersistTarget(result.previous)
       val next = extractPersistTarget(result.current)
       if (next is PersistTarget.Value && prev != next) {
-        schedulePersistLatest()
+        schedulePersistLatest(next)
       }
     }
     return result
   }
 
-  /** 适用于已经在 appScope + NonCancellable 内的挂起迁移（阻塞至落库完成） */
-  suspend fun updateAndPersist(nextState: S) {
-    _state.update { nextState }
-    persistLatestNow()
-  }
-
-  /** 显式等待当前最新状态完成落库，锁内总是读取最新 _state.value 并跳过重复状态 */
-  suspend fun persistLatestNow() {
+  /** 调用方需阻止并发状态迁移。写入后才发布终态，失败时发布回退状态并向上传播异常。 */
+  suspend fun updateAndPersist(nextState: S, onFailureState: S = nextState) {
     withContext(NonCancellable + Dispatchers.IO) {
       dbPersistMutex.withLock {
-        val target = extractPersistTarget(_state.value)
-        if (target !is PersistTarget.Value) return@withLock
-        if (target.value != lastPersistedValue) {
-          runSuspendCatching { persist(target.value) }
-              .onSuccess { lastPersistedValue = target.value }
-              .onFailure(onPersistError)
+        try {
+          persistIfChanged(extractPersistTarget(nextState))
+        } catch (e: Exception) {
+          _state.value = onFailureState
+          throw e
         }
+        _state.value = nextState
       }
     }
   }
 
-  private fun schedulePersistLatest() = appScope.launchCatching { persistLatestNow() }
+  /** 在锁内读取最新状态，跳过 Skip 和已保存的值。写入异常直接传给调用方。 */
+  suspend fun persistLatestNow() {
+    withContext(NonCancellable + Dispatchers.IO) {
+      dbPersistMutex.withLock { persistIfChanged(extractPersistTarget(_state.value)) }
+    }
+  }
+
+  private suspend fun persistIfChanged(target: PersistTarget<P>) {
+    if (target is PersistTarget.Value && target.value != lastPersistedValue) {
+      persist(target.value)
+      lastPersistedValue = target.value
+    }
+  }
+
+  private fun schedulePersistLatest(expected: PersistTarget.Value<P>) =
+      appScope.launchCatching(onError = onPersistError) {
+        withContext(NonCancellable + Dispatchers.IO) {
+          dbPersistMutex.withLock {
+            // 旧的自动保存任务不能在显式提交回退之后重新写入草稿。
+            if (extractPersistTarget(_state.value) == expected) persistIfChanged(expected)
+          }
+        }
+      }
 }

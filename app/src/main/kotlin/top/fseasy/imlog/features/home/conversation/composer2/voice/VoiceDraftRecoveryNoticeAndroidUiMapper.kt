@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import top.fseasy.imlog.R
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.usecase.composer.DraftRecoveryNotice
 
 // ==========================================
@@ -14,9 +15,11 @@ import top.fseasy.imlog.domain.usecase.composer.DraftRecoveryNotice
 fun DraftRecoveryNotice.toMessage(resources: Resources): String =
     resources.getString(toMessageRes())
 
-fun DraftRecoveryNotice.toActionLabel(resources: Resources): String? = quarantinedFilePath?.let {
-  resources.getString(R.string.term_view_file)
-}
+internal fun DraftRecoveryNotice.fileToOpen(): AppManagedPathModel? =
+    when (this) {
+      is DraftRecoveryNotice.BackupFailed -> originalFilePath
+      else -> quarantinedFilePath
+    }
 
 // ==========================================
 // 2. 给 @Composable 界面直接渲染使用（如 Banner）
@@ -32,6 +35,11 @@ fun DraftRecoveryNotice.toActionLabel(resources: Resources): String? = quarantin
 private fun DraftRecoveryNotice.toMessageRes(): Int {
   val hasBackup = quarantinedFilePath != null
   return when (this) {
+    is DraftRecoveryNotice.SaveFailedWithBackup -> R.string.voice_save_failed_with_backup
+    is DraftRecoveryNotice.BackupFailed -> R.string.voice_save_failed
+    DraftRecoveryNotice.RestoreFailed -> R.string.voice_draft_restore_failed
+    DraftRecoveryNotice.UpdateFailed -> R.string.voice_draft_update_failed
+
     is DraftRecoveryNotice.AppendingSegmentDiscarded ->
         if (hasBackup) R.string.composer_voice_draft_recovery_appending_discarded_with_backup
         else R.string.composer_voice_draft_recovery_appending_discarded

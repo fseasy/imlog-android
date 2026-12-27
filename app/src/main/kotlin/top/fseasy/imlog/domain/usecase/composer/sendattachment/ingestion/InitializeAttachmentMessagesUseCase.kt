@@ -81,6 +81,13 @@ constructor(
                 (item.sourcePath as? AttachmentInitialSourcePath.InternalCache)?.path,
             taskStartTime = item.messageTimestamp,
         )
+        // Only a matching committed draft belongs to this message. A held recording has no draft.
+        if (
+            item.messageType == MessageType.Voice &&
+                item.sourcePath is AttachmentInitialSourcePath.InternalCache
+        ) {
+          topicRepository.syncClearVoiceDraftIfMatching(senderId, topicId, item.sourcePath.path)
+        }
         results += InitializedAttachmentRecord(messageId = messageId, item = item)
         lastMessageId = messageId
       }

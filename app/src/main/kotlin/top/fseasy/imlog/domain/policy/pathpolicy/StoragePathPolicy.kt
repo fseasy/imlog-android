@@ -104,25 +104,29 @@ class StoragePathPolicy {
   /**
    * Adds a human-readable local date-time prefix to [originalFilename].
    *
-   * Rule: `${yyyyMMdd-HHmmss-SSS}_${truncated_original_name}.${ext}`
+   * Rule: `yyyyMMdd-HHmmss-SSS[-sequence].name.ext`
    *
    * NOTE: Receiving a tz because generating `filename` also needs a tz, it's best that parent holds
    * the current timezone to avoid mismatching between the filename-ing & path-generating
    *
+   * @param includeSequence Add a five-digit sequence to distinguish names within this instance.
    * @param tz you can get by `= TimeZone.currentSystemDefault()`
    */
   fun buildUserFriendlyTimestampedFilename(
       originalFilename: String?,
       timestamp: Instant,
       tz: TimeZone,
+      includeSequence: Boolean = false,
   ): String {
-    // NOTE: If the original filename is null, we add a unique component to the default unknown
-    // name, because [formatToDateTime] alone is not reliable enough to prevent name collisions.
+    val time = formatToDateTime(timestamp, tz)
+    val prefix = if (includeSequence) "$time-${nextUniqueFilenameSegment()}" else time
     val filename =
-        originalFilename.takeIf { !it.isNullOrBlank() }
-            ?: "${nextUniqueFilenameSegment()}-$UNKNOWN_DISPLAY_NAME"
-
-    return FilenameUtil.addPrefix(formatToDateTime(timestamp, tz), filename)
+        when {
+          !originalFilename.isNullOrBlank() -> originalFilename
+          includeSequence -> UNKNOWN_DISPLAY_NAME
+          else -> "${nextUniqueFilenameSegment()}-$UNKNOWN_DISPLAY_NAME"
+        }
+    return FilenameUtil.addPrefix(prefix, filename)
   }
 
   /**

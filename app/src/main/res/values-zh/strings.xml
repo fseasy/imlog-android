@@ -136,4 +136,8 @@
     <string name="avatar_content_description">%1$s的头像，%2$s</string>
     <string name="action_select_topic_avatar">选择主题头像</string>
     <string name="action_change_topic_avatar">更换主题头像</string>
+    <string name="voice_save_failed_with_backup">录音保存失败，已备份到共享存储的 user/quarantine 目录。</string>
+    <string name="voice_save_failed">录音保存和备份均失败。可尝试打开原录音，关闭提示后可能无法再访问。</string>
+    <string name="voice_draft_update_failed">语音草稿更新失败。</string>
+    <string name="voice_draft_restore_failed">无法读取语音草稿，录音暂不可用。请重新进入会话。</string>
 </resources>

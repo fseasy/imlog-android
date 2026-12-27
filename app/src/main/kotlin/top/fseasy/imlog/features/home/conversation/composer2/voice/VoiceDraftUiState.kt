@@ -32,14 +32,14 @@ import kotlin.concurrent.atomics.incrementAndFetch
  *   ├── (discard) ────────────────────────────────▶ Idle
  *   └── (send) ───────────────────────────────────▶ Sending.Draft
  *
- * Sending  [transient; skipped by DB persistence]
+ * Sending  [Draft keeps its committed recording until transfer]
  *   ├── Ephemeral ── (done) ──────────────────────▶ Idle
  *   └── Draft ──────┬─ (success) ─────────────────▶ Idle
  *                   └─ (failure) ─────────────────▶ CommittedDraft
  * ```
  *
  * - [ActiveRecording]: tracks underlying OS recorder stages via [ActiveRecordingAction].
- * - [Sending]: transient state (`PersistTarget.Skip` in DB); [Sending.Draft] rolls back to
+ * - [Sending]: [Sending.Draft] rolls back to
  *   [CommittedDraft] on send failure, while [Sending.Ephemeral] always settles to [Idle].
  */
 @Immutable
@@ -78,8 +78,8 @@ internal sealed interface VoiceDraftUiState {
   @Immutable data class CommittedDraft(val draft: VoiceDraft.Committed) : VoiceDraftUiState
 
   /**
-   * 正在异步提交发送消息的过渡态（不触发 DB 落盘，等待发送结果后决定终态）：
-   * - [Ephemeral]：来自 Holding，没有草稿态可退，发送失败清理文件后直接退回 [Idle]
+   * 正在异步提交发送消息的过渡态（Draft 在消息入库前保留持久化草稿）：
+   * - [Ephemeral]：来自 Holding，没有草稿态可退，发送失败尝试备份后退回 [Idle]
    * - [Draft]：来自 Locked / CommittedDraft，发送失败无损退回 [CommittedDraft]
    */
   @Immutable

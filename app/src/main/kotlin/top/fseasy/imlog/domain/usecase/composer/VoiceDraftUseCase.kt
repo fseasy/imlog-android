@@ -5,6 +5,8 @@ import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import timber.log.Timber
+import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
 import top.fseasy.imlog.domain.model.TopicId
@@ -27,10 +29,26 @@ import top.fseasy.imlog.domain.usecase.composer.CommitOnRecordingSuccessResult.S
 data class PreparedVoiceDraft(
     val draft: VoiceDraft.Committed?, // 绝对干净：voice 要么 null，要么 Committed
     val recoveryNotice: DraftRecoveryNotice? = null,
+    val persistedDraft: VoiceDraft? = draft,
 )
 
 sealed interface DraftRecoveryNotice {
+  /** 仅表示已成功保留到共享存储的副本。 */
   val quarantinedFilePath: AppManagedPathModel.Shared?
+    get() = null
+
+  data class SaveFailedWithBackup(
+      override val quarantinedFilePath: AppManagedPathModel.Shared,
+  ) : DraftRecoveryNotice
+
+  /** 未生成备份，仅可尝试临时打开内部原件。 */
+  data class BackupFailed(
+      val originalFilePath: AppManagedPathModel.Internal,
+  ) : DraftRecoveryNotice
+
+  data object RestoreFailed : DraftRecoveryNotice
+
+  data object UpdateFailed : DraftRecoveryNotice
 
   /** 追加片段损坏或不兼容，已保留之前的 base */
   data class AppendingSegmentDiscarded(
@@ -154,8 +172,34 @@ class VoiceDraftUseCase(
         }
       }
 
-  suspend fun saveDraftToDb(userId: UserId, topicId: TopicId, draft: VoiceDraft?): Boolean =
-      topicRepository.setMessageDraftVoiceContent(userId, topicId = topicId, draft = draft)
+  suspend fun saveDraftToDbOrThrow(userId: UserId, topicId: TopicId, draft: VoiceDraft?) {
+    check(topicRepository.setMessageDraftVoiceContent(userId, topicId, draft)) {
+      "Voice draft update affected no rows"
+    }
+  }
+
+  /** 有效录音可能仍被数据库引用，不能走损坏文件的 quarantineOrDelete。 */
+  suspend fun backupUnsavedRecording(
+      path: AppManagedPathModel.Internal,
+  ): DraftRecoveryNotice {
+    val backup = runSuspendCatching {
+      val target = draftPathUseCase.newQuarantinePath(path.fullRelativePath.last())
+      val size = storageRepository.fileSizeOrNull(path)
+      val copy = storageRepository.copyFile(path, target, srcMimeType = "audio/aac")
+      check(copy.bytesCopied > 0L && (size == null || copy.bytesCopied == size)) {
+        "Incomplete voice backup"
+      }
+      copy.actualPath
+    }.onFailure { Timber.e(it, "Voice backup failed") }.getOrNull()
+    return if (backup != null) DraftRecoveryNotice.SaveFailedWithBackup(backup)
+    else DraftRecoveryNotice.BackupFailed(path)
+  }
+
+  suspend fun cleanupAfterCommit(paths: List<AppManagedPathModel.Internal>) {
+    if (paths.isEmpty()) return
+    runSuspendCatching { storageRepository.deleteFiles(paths) }
+        .onFailure { Timber.w(it, "Failed to clean up old voice segments") }
+  }
 
   /**
    * 进入聊天页面时调用： 读取、校验并自愈语音草稿，确保输出的 draft 要么为 null，要么是可直接播放/发送的 Committed。
@@ -172,7 +216,7 @@ class VoiceDraftUseCase(
 
           LoadedVoiceDraft.Corrupted.Json,
           LoadedVoiceDraft.Corrupted.DbPathValueInvalid -> {
-            saveDraftToDb(userId, topicId = topicId, draft = null)
+            saveDraftToDbOrThrow(userId, topicId = topicId, draft = null)
             PreparedVoiceDraft(
                 draft = null,
                 recoveryNotice =
@@ -210,7 +254,7 @@ class VoiceDraftUseCase(
         if (pendingPath == null) {
           // 原来就是 Committed：写回修复后的波形即可，静默自愈
           val committed = VoiceDraft.Committed(recoveredBase)
-          saveDraftToDb(userId, topicId, committed)
+          saveDraftToDbOrThrow(userId, topicId, committed)
           PreparedVoiceDraft(draft = committed)
         } else {
           // 原来正在 Appending：恢复出 base 后直接复用 Appending 合并流程
@@ -259,8 +303,8 @@ class VoiceDraftUseCase(
       CommittedAudioCheckResult.Missing,
       is CommittedAudioCheckResult.Corrupted -> {
         withContext(NonCancellable + Dispatchers.IO) {
+          saveDraftToDbOrThrow(userId, topicId, null)
           val quarantined = quarantineBrokenFile(committed.detail.filePath, userId)
-          saveDraftToDb(userId, topicId, null)
           PreparedVoiceDraft(
               draft = null,
               recoveryNotice =
@@ -286,15 +330,15 @@ class VoiceDraftUseCase(
                     waveform = recovery.waveform,
                 ),
             )
-        saveDraftToDb(userId, topicId, committed)
+        saveDraftToDbOrThrow(userId, topicId, committed)
         PreparedVoiceDraft(draft = committed)
       }
 
       PendingAudioRecoveryResult.Missing,
       is PendingAudioRecoveryResult.Corrupted -> {
         withContext(NonCancellable + Dispatchers.IO) {
+          saveDraftToDbOrThrow(userId, topicId, null)
           val quarantined = quarantineBrokenFile(activeBase.recordingFilePath, userId)
-          saveDraftToDb(userId, topicId, null)
           PreparedVoiceDraft(
               draft = null,
               recoveryNotice =
@@ -337,10 +381,18 @@ class VoiceDraftUseCase(
             )
         // 先更新 DB 指向新合并的文件，再删除旧源片段，确保崩溃安全
         withContext(Dispatchers.IO + NonCancellable) {
-          saveDraftToDb(userId, topicId, committed)
-          storageRepository.deleteFiles(getFilesToDeleteWhenDiscard(appending))
+          runSuspendCatching { saveDraftToDbOrThrow(userId, topicId, committed) }
+              .onFailure {
+                Timber.e(it, "Failed to commit recovered recording")
+                return@withContext PreparedVoiceDraft(
+                    draft = VoiceDraft.Committed(appending.base),
+                    recoveryNotice = backupUnsavedRecording(mergedPath),
+                    persistedDraft = appending,
+                )
+              }
+          cleanupAfterCommit(getFilesToDeleteWhenDiscard(appending))
+          PreparedVoiceDraft(draft = committed)
         }
-        PreparedVoiceDraft(draft = committed)
       }
 
       is AppendMergeResult.PendingUnrecoverableKeepBase,
@@ -350,7 +402,7 @@ class VoiceDraftUseCase(
         val committed = VoiceDraft.Committed(appending.base)
         val quarantinedPending =
             withContext(NonCancellable + Dispatchers.IO) {
-              saveDraftToDb(userId, topicId, committed)
+              saveDraftToDbOrThrow(userId, topicId, committed)
               quarantineBrokenFile(appending.recordingFilePath, userId)
             }
         PreparedVoiceDraft(
@@ -379,8 +431,6 @@ class VoiceDraftUseCase(
     val pendingRecovery = recordingFilePath?.let { audioProcessor.recoverPending(it) }
 
     return withContext(NonCancellable) {
-      val quarantinedBase = quarantineBrokenFile(baseFilePath, userId)
-
       if (recordingFilePath != null && pendingRecovery is PendingAudioRecoveryResult.Ready) {
         val committed =
             VoiceDraft.Committed(
@@ -390,14 +440,16 @@ class VoiceDraftUseCase(
                     waveform = pendingRecovery.waveform,
                 ),
             )
-        saveDraftToDb(userId, topicId, committed)
+        saveDraftToDbOrThrow(userId, topicId, committed)
+        val quarantinedBase = quarantineBrokenFile(baseFilePath, userId)
         PreparedVoiceDraft(
             draft = committed,
             recoveryNotice = DraftRecoveryNotice.BaseSegmentLostKeptPending(quarantinedBase),
         )
       } else {
+        saveDraftToDbOrThrow(userId, topicId, null)
+        val quarantinedBase = quarantineBrokenFile(baseFilePath, userId)
         val quarantinedPending = recordingFilePath?.let { quarantineBrokenFile(it, userId) }
-        saveDraftToDb(userId, topicId, null)
         PreparedVoiceDraft(
             draft = null,
             recoveryNotice =

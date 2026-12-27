@@ -2,6 +2,8 @@ package top.fseasy.imlog.features.home.conversation.composer2.voice
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 import top.fseasy.imlog.common.PersistTarget
 import top.fseasy.imlog.common.PersistedStateStore
@@ -32,28 +34,61 @@ internal class VoiceDraftUiStateStore(
   val state: StateFlow<VoiceDraftUiState>
     get() = store.state
 
-  suspend fun markInitialized(initialDraft: VoiceDraft.Committed?) {
+  suspend fun markInitialized(
+      initialDraft: VoiceDraft.Committed?,
+      persistedDraft: VoiceDraft? = initialDraft,
+  ) {
     val initUiState =
         if (initialDraft == null) VoiceDraftUiState.Idle
         else VoiceDraftUiState.CommittedDraft(initialDraft)
     store.markInitialized(
         initialState = initUiState,
-        initialPersistedValue = initialDraft,
+        initialPersistedValue = persistedDraft,
     )
   }
 
+  // 保存终态时禁止开始下一次录音，避免删除文件前持久化目标被替换。
+  private val finalizing = Mutex()
+
   fun tryTransition(
       decide: (current: VoiceDraftUiState) -> TransitionDecision<VoiceDraftUiState>,
-  ): TransitionResult<VoiceDraftUiState> = store.tryTransition(decide)
+  ): TransitionResult<VoiceDraftUiState> {
+    // 录音中的启动和终止事件仍通过原有 CAS 协调，不能因锁竞争丢掉停止事件。
+    if (state.value is VoiceDraftUiState.ActiveRecording) {
+      return store.tryTransition { current ->
+        if (current is VoiceDraftUiState.ActiveRecording) decide(current) else TransitionDecision.Skip
+      }
+    }
+    if (!finalizing.tryLock()) return TransitionResult.Skipped
+    return try {
+      store.tryTransition(decide)
+    } finally {
+      finalizing.unlock()
+    }
+  }
 
-  suspend fun updateAndPersist(nextState: VoiceDraftUiState) = store.updateAndPersist(nextState)
+  suspend fun commit(
+      expected: VoiceDraftUiState,
+      next: VoiceDraftUiState,
+      fallback: VoiceDraftUiState,
+  ): Boolean = finalizing.withLock {
+    // 重复点击排队期间，发送失败可能回到内容相同的新草稿。
+    if (state.value !== expected) return@withLock false
+    store.updateAndPersist(next, onFailureState = fallback)
+    true
+  }
 
-  suspend fun persistLatestNow() = store.persistLatestNow()
+  /** 发送事务已清空匹配的草稿。失败时原草稿仍在，两种情况都无需再次写库。 */
+  suspend fun settleSend(sending: VoiceDraftUiState.Sending, success: Boolean) {
+    val next = sending.nextOnSendResult(success)
+    store.markInitialized(next, (next as? VoiceDraftUiState.CommittedDraft)?.draft)
+  }
 
   private fun VoiceDraftUiState.toPersistTarget(): PersistTarget<VoiceDraft> =
       when (this) {
         VoiceDraftUiState.Initializing,
-        is VoiceDraftUiState.Sending -> PersistTarget.Skip // ephemeral state, skip persist
+        VoiceDraftUiState.Sending.Ephemeral -> PersistTarget.Skip
+        is VoiceDraftUiState.Sending.Draft -> PersistTarget.Value(draft)
         VoiceDraftUiState.Idle,
         is VoiceDraftUiState.ActiveRecording.Holding -> PersistTarget.Value(null)
         is VoiceDraftUiState.ActiveRecording.Locked -> PersistTarget.Value(draft)

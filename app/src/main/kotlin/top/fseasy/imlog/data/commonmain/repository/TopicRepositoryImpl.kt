@@ -12,6 +12,7 @@ import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
 import top.fseasy.imlog.data.commonmain.mapper.VoiceDraftJson
 import top.fseasy.imlog.data.commonmain.mapper.toLoadedVoiceDraft
 import top.fseasy.imlog.data.commonmain.mapper.toVoiceDraftJson
+import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
 import top.fseasy.imlog.domain.model.MessageBasicDraft
@@ -284,6 +285,25 @@ class TopicRepositoryImpl(
             text = entity.draft_text_content,
         )
       }
+
+  override fun syncClearVoiceDraftIfMatching(
+      userId: UserId,
+      topicId: TopicId,
+      path: AppManagedPathModel.Internal,
+  ) {
+    val loaded =
+        database.topicSelectQueries.getMessageVoiceDraft(topicId, userId)
+            .executeAsOneOrNull()
+            ?.draft_voice_content
+            .toLoadedVoiceDraft()
+    val draft = (loaded as? LoadedVoiceDraft.Valid)?.draft as? VoiceDraft.Committed
+    if (draft?.detail?.filePath != path) return
+    val updated =
+        database.topicUpdateQueries
+            .updateTopicMessageDraftVoice(newVoice = null, topicId = topicId, triggerUserId = userId)
+            .value
+    check(updated > 0L) { "Could not transfer voice draft to attachment" }
+  }
 
   override suspend fun getMessageVoiceDraft(userId: UserId, topicId: TopicId): LoadedVoiceDraft =
       dbRunner.read {

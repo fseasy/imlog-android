@@ -26,6 +26,7 @@ class VoiceDraftPathPolicy(
             "voice-note$audioFileExtension",
             timestamp = messageTimestamp,
             tz = TimeZone.currentSystemDefault(),
+            includeSequence = true,
         )
     return storagePathPolicy.buildDraftPath(filename)
   }

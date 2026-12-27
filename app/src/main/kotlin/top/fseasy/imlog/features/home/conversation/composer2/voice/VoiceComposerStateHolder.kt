@@ -36,6 +36,8 @@ import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
 import top.fseasy.imlog.domain.repository.StorageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.composer.CommitOnRecordingSuccessResult
+import top.fseasy.imlog.domain.usecase.composer.DraftRecoveryNotice
+import top.fseasy.imlog.domain.usecase.composer.PreparedVoiceDraft
 import top.fseasy.imlog.domain.usecase.composer.VoiceDraftUseCase
 import top.fseasy.imlog.features.home.conversation.ConversationUiEvent
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerSendFailureNotice
@@ -51,7 +53,7 @@ import kotlin.time.Duration.Companion.seconds
 class VoiceComposerStateHolder(
     private val topicId: TopicId,
     private val userId: UserId,
-    private val storageRepository: StorageRepository,
+    storageRepository: StorageRepository,
     private val topicRepository: TopicRepository,
     private val draftPathUseCase: VoiceDraftPathPolicy,
     draftAudioProcessor: VoiceDraftAudioProcessor,
@@ -74,7 +76,7 @@ class VoiceComposerStateHolder(
       VoiceDraftUiStateStore(
           appScope = appScope,
           persistDraft = { draft ->
-            draftUseCase.saveDraftToDb(
+            draftUseCase.saveDraftToDbOrThrow(
                 userId = userId,
                 topicId = topicId,
                 draft = draft,
@@ -140,14 +142,19 @@ class VoiceComposerStateHolder(
           .distinctUntilChanged()
           .map { it.seconds } // 再转成 Duration
 
+  // 无法确认旧草稿时，继续允许文字输入，但不能用新录音覆盖未知的数据库记录。
+  @Volatile private var draftRestoreFailed = false
+
   init {
     viewModelScope.launch {
       val preparedVoiceDraft =
-          draftUseCase.prepareVoiceDraftOnEnter(
-              userId = userId,
-              topicId = topicId,
-          )
-      draftStateStore.markInitialized(initialDraft = preparedVoiceDraft.draft)
+          runSuspendCatching { draftUseCase.prepareVoiceDraftOnEnter(userId, topicId) }
+              .getOrElse {
+                Timber.e(it, "Could not restore voice draft")
+                draftRestoreFailed = true
+                PreparedVoiceDraft(null, DraftRecoveryNotice.RestoreFailed)
+              }
+      draftStateStore.markInitialized(preparedVoiceDraft.draft, preparedVoiceDraft.persistedDraft)
       preparedVoiceDraft.recoveryNotice?.let {
         onSendUiEvent(ConversationUiEvent.ShowVoiceDraftRecoveryNotice(it))
       }
@@ -324,6 +331,10 @@ class VoiceComposerStateHolder(
   ) {
     // Avoid transit if viewModel was already cleared.
     if (!viewModelScope.isActive) return
+    if (draftRestoreFailed) {
+      onSendUiEvent(ConversationUiEvent.ShowVoiceDraftRecoveryNotice(DraftRecoveryNotice.RestoreFailed))
+      return
+    }
 
     val transition = draftStateStore.tryTransition { current ->
       if (canStartRecordingFrom(current)) {
@@ -462,8 +473,8 @@ class VoiceComposerStateHolder(
       val abortAction = resolveAbortActiveRecordingAction(currentState)
       // 用 NonCancellable 确保即使协程被取消，文件清理和状态复位也不会漏掉
       withContext(NonCancellable + Dispatchers.IO) {
-        draftStateStore.updateAndPersist(abortAction.state) // transit state first
-        storageRepository.deleteFiles(abortAction.filesToDelete) // delete files
+        if (!commitDraft(currentState, abortAction.state)) return@withContext
+        draftUseCase.cleanupAfterCommit(abortAction.filesToDelete)
         when (abortAction) {
           is AbortActiveRecordingAction.DiscardAll -> Unit // already cleared. do nothing
           is AbortActiveRecordingAction.SendBaseDraft ->
@@ -539,8 +550,8 @@ class VoiceComposerStateHolder(
                 isTooShortError = recordError == AudioRecordError.TooShort,
             )
         withContext(Dispatchers.IO + NonCancellable) {
-          draftStateStore.updateAndPersist(nextState)
-          storageRepository.deleteFiles(committedResult.filesToDelete)
+          if (!commitDraft(currentState, nextState)) return@withContext
+          draftUseCase.cleanupAfterCommit(committedResult.filesToDelete)
           if (nextState is VoiceDraftUiState.Sending.Draft) {
             executeSendAndResolveState(
                 draft = nextState.draft,
@@ -570,8 +581,8 @@ class VoiceComposerStateHolder(
             )
         val sendSuccess =
             withContext(Dispatchers.IO + NonCancellable) {
-              draftStateStore.updateAndPersist(nextState)
-              storageRepository.deleteFiles(committedResult.filesToDelete)
+              if (!commitDraft(currentState, nextState, committedDraft)) return@withContext false
+              draftUseCase.cleanupAfterCommit(committedResult.filesToDelete)
               if (nextState is VoiceDraftUiState.Sending) {
                 executeSendAndResolveState(
                     draft = committedDraft,
@@ -634,34 +645,45 @@ class VoiceComposerStateHolder(
     }
   }
 
-  /** @return if the state has transited */
+  /** 只有新录音提交失败才备份。回滚和用户主动删除不产生额外副本。 */
+  private suspend fun commitDraft(
+      current: VoiceDraftUiState,
+      next: VoiceDraftUiState,
+      newRecording: VoiceDraft.Committed? = null,
+  ): Boolean {
+    val active = (current as? VoiceDraftUiState.ActiveRecording)?.draft
+    val base = (active as? VoiceDraft.ActiveRecording.Appending)?.base
+    val fallback =
+        when {
+          current is VoiceDraftUiState.CommittedDraft -> current
+          base != null -> VoiceDraftUiState.CommittedDraft(VoiceDraft.Committed(base))
+          else -> VoiceDraftUiState.Idle
+        }
+    return runSuspendCatching { draftStateStore.commit(current, next, fallback) }
+        .getOrElse { error ->
+          Timber.e(error, "Could not commit voice draft")
+          val notice =
+              if (newRecording != null) {
+                draftUseCase.backupUnsavedRecording(newRecording.detail.filePath)
+              } else {
+                DraftRecoveryNotice.UpdateFailed
+              }
+          onSendUiEvent(ConversationUiEvent.ShowVoiceDraftRecoveryNotice(notice))
+          false
+        }
+  }
+
   private fun finalizeCommittedDraftState(finalizeAction: CommittedDraftFinalizeAction): Boolean {
-    val transitionResult = draftStateStore.tryTransition { current ->
-      if (current is VoiceDraftUiState.CommittedDraft) {
-        TransitionDecision.Next(current.next(finalizeAction))
-      } else {
-        TransitionDecision.Skip
-      }
-    }
-    if (transitionResult !is TransitionResult.Done) {
-      return false
-    }
-    val previousState = transitionResult.previous as VoiceDraftUiState.CommittedDraft
-    when (finalizeAction) {
-      CommittedDraftFinalizeAction.Discard ->
-          appScope.launchCatching {
-            draftStateStore.persistLatestNow()
-            storageRepository.deleteFiles(
-                VoiceDraftUseCase.getFilesToDeleteWhenDiscard(previousState.draft),
-            )
-          }
-      CommittedDraftFinalizeAction.Send -> {
-        val sendingState = transitionResult.current as VoiceDraftUiState.Sending.Draft
-        appScope.launchCatching {
-          executeSendAndResolveState(
-              draft = sendingState.draft,
-              sendingState = sendingState,
-          )
+    val current = draftState.value as? VoiceDraftUiState.CommittedDraft ?: return false
+    val next = current.next(finalizeAction)
+    appScope.launchCatching {
+      withContext(NonCancellable + Dispatchers.IO) {
+        if (!commitDraft(current, next)) return@withContext
+        when (finalizeAction) {
+          CommittedDraftFinalizeAction.Discard ->
+              draftUseCase.cleanupAfterCommit(listOf(current.draft.detail.filePath))
+          CommittedDraftFinalizeAction.Send ->
+              executeSendAndResolveState(current.draft, next as VoiceDraftUiState.Sending.Draft)
         }
       }
     }
@@ -682,18 +704,23 @@ class VoiceComposerStateHolder(
     }
         .onFailure { e -> Timber.w(e, "Send voice draft failed.") }
     val isSuccess = sendResult.isSuccess
-    val settledState = sendingState.nextOnSendResult(isSuccess = isSuccess)
     withContext(Dispatchers.IO + NonCancellable) {
-      draftStateStore.updateAndPersist(settledState)
-      if (!isSuccess && sendingState is VoiceDraftUiState.Sending.Ephemeral) {
-        storageRepository.deleteFiles(VoiceDraftUseCase.getFilesToDeleteWhenDiscard(draft))
-      }
+      draftStateStore.settleSend(sendingState, isSuccess)
     }
     if (!isSuccess) {
-      val notice =
-          if (settledState is VoiceDraftUiState.Idle) ComposerSendFailureNotice.TotalFailure
-          else ComposerSendFailureNotice.TotalFailureWithDraftRollback
-      onSendUiEvent(ConversationUiEvent.ShowComposerSendFailureNotice(notice))
+      if (sendingState is VoiceDraftUiState.Sending.Ephemeral) {
+        val notice = draftUseCase.backupUnsavedRecording(draft.detail.filePath)
+        onSendUiEvent(ConversationUiEvent.ShowVoiceDraftRecoveryNotice(notice))
+        if (notice is DraftRecoveryNotice.SaveFailedWithBackup) {
+          draftUseCase.cleanupAfterCommit(listOf(draft.detail.filePath))
+        }
+      } else {
+        onSendUiEvent(
+            ConversationUiEvent.ShowComposerSendFailureNotice(
+                ComposerSendFailureNotice.TotalFailureWithDraftRollback,
+            ),
+        )
+      }
     }
     return isSuccess
   }

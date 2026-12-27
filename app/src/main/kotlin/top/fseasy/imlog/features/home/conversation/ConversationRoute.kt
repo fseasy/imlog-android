@@ -39,7 +39,7 @@ import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.SimpleComposer
 import top.fseasy.imlog.features.home.conversation.composer2.toMessage
-import top.fseasy.imlog.features.home.conversation.composer2.voice.toActionLabel
+import top.fseasy.imlog.features.home.conversation.composer2.voice.fileToOpen
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
 import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainer
 import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainerUiModel
@@ -113,21 +113,16 @@ fun ConversationRoute(
         }
       }
       is ConversationUiEvent.ShowVoiceDraftRecoveryNotice -> {
-        // will open audio if it has quarantined file, so use `externalFile`
         launchLatest("externalFile") {
-          val message = event.notice.toMessage(resources)
-          val actionLabel = event.notice.toActionLabel(resources)
+          val file = event.notice.fileToOpen()
           val result =
-              snackbarHostState.showSnackbar(message, actionLabel, withDismissAction = true)
-          val quarantinedFilePath = event.notice.quarantinedFilePath
-          if (
-              result == SnackbarResult.ActionPerformed &&
-                  actionLabel != null &&
-                  // In fact, actionLabel != null => quarantinedFilePath != null. But we have to
-                  // write it down here
-                  quarantinedFilePath != null
-          ) {
-            externalFileActions.openAudio(quarantinedFilePath, displayName = null)
+              snackbarHostState.showSnackbar(
+                  message = event.notice.toMessage(resources),
+                  actionLabel = file?.let { resources.getString(R.string.term_view_file) },
+                  withDismissAction = true,
+              )
+          if (result == SnackbarResult.ActionPerformed && file != null) {
+            externalFileActions.openAudio(file, displayName = null)
           }
         }
       }
