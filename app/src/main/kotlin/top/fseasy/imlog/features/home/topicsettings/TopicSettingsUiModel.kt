@@ -67,6 +67,6 @@ internal fun buildSettingsTopicUiModel(
         name = topic.name,
         description = topic.description,
         avatarModel = topic.avatarModel,
-        isArchived = preference.isArchived,
+        isArchived = topic.archived,
         isPinned = preference.isPinned,
     )
