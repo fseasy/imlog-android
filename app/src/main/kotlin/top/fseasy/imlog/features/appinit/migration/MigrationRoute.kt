@@ -26,7 +26,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.UserId
@@ -43,14 +45,19 @@ constructor(
   private val migrationRepository: StorageDataMigrationRunner,
 ) : ViewModel() {
 
-  val state: StateFlow<DataMigrationState> = migrationRepository.state
+  private val current = MutableStateFlow<DataMigrationState>(DataMigrationState.Idle)
+  val state = current.asStateFlow()
+  private var owner: UserId? = null
+  private var observation: Job? = null
 
   fun start(userId: UserId) {
-    viewModelScope.launch { migrationRepository.startIfNeeded(userId) }
-  }
-
-  fun retry(userId: UserId) {
-    viewModelScope.launch { migrationRepository.retry(userId) }
+    if (owner == userId && observation?.isActive == true) return
+    observation?.cancel()
+    owner = userId
+    current.value = DataMigrationState.Idle
+    observation = viewModelScope.launch {
+      migrationRepository.startIfNeeded(userId).collect { current.value = it }
+    }
   }
 }
 
@@ -115,7 +122,7 @@ fun MigrationRoute(
               color = MaterialTheme.colorScheme.error,
           )
           AppOutlinedButton(
-              onClick = { viewModel.retry(userId) },
+              onClick = { viewModel.start(userId) },
               text = stringResource(R.string.btn_retry),
               icon = Icons.Rounded.Refresh,
           )

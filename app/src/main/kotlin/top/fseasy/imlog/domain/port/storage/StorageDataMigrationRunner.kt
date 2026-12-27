@@ -1,6 +1,6 @@
 package top.fseasy.imlog.domain.port.storage
 
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
 import top.fseasy.imlog.domain.model.UserId
 
 enum class DataMigrationStep {
@@ -26,9 +26,5 @@ sealed interface DataMigrationState {
 }
 
 interface StorageDataMigrationRunner {
-  val state: StateFlow<DataMigrationState>
-
-  suspend fun startIfNeeded(userId: UserId)
-
-  suspend fun retry(userId: UserId)
+  fun startIfNeeded(userId: UserId): Flow<DataMigrationState>
 }

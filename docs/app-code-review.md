@@ -2,7 +2,7 @@
 
 审查基线为 [141b996](https://github.com/fseasy/imlog-android/commit/141b996b03fc4a8fdd963afbad675d0fd614b075)。共 44 项，沿用原审查编号 R01–R44。本文按处理优先级排列，**进度以 GitHub 汇总 Issue 中的复选框为准**。文档保留审查时的快照，不自动同步。
 
-本批已修复 R01、R03、R04、R10、R36，R44 部分完成。R08、R09 已按开发数据范围接受风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 26 项，全部通过，其中 16 项覆盖持久化和语音草稿。
+本批已修复 R01、R03、R04、R10、R17、R36，R44 部分完成。R08、R09 已按开发数据范围接受风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 32 项，全部通过，其中 16 项覆盖持久化和语音草稿。
 
 P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和内部录音打开。补齐 R02 归档入口后，与 R01 一起验收。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
 
@@ -53,7 +53,9 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
 
 ### [#61 存储与迁移](https://github.com/fseasy/imlog-android/issues/61)
 
-- [ ] **R17 · P1 迁移可能一直显示 Running**
+- [x] **R17 · P1 迁移可能一直显示 Running**
+  - 修复　迁移和附件共用调度器并等待入队结果。迁移按用户恢复活跃任务，跟踪 WorkInfo 和进度，前台初始化失败、任务取消或记录丢失后可重试。重试复用活跃任务。
+  - 验证　[MigrationWorkTest](../app/src/test/kotlin/top/fseasy/imlog/worker/MigrationWorkTest.kt) 6 项通过。仍需真机验证前台服务、进程重启和重试成功后的页面跳转。
   - 位置　[AndroidStorageDataMigrationRunner.kt:42](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L42) · [AndroidStorageDataMigrationRunner.kt:49](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L49) · [MigrateLegacyDataWorker.kt:37](../app/src/main/kotlin/top/fseasy/imlog/worker/MigrateLegacyDataWorker.kt#L37) · [MigrationRoute.kt:90](../app/src/main/kotlin/top/fseasy/imlog/features/appinit/migration/MigrationRoute.kt#L90) · [MigrationRoute.kt:111](../app/src/main/kotlin/top/fseasy/imlog/features/appinit/migration/MigrationRoute.kt#L111)
   - 影响　入队前已标记 Running，前台初始化失败可能绕过 Runner，重试又因 Running 直接返回，用户可能卡在启动界面。
   - 建议　处理入队及前台初始化异常，结合 WorkInfo 校准状态，恢复时检查是否确有活跃任务。

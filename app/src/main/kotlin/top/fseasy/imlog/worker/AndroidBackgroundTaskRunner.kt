@@ -1,29 +1,24 @@
 package top.fseasy.imlog.worker
 
-import android.content.Context
 import androidx.work.BackoffPolicy
-import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
-import androidx.work.WorkManager
 import androidx.work.workDataOf
-import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.port.BackgroundTaskRunner
+import top.fseasy.imlog.domain.port.task.BackgroundTaskState
+import top.fseasy.imlog.worker.common.WorkScheduler
 import java.time.Duration
 import javax.inject.Inject
 
 class AndroidBackgroundTaskRunner
 @Inject
 constructor(
-    @param:ApplicationContext private val context: Context,
+    private val scheduler: WorkScheduler,
 ) : BackgroundTaskRunner {
 
-  /**
-   * @throws IllegalStateException - If worker isn't initialized properly. generally, it can't
-   *   happen
-   */
   override suspend fun scheduleAttachmentProcessing(messageId: MessageId) {
     val request =
         OneTimeWorkRequestBuilder<FinishSendAttachmentMessageWorker>()
@@ -33,21 +28,14 @@ constructor(
             .build()
 
     // 使用 enqueueUniqueWork 按 messageId 去重，避免崩溃恢复/用户双击重试产生重复 Worker
-    WorkManager.getInstance(context)
-        .enqueueUniqueWork(
-            "process_attachment_${messageId.value}",
-            ExistingWorkPolicy.KEEP,
-            request,
-        )
+    scheduler.enqueueUnique("process_attachment_${messageId.value}", request)
   }
 
-  override suspend fun scheduleDataMigration(userId: UserId, forceReplace: Boolean) {
+  override fun scheduleDataMigration(userId: UserId): Flow<BackgroundTaskState> {
     val request =
         OneTimeWorkRequestBuilder<MigrateLegacyDataWorker>()
             .setInputData(workDataOf(KEY_MIGRATION_USER_ID to userId.value))
             .build()
-    val policy = if (forceReplace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
-    WorkManager.getInstance(context)
-        .enqueueUniqueWork("legacy_data_migration_${userId.value}", policy, request)
+    return scheduler.enqueueOrResume("legacy_data_migration_${userId.value}", request)
   }
 }

@@ -8,3 +8,14 @@ internal fun failureWithLog(reason: String, throwable: Throwable? = null): Worke
   KermitLoggers.bgTask.w(throwable) { "WorkManager failure on <$reason>" }
   return WorkerResult.failure(workDataOf("error" to reason))
 }
+
+internal suspend fun executeSafely(
+    onFailure: suspend (Exception) -> WorkerResult = { failureWithLog("Worker failed", it) },
+    block: suspend () -> WorkerResult,
+): WorkerResult = try {
+  block()
+} catch (e: kotlin.coroutines.cancellation.CancellationException) {
+  throw e
+} catch (e: Exception) {
+  onFailure(e)
+}

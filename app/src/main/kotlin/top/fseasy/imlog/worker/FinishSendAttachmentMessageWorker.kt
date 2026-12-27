@@ -7,7 +7,6 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import kotlinx.coroutines.CancellationException
 import top.fseasy.imlog.R
 import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
@@ -59,7 +58,20 @@ constructor(
             ?: return failureWithLog("InputData: missing $KEY_MESSAGE_ID")
     val messageId = MessageId(rawMessageId)
 
-    return try {
+    return executeSafely(onFailure = { e ->
+      if (runAttemptCount >= DEFAULT_MAX_RETRIES) {
+        processAttachmentUseCase.onRetriesExhausted(
+            messageId = messageId,
+            failedStage = AttachmentProcessingStage.ReadingTask,
+        )
+        failureWithLog(e.message ?: "$e", throwable = e)
+      } else {
+        KermitLoggers.bgTask.w(e) {
+          "Unexpected exception on $messageId, attempt=$runAttemptCount/$DEFAULT_MAX_RETRIES"
+        }
+        Result.retry()
+      }
+    }) {
       when (val outcome = processAttachmentUseCase(messageId)) {
         ProcessAttachmentOutcome.Success -> Result.success()
         ProcessAttachmentOutcome.PermanentFailure ->
@@ -75,21 +87,6 @@ constructor(
             Result.retry()
           }
         }
-      }
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: Exception) {
-      if (runAttemptCount >= DEFAULT_MAX_RETRIES) {
-        processAttachmentUseCase.onRetriesExhausted(
-            messageId = messageId,
-            failedStage = AttachmentProcessingStage.ReadingTask,
-        )
-        failureWithLog(e.message ?: "$e", throwable = e)
-      } else {
-        KermitLoggers.bgTask.w(e) {
-          "Unexpected exception on $messageId, attempt=$runAttemptCount/$DEFAULT_MAX_RETRIES"
-        }
-        Result.retry()
       }
     }
   }

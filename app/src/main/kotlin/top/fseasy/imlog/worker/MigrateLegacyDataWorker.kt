@@ -9,7 +9,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import kotlinx.coroutines.CancellationException
+import top.fseasy.imlog.worker.common.taskProgress
 import top.fseasy.imlog.R
 import top.fseasy.imlog.data.storage.migration.AndroidStorageDataMigrationRunner
 import top.fseasy.imlog.domain.model.UserId
@@ -25,8 +25,8 @@ internal constructor(
     private val migrationRunner: AndroidStorageDataMigrationRunner,
 ) : CoroutineWorker(appContext = appContext, params = workerParams) {
 
-  override suspend fun doWork(): Result {
-    val rawUserId = inputData.getString(KEY_MIGRATION_USER_ID) ?: return Result.failure()
+  override suspend fun doWork(): Result = executeSafely {
+    val rawUserId = inputData.getString(KEY_MIGRATION_USER_ID) ?: return@executeSafely Result.failure()
     val userId = UserId(rawUserId)
 
     WorkerNotificationHelper.ensureLowImportanceChannel(
@@ -36,22 +36,20 @@ internal constructor(
     )
     setForeground(createForegroundInfo(DataMigrationStep.CheckingEnvironment, 0, 0))
 
-    return try {
-      var lastNotifyMs = 0L
-      val result =
-          migrationRunner.executeInWorker(userId) { step, done, total ->
-            val now = System.currentTimeMillis()
-            if (now - lastNotifyMs >= 250L || (total > 0 && done == total)) {
-              lastNotifyMs = now
-              updateNotification(step, done, total)
-            }
+    var lastNotifyMs = 0L
+    val result =
+        migrationRunner.executeInWorker(userId) { step, done, total ->
+          val now = System.currentTimeMillis()
+          if (now - lastNotifyMs >= 250L || (total > 0 && done == total)) {
+            lastNotifyMs = now
+            setProgressAsync(taskProgress(step.name, done, total))
+            updateNotification(step, done, total)
           }
-      if (result.isSuccess) Result.success() else Result.failure()
-    } catch (e: CancellationException) {
-      throw e
-    } catch (_: Exception) {
-      Result.failure()
-    }
+        }
+    result.fold(
+        onSuccess = { Result.success() },
+        onFailure = { failureWithLog("Migration failed", it) },
+    )
   }
 
   private fun createForegroundInfo(step: DataMigrationStep, done: Int, total: Int): ForegroundInfo {

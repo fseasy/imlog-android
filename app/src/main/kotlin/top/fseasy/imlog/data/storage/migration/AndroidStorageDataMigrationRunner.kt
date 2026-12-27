@@ -5,9 +5,7 @@ import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import top.fseasy.imlog.data.commonmain.migration.StorageDataVersionSpec
@@ -36,20 +34,14 @@ constructor(
     private val migrationsByFromVersion: StorageDataMigrationRegistry,
 ) : StorageDataMigrationRunner {
 
-  private val _state = MutableStateFlow<DataMigrationState>(DataMigrationState.Idle)
-  override val state: StateFlow<DataMigrationState> = _state.asStateFlow()
-
-  override suspend fun startIfNeeded(userId: UserId) {
-    if (_state.value is DataMigrationState.Running) return
-    _state.value = DataMigrationState.Running(DataMigrationStep.CheckingEnvironment)
-    backgroundTaskRunner.scheduleDataMigration(userId, forceReplace = false)
-  }
-
-  override suspend fun retry(userId: UserId) {
-    if (_state.value is DataMigrationState.Running) return
-    _state.value = DataMigrationState.Running(DataMigrationStep.CheckingEnvironment)
-    backgroundTaskRunner.scheduleDataMigration(userId, forceReplace = true)
-  }
+  override fun startIfNeeded(userId: UserId): Flow<DataMigrationState> =
+      migrationStates(
+          isCurrent = {
+            (userRepository.getDataMigrationVersion(userId) ?: StorageDataVersionSpec.CURRENT_VERSION) >=
+                StorageDataVersionSpec.CURRENT_VERSION
+          },
+          schedule = { backgroundTaskRunner.scheduleDataMigration(userId) },
+      )
 
   suspend fun executeInWorker(
       userId: UserId,
@@ -57,7 +49,6 @@ constructor(
   ): Result<Unit> =
       withContext(Dispatchers.IO) {
         try {
-          _state.value = DataMigrationState.Running(DataMigrationStep.CheckingEnvironment)
           onProgress(DataMigrationStep.CheckingEnvironment, 0, 0)
 
           var currentVersion =
@@ -75,7 +66,6 @@ constructor(
                 ownerUserId = userId,
                 activeRootUri = activeRootUri,
                 onProgress = { step, done, total ->
-                  _state.value = DataMigrationState.Running(step, done, total)
                   onProgress(step, done, total)
                 },
             )
@@ -85,23 +75,19 @@ constructor(
             currentVersion = migration.toVersion
           }
 
-          _state.value = DataMigrationState.Completed
           Result.success(Unit)
         } catch (e: SecurityException) {
           Timber.w(e, "SAF permission lost during migration, clearing root uri")
           clearRootUriSafely()
-          _state.value = DataMigrationState.Failed(e.message)
           Result.failure(e)
         } catch (e: StorageException.RootUnavailable) {
           Timber.w(e, "Shared root unavailable during migration, clearing root uri")
           clearRootUriSafely()
-          _state.value = DataMigrationState.Failed(e.message)
           Result.failure(e)
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
           Timber.e(e, "Storage data migration failed")
-          _state.value = DataMigrationState.Failed(e.message)
           Result.failure(e)
         }
       }
