@@ -1,4 +1,4 @@
--- Paging for message timeline pagenation
+-- Message timeline pagination
 -- Extra fields:
 -- 1. quote message (sender name, type, thumbnail-name, created-at)
 -- 2. file processing task (temp file)

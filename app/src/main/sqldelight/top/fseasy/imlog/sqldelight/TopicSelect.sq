@@ -3,7 +3,7 @@ getTopicById:
 SELECT * FROM topics WHERE id = ?;
 
 
--- Home Screen Topic list (get last messaage on the fly)
+-- Home screen topic list (get the latest message on the fly)
 getCurrentUserHomeScreenTopics:
 SELECT
     t.id,
@@ -15,10 +15,8 @@ SELECT
         WHEN m.id IS NULL THEN 0
         -- No reading while has messages, unread
         WHEN tms.last_read_message_id IS NULL THEN 1
-        -- Timing of last read message id < latest message (m.id), unread
-        -- NOTE: message id is timing-asc awareness, so we can use `<`
+        -- Compare the last read ID with the latest message ID using UUIDv7 ordering.
         WHEN tms.last_read_message_id < m.id THEN 1
-        -- last read timing >= latest message timeing, unread=false
         ELSE 0
     END AS has_unread,
     -- for ui display and sort：if has message: m.created_at, else topic.created_at

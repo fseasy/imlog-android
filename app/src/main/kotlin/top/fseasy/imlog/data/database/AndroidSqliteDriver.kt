@@ -6,7 +6,7 @@ import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import top.fseasy.imlog.data.commonmain.migration.database.DatabaseMigrations
 import top.fseasy.imlog.sqldelight.SqlDelightDb
 
-/** It will be provided as singleton by Hilt Singleton Binds. see `di.DatabseModel` */
+/** Used by `di.DatabaseModule` to create the singleton database. */
 fun createAndroidSqliteDriver(context: Context): AndroidSqliteDriver {
   val driver =
       AndroidSqliteDriver(
