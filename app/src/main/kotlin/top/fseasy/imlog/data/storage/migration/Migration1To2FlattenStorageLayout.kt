@@ -142,6 +142,7 @@ constructor(
 
       plannedFile.parentFile?.mkdirs()
       val finalTargetFile = safFileOps.resolveCollisionFreeLocalFile(plannedFile)
+      // REVIEW-IGNORE(R09): V1 → V2 仅迁移开发数据，缩略图移动失败不阻止版本推进。
       if (safFileOps.moveLocalFile(oldFile, finalTargetFile)) {
         val actualModel =
             AppManagedPathModel.Internal(
@@ -187,6 +188,7 @@ constructor(
           if (safTreeUriResolver.exists(rootUri, plannedModel.fullRelativePath)) {
             updateSharedPathInDb(row.oldEncoded, plannedModel)
           } else {
+            // REVIEW-IGNORE(R09): V1 → V2 仅迁移开发数据，未匹配到旧文件时允许跳过。
             KermitLoggers.storage.w {
               "Legacy SAF file missing, skip: ${row.oldModel.fullRelativePath}"
             }

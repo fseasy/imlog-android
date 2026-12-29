@@ -71,6 +71,7 @@ constructor(
             )
 
             // 每跑完一级立刻推进并持久化版本号，强杀后自动从下一级接力
+            // REVIEW-IGNORE(R09): 仅 V0 → V1 → V2 开发数据允许部分文件失败后推进版本，新迁移不适用。
             userRepository.updateDataMigrationVersion(userId, migration.toVersion)
             currentVersion = migration.toVersion
           }

@@ -137,6 +137,7 @@ constructor(
       }
     }
 
+    // REVIEW-IGNORE(R08): 仅 V0 → V1 开发数据，接受枚举或复制不完整时仍尝试删除源目录的风险。
     runCatching { DocumentsContract.deleteDocument(resolver, srcDirUri) }
   }
 
@@ -238,6 +239,7 @@ constructor(
           throw e
         }
 
+    // REVIEW-IGNORE(R09): 仅 V1 → V2 开发数据，打开流返回 null 时跳过此文件，迁移仍可继续。
     if (copied) {
       onMovedAndNeedUpdateDb(actualSegments)
       runCatching { DocumentsContract.deleteDocument(resolver, srcDocUri) }
@@ -296,6 +298,7 @@ constructor(
     for (subDir in subDirs) {
       if (!deleteEmptySafDirs(subDir)) allEmpty = false
     }
+    // REVIEW-IGNORE(R08): 仅 V1 → V2 开发数据，接受查询返回 null 时可能误判为空目录的风险。
     return if (!hasFiles && allEmpty) {
       runCatching { DocumentsContract.deleteDocument(resolver, dirUri) }.getOrDefault(false)
     } else {
