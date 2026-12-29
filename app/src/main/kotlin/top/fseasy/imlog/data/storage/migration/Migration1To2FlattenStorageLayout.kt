@@ -60,6 +60,7 @@ constructor(
 
     prepareSharedStorageLayoutUseCase()
 
+    // REVIEW-IGNORE(R26): V1 → V2 仅迁移开发数据，接受全量读取和分组的内存开销。
     val attachmentRows = dbRunner.read {
       database.messageMigrationQueries.selectMessagesWithAttachments().executeAsList()
     }

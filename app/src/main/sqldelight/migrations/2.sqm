@@ -24,7 +24,7 @@ CREATE TABLE message_attachment_processing_task_states_new (
    error_user_retryable INTEGER AS kotlin.Boolean DEFAULT NULL
 );
 
--- 2. migrate data from old to new => SKIP => 直接删除，因为 task 执行应该非常快，不太可能涉及数据迁移]
+-- REVIEW-IGNORE(R39): 旧库仅含开发数据，正式版无需从此版本升级，允许丢弃未完成的附件任务。
 -- 3. drop old
 DROP TABLE message_attachment_processing_task_states;
 
@@ -48,9 +48,7 @@ CREATE TABLE tmp_topic_message_state (
     draft_voice_content TEXT AS kotlin.Result<VoiceDraft>,
     PRIMARY KEY (topic_id, user_id)
 );
--- migration: NOTE, here we just dropped the old draft(Result<MessageDraft>).
---      it's recommended to register a callback to parse it and fill to the new field.
---      as currently it's in deving stage, no customer data, we just delete them.
+-- REVIEW-IGNORE(R39): 仅此开发版旧库允许跳过旧草稿，保留已读位置。
 INSERT INTO tmp_topic_message_state
     (topic_id, user_id, last_read_message_id)
 SELECT topic_id, user_id, last_read_message_id

@@ -39,6 +39,8 @@ class ExtractWaveformStep(
       return
     }
 
+    // REVIEW-IGNORE(R33): 音频时长由 ReviewMetadataStep 补全。已有波形时会跳过本步骤，
+    // 因此这里只保存波形，即使时长缺失也不从解码结果回填。
     val isSetSuccess =
         messageRepository.setWaveform(messageId = task.messageId, waveform = result.waveform)
     if (!isSetSuccess) {

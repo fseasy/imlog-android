@@ -2,7 +2,7 @@
 
 审查基线为 [141b996](https://github.com/fseasy/imlog-android/commit/141b996b03fc4a8fdd963afbad675d0fd614b075)。共 44 项，沿用原审查编号 R01–R44。本文按处理优先级排列，**进度以 GitHub 汇总 Issue 中的复选框为准**。文档保留审查时的快照，不自动同步。
 
-本批已修复 R01、R03、R04、R06、R10、R11、R17、R28、R36，R44 部分完成。R02 已隐藏归档入口，按 V1 范围关闭。R05 按 V1 业务约束接受风险并关闭，头像文件清理并入 R11。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 44 项，全部通过，其中 16 项覆盖持久化和语音草稿。
+本批已修复 R01、R03、R04、R06、R10、R11、R17、R28、R36，R44 部分完成。R02 已隐藏归档入口，按 V1 范围关闭。R05 按 V1 业务约束接受风险并关闭，头像文件清理并入 R11。R08、R09、R26、R39 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。R33 已接受音频时长缺失时的播放风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 44 项，全部通过，其中 16 项覆盖持久化和语音草稿。
 
 P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和内部录音打开。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
 
@@ -133,14 +133,6 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
   - 建议　在引用表 LEFT JOIN 的 ON 中增加 quoted_messages.is_deleted = 0，保留回复行及原引用 ID。
   - 验收　B 引用 A，软删除 A 后仍可看到 B，引用显示已删除，正文和缩略图均不可见。
 
-### [#66 媒体播放](https://github.com/fseasy/imlog-android/issues/66)
-
-- [ ] **R33 · P1 音频提取出时长后未回填数据库**
-  - 位置　[AudioWaveformExtractor.kt:7](../app/src/main/kotlin/top/fseasy/imlog/domain/port/audio/AudioWaveformExtractor.kt#L7) · [ExtractWaveformStep.kt:26](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/composer/sendattachment/pipeline/step/ExtractWaveformStep.kt#L26) · [ExtractWaveformStep.kt:42](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/composer/sendattachment/pipeline/step/ExtractWaveformStep.kt#L42) · [MessageRepositoryImpl.kt:99](../app/src/main/kotlin/top/fseasy/imlog/data/commonmain/repository/MessageRepositoryImpl.kt#L99)
-  - 影响　元数据探测失败但解码得到有效时长时，当前只保存波形。播放查询遇到空时长直接返回 null。
-  - 建议　音频时长缺失时回填可靠的正时长。视频优先采用容器时长。评估允许播放器在时长未知时加载。
-  - 验收　输入缺少索引时长但可正常解码的音频，确认保存后能播放和拖动。
-
 ### [#67 工程质量与统计](https://github.com/fseasy/imlog-android/issues/67)
 
 - [ ] **R42 · P1 关键失败路径缺少自动化测试**
@@ -158,24 +150,6 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
   - 影响　级联删除数据库记录后，内部缩略图、草稿和未完成缓存可能失去引用。注释提到的启动清理未找到实现。
   - 建议　先确定共享原件保留策略。仅对应用受管文件记录回收计划，提交后复查引用、租约和保留期。
   - 验收　删除包含播放中附件的 Topic，确认在用文件直到释放才回收，其他 Topic 引用和用户原件不受影响。
-
-- [ ] **R26 · P2 存储迁移同时保留多份全量集合**
-  - 位置　[Migration1To2FlattenStorageLayout.kt:62](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L62) · [Migration1To2FlattenStorageLayout.kt:69](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L69) · [Migration1To2FlattenStorageLayout.kt:81](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L81) · [Migration1To2FlattenStorageLayout.kt:166](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L166) · [Migration1To2FlattenStorageLayout.kt:227](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L227) · [AfterVersion2Migration.kt:47](../app/src/main/kotlin/top/fseasy/imlog/data/commonmain/migration/database/AfterVersion2Migration.kt#L47)
-  - 影响　全量读取后又去重、分组和建索引，大量附件可能抬高内存峰值。逐条写库增加调度开销。
-  - 建议　按稳定键分批或按目录处理，保留跨批同路径去重与重名匹配语义。短事务批量更新，及时释放缓存。
-  - 验收　大数据集记录峰值内存与耗时，覆盖跨批重复路径、重名文件和中断续跑。
-
-- [ ] **R39 · P2 旧版数据库升级会丢弃任务和草稿**
-  - 位置　[2.sqm:27](../app/src/main/sqldelight/migrations/2.sqm#L27) · [2.sqm:51](../app/src/main/sqldelight/migrations/2.sqm#L51) · [Migrate2To4Test.kt:1](../app/src/test/kotlin/top/fseasy/imlog/data/commonmain/database/migration/Migrate2To4Test.kt#L1)
-  - 影响　历史迁移明确跳过旧任务和草稿。实际影响取决于是否有需要保留数据的旧版本用户。
-  - 建议　明确兼容基线。需要支持时提供可行的升级或恢复路径，已发布迁移应先评估兼容性。
-  - 验收　用带未完成任务和草稿的旧库验证支持的升级路径，记录已丢弃且无法恢复的数据范围。
-
-- [ ] **R41 · P2 系统备份与共享附件恢复策略待明确**
-  - 位置　[AndroidManifest.xml:16](../app/src/main/AndroidManifest.xml#L16) · [AndroidStorageDataMigrationRunner.kt:74](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L74)
-  - 影响　allowBackup 已开启。数据库、缓存与 SAF 授权生命周期不同，恢复后可能有失效路径。实际范围取决于设备与备份配置。
-  - 建议　确定备份范围、临时文件排除规则及重新授权流程，恢复后核对引用完整性。
-  - 验收　在测试设备恢复数据，模拟根目录未授权或附件缺失，验证提示与重新关联。
 
 ### [#63 话题与首页](https://github.com/fseasy/imlog-android/issues/63)
 
@@ -325,6 +299,17 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
   - 建议　修正注释。若渠道已发布，先评估用户设置兼容性，再决定保留原 ID 或迁移。
   - 验收　核对注释及新装和升级后的通知渠道，避免重复创建或丢失设置。
 
+## TODO · 后续处理
+
+### [#61 存储与迁移](https://github.com/fseasy/imlog-android/issues/61)
+
+- [ ] **R41 · 明确系统备份与共享附件恢复策略（原 P2）**
+  - 处理时机　制定备份与恢复方案时一并处理，本轮暂缓。
+  - 场景　当前已开启 `allowBackup`。换机后，消息记录可能已恢复，但附件文件缺失或共享目录尚未授权。
+  - 待决定　哪些数据参与备份、哪些缓存应排除，以及如何提示用户重新授权目录或找回缺失附件。
+  - 验收　分别模拟目录未授权和文件缺失，确认提示准确，重新授权后能打开仍存在的附件。
+  - 位置　[AndroidManifest.xml:16](../app/src/main/AndroidManifest.xml#L16)
+
 ## 已关闭 · V1 话题操作与迁移版本写入零行
 
 ### [#63 话题与首页](https://github.com/fseasy/imlog-android/issues/63)
@@ -347,6 +332,14 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
   - 处理决定　仅涉及开发数据的旧版存储迁移（V0 → V1 → V2），接受风险，不修改代码。相同范围的后续审查不再告警。若用于正式用户数据或复用于新迁移，需重新评估。
   - 位置　[Migration1To2FlattenStorageLayout.kt:136](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L136) · [Migration1To2FlattenStorageLayout.kt:186](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L186) · [Migration1To2FlattenStorageLayout.kt:210](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L210) · [SafMigrationFileOps.kt:225](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L225) · [SafMigrationFileOps.kt:319](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L319) · [AndroidStorageDataMigrationRunner.kt:74](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L74) · [AndroidStorageDataMigrationRunner.kt:84](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L84)
 
+- [x] **R26 · 已关闭 · 存储迁移同时保留多份全量集合（原 P2）**
+  - 处理决定　存储 V1 → V2 只处理开发期附件，正式版无需从该布局升级。接受全量读取、去重和分组带来的内存峰值，不增加分批处理。若复用于新迁移或涉及正式用户数据，重新评估。
+  - 位置　[Migration1To2FlattenStorageLayout.kt:62](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L62) · [Migration1To2FlattenStorageLayout.kt:69](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L69) · [Migration1To2FlattenStorageLayout.kt:81](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L81) · [Migration1To2FlattenStorageLayout.kt:166](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L166) · [Migration1To2FlattenStorageLayout.kt:227](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L227) · [AfterVersion2Migration.kt:47](../app/src/main/kotlin/top/fseasy/imlog/data/commonmain/migration/database/AfterVersion2Migration.kt#L47)
+
+- [x] **R39 · 已关闭 · 旧版数据库升级会丢弃任务和草稿（原 P2）**
+  - 处理决定　数据库 `2.sqm` 只处理开发期旧库，正式版无需从该版本升级。接受旧附件任务和草稿在升级后无法恢复，不增加转换逻辑。若扩大升级支持范围或涉及正式用户数据，重新评估。
+  - 位置　[2.sqm:27](../app/src/main/sqldelight/migrations/2.sqm#L27) · [2.sqm:51](../app/src/main/sqldelight/migrations/2.sqm#L51) · [Migrate2To4Test.kt:1](../app/src/test/kotlin/top/fseasy/imlog/data/commonmain/database/migration/Migrate2To4Test.kt#L1)
+
 ## 已关闭 · 文本和引用草稿保存
 
 ### [#62 输入与录音](https://github.com/fseasy/imlog-android/issues/62)
@@ -357,3 +350,14 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
   - 关闭原因　退出补写只有在原写入失败、没有后续变更触发成功保存、且数据库在补写时已经恢复的情况下才有收益。持续故障下重复写入无效。额外的异步补写还可能在快速重进会话后用旧值覆盖新值，实例内的互斥锁无法协调两个会话。基于当前本地草稿用途和已有重试，预计收益低，不值得增加跨会话写入协调逻辑。此判断基于代码路径，暂无故障率统计。
   - 审查边界　仅豁免上述抛错后同值未再调度的问题。UPDATE 返回零行、语音草稿、已发送消息和其他 Store 调用方仍须正常审查。若出现实际丢稿反馈、可复现的频繁失败，或重试策略、保存时机、可靠性要求变化，重新评估。
   - 位置　[StateFlowPersistedStore.kt:55](../app/src/main/kotlin/top/fseasy/imlog/common/StateFlowPersistedStore.kt#L55) · [TextDraftStateHolder.kt:116](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/TextDraftStateHolder.kt#L116) · [QuotedMessageDraftStateHolder.kt:98](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/QuotedMessageDraftStateHolder.kt#L98)
+
+## 已关闭 · 波形提取与音频时长
+
+### [#66 媒体播放](https://github.com/fseasy/imlog-android/issues/66)
+
+- [x] **R33 · 已关闭 · 音频提取出时长后未回填数据库（原 P1）**
+  - 处理决定　音频时长由 `ReviewMetadataStep` 负责补全。`ExtractWaveformStep` 只保存波形，不用解码结果回填时长。
+  - 关闭原因　元数据复查会对缺失或非正的音频时长重新探测，取得正值后写入数据库。已有波形时直接跳过波形提取，提取失败也允许继续。让这个可选步骤再写时长，会让元数据补全依赖波形是否需要生成。
+  - 接受风险　若复查后时长仍为 null，即使波形解码能得到有效时长，播放查询仍返回 null，该音频无法通过此路径播放。结论来自静态审查，暂无发生率数据。
+  - 审查边界　仅接受波形步骤不回填音频时长。元数据探测成功却未正确保存、已有有效时长仍无法播放等问题仍须审查。若出现实际样本或产品要求支持未知时长播放，重新评估。
+  - 位置　[ReviewMetadataStep.kt:87](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/composer/sendattachment/pipeline/step/ReviewMetadataStep.kt#L87) · [ExtractWaveformStep.kt:24](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/composer/sendattachment/pipeline/step/ExtractWaveformStep.kt#L24) · [MessageRepositoryImpl.kt:105](../app/src/main/kotlin/top/fseasy/imlog/data/commonmain/repository/MessageRepositoryImpl.kt#L105)
