@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
   @Inject lateinit var timeFormatter: ImTimeFormatter
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    setTheme(R.style.Theme_Imlog)
     super.onCreate(savedInstanceState)
     enableEdgeToEdge(
         navigationBarStyle =

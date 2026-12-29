@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="ic_launcher_background">#F8F6F2</color>
+    <color name="launch_background">#FFFFFF</color>
+    <color name="logo_tree">#3D6456</color>
+    <color name="logo_seed">#CE943E</color>
     <color name="purple_200">#FFBB86FC</color>
     <color name="purple_500">#FF6200EE</color>
     <color name="purple_700">#FF3700B3</color>
