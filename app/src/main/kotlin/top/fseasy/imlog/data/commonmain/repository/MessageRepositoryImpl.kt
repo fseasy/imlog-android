@@ -253,15 +253,7 @@ class MessageRepositoryImpl(
       newDisplayName: String,
   ): Boolean =
       dbRunner.writeTransaction() {
-        val messageTableUpdated =
-            database.messageQueries
-                .updateVoiceRemuxedMimeAndDisplayName(
-                    mimeType = newMimeType,
-                    displayName = newDisplayName,
-                    attributesUpdatedAt = Clock.System.now(),
-                    messageId = messageId,
-                )
-                .value > 0L
+        // R06：返回 false 不会回滚事务。先更新任务，任务已清理时直接退出，避免改写消息元数据。
         val processingTableUpdated =
             database.messageAttachmentProcessingQueries
                 .setInternalCacheFilepath(
@@ -269,7 +261,18 @@ class MessageRepositoryImpl(
                     messageId = messageId,
                 )
                 .value > 0L
-        return@writeTransaction messageTableUpdated && processingTableUpdated
+        if (!processingTableUpdated) return@writeTransaction false
+
+        // 任务的 message_id 外键保证同一写事务内消息存在，按主键更新必然命中。
+        // 若增加过滤条件（如 is_deleted = 0）或移除外键保证，消息未命中时须显式回滚。
+        database.messageQueries
+            .updateVoiceRemuxedMimeAndDisplayName(
+                mimeType = newMimeType,
+                displayName = newDisplayName,
+                attributesUpdatedAt = Clock.System.now(),
+                messageId = messageId,
+            )
+            .value > 0L
       }
 
   override suspend fun setAttachmentFilePersistedPath(
