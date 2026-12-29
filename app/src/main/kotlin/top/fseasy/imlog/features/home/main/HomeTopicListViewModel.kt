@@ -64,6 +64,7 @@ constructor(
   fun pinTopic(topicId: TopicId, currentPinState: Boolean) {
     viewModelScope.launch {
       runSuspendCatching {
+        // REVIEW-IGNORE(R05): V1 删除话题会级联删除偏好，列表刷新前发出的置顶请求可忽略零行。
         topicRepository.pinTopic(
             userId = userId,
             topicId = topicId,

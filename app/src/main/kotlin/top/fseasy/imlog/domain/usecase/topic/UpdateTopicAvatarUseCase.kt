@@ -25,6 +25,8 @@ class UpdateTopicAvatarUseCase(
     private val avatarStorageUseCase: AvatarStorageUseCase,
     private val applicationIoScope: CoroutineScope,
 ) {
+  // REVIEW-IGNORE(R05): V1 换预设或自定义头像期间若话题已删除，无需再提示更新失败。
+  // TODO(R11): 两条路径写入零行时都应保留旧头像，只回收确认未被引用的新文件。
   suspend fun updateWithPreset(
       userId: UserId,
       topicId: TopicId,
@@ -88,7 +90,7 @@ class UpdateTopicAvatarUseCase(
       throw UpdateTopicAvatarException.UpdateDatabaseFailed(e)
     }
 
-    // 3. DB 更新成功后，删掉旧头像文件
+    // TODO(R11): 正常返回也可能影响零行，不能据此认定旧头像可删除。
     if (oldAvatar is AvatarModel.StorageFile && oldAvatar != newAvatar) {
       applicationIoScope.launch {
         avatarStorageUseCase.deleteQuietlyIfStorageFile(oldAvatar)

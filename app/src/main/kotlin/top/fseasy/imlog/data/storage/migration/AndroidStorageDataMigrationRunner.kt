@@ -72,6 +72,8 @@ constructor(
 
             // 每跑完一级立刻推进并持久化版本号，强杀后自动从下一级接力
             // REVIEW-IGNORE(R09): 仅 V0 → V1 → V2 开发数据允许部分文件失败后推进版本，新迁移不适用。
+            // REVIEW-IGNORE(R05): 现有 SQL 仅递增版本，已达到或超过目标时零行符合预期。
+            // 若初始化记录缺失则需另查，零行本身不能证明版本已达标。
             userRepository.updateDataMigrationVersion(userId, migration.toVersion)
             currentVersion = migration.toVersion
           }

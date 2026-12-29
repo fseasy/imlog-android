@@ -2,7 +2,7 @@
 
 审查基线为 [141b996](https://github.com/fseasy/imlog-android/commit/141b996b03fc4a8fdd963afbad675d0fd614b075)。共 44 项，沿用原审查编号 R01–R44。本文按处理优先级排列，**进度以 GitHub 汇总 Issue 中的复选框为准**。文档保留审查时的快照，不自动同步。
 
-本批已修复 R01、R03、R04、R06、R10、R17、R28、R36，R44 部分完成。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 32 项，全部通过，其中 16 项覆盖持久化和语音草稿。
+本批已修复 R01、R03、R04、R06、R10、R17、R28、R36，R44 部分完成。R05 按 V1 业务约束接受风险并关闭，头像文件清理并入 R11。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 32 项，全部通过，其中 16 项覆盖持久化和语音草稿。
 
 P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和内部录音打开。补齐 R02 归档入口后，与 R01 一起验收。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
 
@@ -82,17 +82,12 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
   - 建议　增加归档列表或首页筛选及恢复操作。功能未就绪时可暂时隐藏归档入口。
   - 验收　归档唯一的 Topic，重启后可在界面中找到、取消归档并查看原消息。
 
-- [ ] **R05 · P1 数据库影响零行时仍按成功处理**
-  - 位置　[DeleteTopicUseCase.kt:17](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/DeleteTopicUseCase.kt#L17) · [UpdateTopicAvatarUseCase.kt:34](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L34) · [UpdateTopicAvatarUseCase.kt:77](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L77) · [TopicRepositoryImpl.kt:263](../app/src/main/kotlin/top/fseasy/imlog/data/commonmain/repository/TopicRepositoryImpl.kt#L263) · [TopicSettingsViewModel.kt:117](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L117) · [TopicSettingsViewModel.kt:138](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L138) · [TopicSettingsViewModel.kt:243](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L243) · [TopicSettingsViewModel.kt:262](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L262) · [TopicSettingsViewModel.kt:284](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L284) · [HomeTopicListViewModel.kt:65](../app/src/main/kotlin/top/fseasy/imlog/features/home/main/HomeTopicListViewModel.kt#L65) · [AndroidStorageDataMigrationRunner.kt:84](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L84)
-  - 影响　操作返回 false 也会进入 onSuccess。删除或换头像时可能误删仍被引用的文件，设置页也可能错误返回首页。
-  - 建议　明确每种操作对零行更新的约定。必须成功的写入返回明确失败或抛业务异常。确认提交后才清理文件、导航或推进版本。
-  - 验收　让各 Repository 返回 false，确认旧头像保留、没有成功导航，失败可见。单独验证允许幂等的操作。
-
-- [ ] **R11 · P1 头像更新取消时可能删掉已提交文件**
+- [ ] **R11 · P1 头像更新取消或数据库写入零行时可能误删或遗留头像文件**
   - 位置　[UpdateTopicAvatarUseCase.kt:76](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L76) · [TopicSettingsViewModel.kt:157](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L157) · [TopicSettingsViewModel.kt:181](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L181) · [ProvisionalFiles.kt:1](../app/src/main/kotlin/top/fseasy/imlog/domain/repository/ProvisionalFiles.kt#L1)
-  - 影响　数据库已提交、协程切回调用方时取消，异常分支可能删除数据库刚引用的新头像。此项依赖协程时序。
-  - 建议　复用临时文件提交机制，保护提交与所有权切换。结果不确定时重新查引用，再决定清理。
-  - 验收　在数据库提交前后分别取消任务，确认当前头像路径可读，未引用文件最终回收。
+  - 并入自 R05　[删除话题](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/DeleteTopicUseCase.kt#L22) · [更换预设头像](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L35) · [更换自定义头像](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L78)
+  - 影响　数据库已提交、协程切回调用方时取消，异常分支可能删除数据库刚引用的新头像。换头像时若话题已被删除，更新零行可能遗留新文件。若话题仍引用旧头像，删除或换头像影响零行后清理旧文件会破坏引用。
+  - 建议　保护数据库提交与文件所有权切换。删除或换头像影响零行时保留旧文件，回收本次创建且确认未被引用的新文件。取消导致提交结果不确定时，先核实引用再清理。
+  - 验收　在提交前后分别取消任务，并覆盖删除话题、切换预设和自定义头像返回 false，以及换头像期间话题被删除。确认仍被引用的头像可读，未引用的新文件最终回收。
 
 - [x] **R03 · P1 Topic Settings 使用了 Conversation 路由类型**
   - 已修复　[08b5d8f](https://github.com/fseasy/imlog-android/commit/08b5d8f76ff4f1ecd96b2759c8be4b4cd69d3965) 设置页使用自身的路由类型，已编译通过，未做真机导航验证。
@@ -149,7 +144,7 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
 - [ ] **R42 · P1 关键失败路径缺少自动化测试**
   - 位置　[Migrate2To4Test.kt:1](../app/src/test/kotlin/top/fseasy/imlog/data/commonmain/database/migration/Migrate2To4Test.kt#L1) · [LegacyTreeIndexTest.kt:1](../app/src/test/kotlin/top/fseasy/imlog/data/storage/migration/LegacyTreeIndexTest.kt#L1)
   - 影响　本轮仅发现两个受版本控制的测试文件，主要覆盖迁移。文件交接、协程取消和后台恢复容易回归。
-  - 建议　优先为 R10、R05、R06、R13 补故障注入测试。用 Fake Repository 和可控调度器覆盖取消时序，用 Android 测试验证附件处理中的 Provider 行为。
+  - 建议　优先为 R10、R11、R06、R13 补故障注入测试。用 Fake Repository 和可控调度器覆盖取消时序，用 Android 测试验证附件处理中的 Provider 行为。
   - 验收　每个已修复的高风险问题都有修复前能复现、修复后能通过的用例。
 
 ## P2 · 性能、资源管理与交互（19 项）
@@ -327,6 +322,16 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
   - 影响　pagenation、thumnail、timeing、DatabseModel 等影响检索。附件渠道 ID 的下划线后有空格，但目前创建和使用同一常量。
   - 建议　修正注释。若渠道已发布，先评估用户设置兼容性，再决定保留原 ID 或迁移。
   - 验收　核对注释及新装和升级后的通知渠道，避免重复创建或丢失设置。
+
+## 已关闭 · V1 话题操作与迁移版本写入零行
+
+### [#63 话题与首页](https://github.com/fseasy/imlog-android/issues/63)
+
+- [x] **R05 · 已关闭 · 数据库影响零行时仍按成功处理（原 P1）**
+  - 处理决定　按 [V1 单机单主人模型](../docs/ADR/NO.01-back-to-single-user.md) 接受以下范围的风险。创建话题时在同一事务写入管理员和个人偏好，当前没有成员权限变更流程。仅凭调用方未处理 false 不再重复报告。头像文件清理仍由 R11 跟踪。
+  - [话题操作](../app/src/main/sqldelight/top/fseasy/imlog/sqldelight/TopicUpdate.sq)　[删除](../app/src/main/sqldelight/top/fseasy/imlog/sqldelight/Topic.sq#L93)时话题已不存在，用户目标已满足，可返回首页。话题已删除时可忽略尚未完成的改名、描述、头像和置顶更新。V1 不开放归档。
+  - [迁移版本](../app/src/main/sqldelight/top/fseasy/imlog/sqldelight/UserInitData.sq#L51)　现有 SQL 仅允许版本递增，已达到或超过目标版本时零行符合预期。
+  - 重新评估　零行本身不能证明话题已删除或版本已达标。若发现话题仍存在但写入失败、成员或偏好异常、初始化记录缺失，或引入多人协作、权限变更、同步、归档及新迁移，重新审查相关路径。
 
 ## 已关闭 · 仅开发数据的历史迁移
 

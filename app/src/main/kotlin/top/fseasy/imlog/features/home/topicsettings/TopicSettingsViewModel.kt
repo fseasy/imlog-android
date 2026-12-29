@@ -105,6 +105,8 @@ constructor(
               initialValue = TopicSettingsUiState.Loading,
           )
 
+  // REVIEW-IGNORE(R05): V1 创建话题时同时写入管理员和偏好，且不支持变更权限。
+  // 话题已删除时，改名、修改描述和置顶无需再提示失败。开放归档或多人协作时重新评估。
   fun updateTopicName(rawName: String) {
     val trimmed = rawName.trim()
     if (trimmed.isEmpty()) return
