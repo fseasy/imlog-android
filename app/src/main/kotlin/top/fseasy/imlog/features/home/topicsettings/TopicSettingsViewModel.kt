@@ -280,6 +280,7 @@ constructor(
     val current = uiStateFlow.value as? TopicSettingsUiState.Success ?: return
     if (current.isDeleting || isDeletingFlow.value || imageCropper.cropState != null) return
 
+    if (isUpdatingAvatarFlow.value) return
     updateAvatarJob?.cancel()
     isDeletingFlow.value = true
     viewModelScope.launch {

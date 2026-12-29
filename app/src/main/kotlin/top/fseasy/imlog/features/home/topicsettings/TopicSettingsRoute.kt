@@ -243,24 +243,26 @@ internal fun TopicSettingsBody(
     }
 
     // 4. 危险操作组
+    val canDelete = interactiveEnabled && !uiState.isUpdatingAvatar
+    val deleteColor = MaterialTheme.colorScheme.error.copy(alpha = if (canDelete) 1f else 0.38f)
     SettingsGroupCard {
       ListItem(
           leadingContent = {
             Icon(
                 imageVector = Icons.Outlined.Delete,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
+                tint = deleteColor,
             )
           },
           colors = ListItemDefaults.colors(containerColor = Color.Transparent),
           modifier =
-              Modifier.fillMaxWidth().clickable(enabled = interactiveEnabled) {
+              Modifier.fillMaxWidth().clickable(enabled = canDelete) {
                 showDeleteDialog = true
               },
       ) {
         Text(
             text = stringResource(R.string.topic_settings_delete_topic),
-            color = MaterialTheme.colorScheme.error,
+            color = deleteColor,
         )
       }
     }
