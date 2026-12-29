@@ -2,9 +2,9 @@
 
 审查基线为 [141b996](https://github.com/fseasy/imlog-android/commit/141b996b03fc4a8fdd963afbad675d0fd614b075)。共 44 项，沿用原审查编号 R01–R44。本文按处理优先级排列，**进度以 GitHub 汇总 Issue 中的复选框为准**。文档保留审查时的快照，不自动同步。
 
-本批已修复 R01、R03、R04、R06、R10、R17、R28、R36，R44 部分完成。R05 按 V1 业务约束接受风险并关闭，头像文件清理并入 R11。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 32 项，全部通过，其中 16 项覆盖持久化和语音草稿。
+本批已修复 R01、R03、R04、R06、R10、R17、R28、R36，R44 部分完成。R02 已隐藏归档入口，按 V1 范围关闭。R05 按 V1 业务约束接受风险并关闭，头像文件清理并入 R11。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 32 项，全部通过，其中 16 项覆盖持久化和语音草稿。
 
-P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和内部录音打开。补齐 R02 归档入口后，与 R01 一起验收。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
+P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和内部录音打开。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
 
 ## 按模块跟踪
 
@@ -43,10 +43,10 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
 ### [#63 话题与首页](https://github.com/fseasy/imlog-android/issues/63)
 
 - [x] **R01 · P0 归档开关读取了错误字段**
-  - 已修复　[292b02d](https://github.com/fseasy/imlog-android/commit/292b02db46bbccf86b92470eec40520e5295a122) 开关读取 topic.archived。归档列表入口由 R02 跟踪，仍待真机验收。
+  - 已修复　[292b02d](https://github.com/fseasy/imlog-android/commit/292b02db46bbccf86b92470eec40520e5295a122) 开关读取 topic.archived。V1 已隐藏归档入口（R02），开关真机验收推迟至重新开放归档前。
   - 位置　[TopicSettingsUiModel.kt:70](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsUiModel.kt#L70) · [Topic.kt:97](../app/src/main/kotlin/top/fseasy/imlog/domain/model/Topic.kt#L97) · [TopicRepositoryImpl.kt:369](../app/src/main/kotlin/top/fseasy/imlog/data/commonmain/repository/TopicRepositoryImpl.kt#L369) · [TopicRepositoryImpl.kt:372](../app/src/main/kotlin/top/fseasy/imlog/data/commonmain/repository/TopicRepositoryImpl.kt#L372) · [TopicSettingsViewModel.kt:258](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L258)
   - 影响　数据库写入 topics.archived，界面却读取默认值为 false 的 preference.isArchived。再次点击时仍会请求归档，无法取消。
-  - 建议　界面改读 topic.archived，核对用途后移除重复的偏好字段。与 R02 一起验收。
+  - 建议　界面改读 topic.archived，核对用途后移除重复的偏好字段。
   - 验收　归档后开关为开，再次点击能取消。重进页面后状态与数据库一致。
 
 ## P1 · 业务正确性与失败恢复（15 项）
@@ -76,11 +76,12 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
 
 ### [#63 话题与首页](https://github.com/fseasy/imlog-android/issues/63)
 
-- [ ] **R02 · P1 归档后缺少重新访问入口**
+- [x] **R02 · P1 归档后缺少重新访问入口**
+  - 已关闭　[359feae](https://github.com/fseasy/imlog-android/commit/359feae24feb9a54eab67e95dd639b7c2526d078) V1 不开放归档，已隐藏话题设置中的归档开关。已有归档数据保持不变，V1 未提供恢复入口。
   - 位置　[TopicSelect.sq:53](../app/src/main/sqldelight/top/fseasy/imlog/sqldelight/TopicSelect.sq#L53) · [TopicSettingsRoute.kt:237](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsRoute.kt#L237) · [MainNavHost.kt:47](../app/src/main/kotlin/top/fseasy/imlog/navigation/MainNavHost.kt#L47)
   - 影响　首页只显示未归档 Topic，当前导航中未找到归档列表。退出后用户可能无法再次打开已有记录。
-  - 建议　增加归档列表或首页筛选及恢复操作。功能未就绪时可暂时隐藏归档入口。
-  - 验收　归档唯一的 Topic，重启后可在界面中找到、取消归档并查看原消息。
+  - V1 验证　已核对源码，归档开关及其回调均已注释，未做真机验证。
+  - 重新开放前验收　归档唯一的 Topic，重启后可在界面中找到、取消归档并查看原消息。
 
 - [ ] **R11 · P1 头像更新取消或数据库写入零行时可能误删或遗留头像文件**
   - 位置　[UpdateTopicAvatarUseCase.kt:76](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L76) · [TopicSettingsViewModel.kt:157](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L157) · [TopicSettingsViewModel.kt:181](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L181) · [ProvisionalFiles.kt:1](../app/src/main/kotlin/top/fseasy/imlog/domain/repository/ProvisionalFiles.kt#L1)
