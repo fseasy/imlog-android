@@ -135,7 +135,7 @@ fun TopicSettingsRoute(
             TopicSettingsBody( // 原 TopicSettingsContent 里的内容区，不用再套 Scaffold
                 uiState = state,
                 onTogglePin = viewModel::togglePin,
-                onToggleArchive = viewModel::toggleArchive,
+                // onToggleArchive = viewModel::toggleArchive,
                 onDeleteTopic = viewModel::deleteTopic,
                 onUpdateTopicName = viewModel::updateTopicName,
                 onUpdateTopicDescription = viewModel::updateTopicDescription,
@@ -152,7 +152,7 @@ fun TopicSettingsRoute(
 internal fun TopicSettingsBody(
     uiState: TopicSettingsUiState.Success,
     onTogglePin: () -> Unit,
-    onToggleArchive: () -> Unit,
+    // onToggleArchive: () -> Unit,
     onDeleteTopic: () -> Unit,
     onUpdateTopicName: (String) -> Unit,
     onUpdateTopicDescription: (String) -> Unit,
@@ -223,22 +223,23 @@ internal fun TopicSettingsBody(
       }
     }
 
-    // 3. 偏好设置组（置顶 / 归档）
+    // 3. 偏好设置组（置顶）
     SettingsGroupCard {
       TopicPinSetting(
           isPinned = topic.isPinned,
           enabled = interactiveEnabled,
           onTogglePin = onTogglePin,
       )
-      HorizontalDivider(
-          modifier = Modifier.padding(horizontal = 16.dp),
-          color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-      )
-      TopicArchiveSetting(
-          isArchived = topic.isArchived,
-          enabled = interactiveEnabled,
-          onToggleArchive = onToggleArchive,
-      )
+      // V1 不开放归档，待支持查看和恢复已归档话题后再启用。
+      // HorizontalDivider(
+      //     modifier = Modifier.padding(horizontal = 16.dp),
+      //     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+      // )
+      // TopicArchiveSetting(
+      //     isArchived = topic.isArchived,
+      //     enabled = interactiveEnabled,
+      //     onToggleArchive = onToggleArchive,
+      // )
     }
 
     // 4. 危险操作组
@@ -536,7 +537,7 @@ fun TopicSettingContentPreview() {
     TopicSettingsBody(
         uiState = uiState,
         onTogglePin = {},
-        onToggleArchive = {},
+        // onToggleArchive = {},
         onDeleteTopic = {},
         onUpdateTopicName = {},
         onUpdateTopicDescription = {},
