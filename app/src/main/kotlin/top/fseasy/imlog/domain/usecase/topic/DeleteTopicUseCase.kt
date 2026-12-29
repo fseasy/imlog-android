@@ -19,10 +19,9 @@ class DeleteTopicUseCase(
     val oldAvatar = topicRepository.observeTopicOrNull(topicId).firstOrNull()?.avatarModel
 
     // REVIEW-IGNORE(R05): V1 单主人场景允许重复删除，话题已不存在时仍可返回首页。
-    topicRepository.deleteTopic(userId = userId, topicId = topicId)
+    val deleted = topicRepository.deleteTopic(userId = userId, topicId = topicId)
 
-    // TODO(R11): 删除零行不能证明旧头像已解除引用，清理前需确认删除结果。
-    if (oldAvatar is AvatarModel.StorageFile) {
+    if (deleted && oldAvatar is AvatarModel.StorageFile) {
       applicationIoScope.launch {
         avatarStorageUseCase.deleteQuietlyIfStorageFile(oldAvatar)
       }

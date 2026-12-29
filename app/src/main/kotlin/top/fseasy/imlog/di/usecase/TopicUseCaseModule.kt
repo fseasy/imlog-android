@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import top.fseasy.imlog.di.ApplicationIoScope
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.domain.usecase.avatar.AvatarStorageUseCase
+import top.fseasy.imlog.domain.usecase.avatar.ReplaceAvatarUseCase
 import top.fseasy.imlog.domain.usecase.topic.CreateTopicUseCase
 import top.fseasy.imlog.domain.usecase.topic.DeleteTopicUseCase
 import top.fseasy.imlog.domain.usecase.topic.UpdateTopicAvatarUseCase
@@ -41,13 +42,7 @@ object TopicUseCaseModule {
 
   @Provides
   fun provideUpdateTopicAvatarUseCase(
-      avatarStorageUseCase: AvatarStorageUseCase,
-      topicRepository: TopicRepository,
-      @ApplicationIoScope appIoScope: CoroutineScope,
-  ) =
-      UpdateTopicAvatarUseCase(
-          topicRepository = topicRepository,
-          avatarStorageUseCase = avatarStorageUseCase,
-          applicationIoScope = appIoScope,
-      )
+      replaceAvatar: ReplaceAvatarUseCase,
+      repository: TopicRepository,
+  ) = UpdateTopicAvatarUseCase(repository, replaceAvatar)
 }

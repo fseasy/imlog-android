@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.features.home.main.HomeRoute
+import top.fseasy.imlog.features.me.MeRoute
 import top.fseasy.imlog.features.view.ViewScreen
 
 enum class MainTab(
@@ -51,6 +53,7 @@ enum class MainTab(
 ) {
   HOME(Icons.Default.Home, R.string.nav_home),
   SETTINGS(Icons.Default.Settings, R.string.nav_dashboard),
+  ME(Icons.Default.Person, R.string.nav_me),
 }
 
 @Composable
@@ -154,6 +157,7 @@ fun MainTabsRoute(
                 onNavigateToCreateTopic = onNavigateToCreateTopic,
             )
           }
+          MainTab.ME -> MeRoute(onSettings = onNavigateToAppSettings)
           MainTab.SETTINGS -> {
             ViewScreen()
           }

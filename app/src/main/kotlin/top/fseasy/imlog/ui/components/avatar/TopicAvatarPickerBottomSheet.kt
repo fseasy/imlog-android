@@ -35,6 +35,7 @@ import top.fseasy.imlog.domain.model.TopicAvatarModel
 import top.fseasy.imlog.domain.model.TopicPresetAvatar
 import top.fseasy.imlog.domain.model.UserAvatarModel
 import top.fseasy.imlog.domain.model.UserPresetAvatar
+import top.fseasy.imlog.ui.mapper.toLabelRes
 
 @Composable
 fun TopicAvatarPickerBottomSheet(
@@ -67,8 +68,7 @@ fun UserAvatarPickerBottomSheet(
 ) {
   val presets = remember { AvatarModel.Preset.all<UserPresetAvatar>() }
   AvatarPickerBottomSheet(
-      // TODO: 在 strings.xml 补充用户头像选择标题与自定义头像描述
-      title = stringResource(R.string.term_avatar),
+      title = stringResource(R.string.me_change_avatar),
       presets = presets,
       currentAvatar = currentAvatar,
       onDismissRequest = onDismissRequest,
@@ -123,7 +123,7 @@ fun <T> AvatarPickerBottomSheet(
             AvatarImage(
                 model = preset,
                 modifier = Modifier.fillMaxSize(),
-                contentDescription = "$avatarContentDesc: ${preset.value.name}",
+                contentDescription = "$avatarContentDesc: ${stringResource(preset.value.toLabelRes())}",
             )
           }
         }

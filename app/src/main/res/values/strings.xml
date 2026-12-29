@@ -3,6 +3,10 @@
     <string name="app_name" translatable="false">ImLog</string>
     <string name="nav_home">Log</string>
     <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_me">Me</string>
+    <string name="me_change_avatar">Change avatar</string>
+    <string name="me_profile_unavailable">Could not load your profile</string>
+    <string name="me_avatar_failed">Could not update your avatar. Tap it to try again.</string>
     <string name="btn_confirm">Confirm</string>
     <string name="btn_cancel">Cancel</string>
     <string name="btn_back">Back</string>

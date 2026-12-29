@@ -2,7 +2,7 @@
 
 审查基线为 [141b996](https://github.com/fseasy/imlog-android/commit/141b996b03fc4a8fdd963afbad675d0fd614b075)。共 44 项，沿用原审查编号 R01–R44。本文按处理优先级排列，**进度以 GitHub 汇总 Issue 中的复选框为准**。文档保留审查时的快照，不自动同步。
 
-本批已修复 R01、R03、R04、R06、R10、R17、R28、R36，R44 部分完成。R02 已隐藏归档入口，按 V1 范围关闭。R05 按 V1 业务约束接受风险并关闭，头像文件清理并入 R11。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 32 项，全部通过，其中 16 项覆盖持久化和语音草稿。
+本批已修复 R01、R03、R04、R06、R10、R17、R28、R36，R11、R44 部分完成。R02 已隐藏归档入口，按 V1 范围关闭。R05 按 V1 业务约束接受风险并关闭，头像文件清理并入 R11。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 43 项，全部通过，其中 16 项覆盖持久化和语音草稿。
 
 P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和内部录音打开。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
 
@@ -84,6 +84,7 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
   - 重新开放前验收　归档唯一的 Topic，重启后可在界面中找到、取消归档并查看原消息。
 
 - [ ] **R11 · P1 头像更新取消或数据库写入零行时可能误删或遗留头像文件**
+  - 部分完成　用户和话题即时换头像共用 [ReplaceAvatarUseCase](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/avatar/ReplaceAvatarUseCase.kt)，删除话题仅在删除成功后清理头像。单测覆盖零行、写文件时取消和提交时取消。仍需验证实际页面交互、换头像与删除并发，以及 [创建话题](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/CreateTopicUseCase.kt) 提交后取消时的头像清理。
   - 位置　[UpdateTopicAvatarUseCase.kt:76](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L76) · [TopicSettingsViewModel.kt:157](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L157) · [TopicSettingsViewModel.kt:181](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L181) · [ProvisionalFiles.kt:1](../app/src/main/kotlin/top/fseasy/imlog/domain/repository/ProvisionalFiles.kt#L1)
   - 并入自 R05　[删除话题](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/DeleteTopicUseCase.kt#L22) · [更换预设头像](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L35) · [更换自定义头像](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L78)
   - 影响　数据库已提交、协程切回调用方时取消，异常分支可能删除数据库刚引用的新头像。换头像时若话题已被删除，更新零行可能遗留新文件。若话题仍引用旧头像，删除或换头像影响零行后清理旧文件会破坏引用。

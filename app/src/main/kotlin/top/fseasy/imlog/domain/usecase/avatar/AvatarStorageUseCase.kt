@@ -4,9 +4,7 @@ import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import top.fseasy.imlog.domain.model.AppImageFormat
 import top.fseasy.imlog.domain.model.AvatarModel
-import top.fseasy.imlog.domain.model.PresetAvatar
 import top.fseasy.imlog.domain.model.TopicAvatarModel
-import top.fseasy.imlog.domain.model.UserAvatarModel
 import top.fseasy.imlog.domain.policy.pathpolicy.StoragePathPolicy
 import top.fseasy.imlog.domain.repository.StorageRepository
 
@@ -39,21 +37,23 @@ class AvatarStorageUseCase(
     return AvatarModel.StorageFile(actualPath)
   }
 
-  /** 阶段 2：将临时文件落盘到持久头像目录（Preset 原样返回） */
-  suspend fun persistUserAvatar(avatar: UserAvatarModel): UserAvatarModel =
-      persistAvatar(avatar, AvatarTarget.User)
-
   /** 阶段 2：将临时文件落盘到持久头像目录（Preset 原样返回）。 */
-  suspend fun persistTopicAvatar(avatar: TopicAvatarModel): TopicAvatarModel =
-      persistAvatar(avatar, AvatarTarget.Topic)
+  suspend fun persistTopicAvatar(avatar: TopicAvatarModel): TopicAvatarModel {
+    if (avatar !is AvatarModel.StorageFile) return avatar
+    val target = storagePathPolicy.buildTopicAvatarStoragePath(avatar.path.fullRelativePath.last())
+    return AvatarModel.StorageFile(storageRepository.copyFile(avatar.path, target).actualPath)
+  }
 
   /** 跳过临时目录，直接将裁剪后的图片字节写入永久头像目录（适用于设置页即时保存场景）。 */
-  suspend fun saveAvatarBytes(
+  internal suspend fun saveAvatarBytes(
       imageBytes: ByteArray,
-      filenamePrefix: String,
-      outputFormat: AppImageFormat,
       target: AvatarTarget,
+      outputFormat: AppImageFormat,
   ): AvatarModel.StorageFile {
+    val filenamePrefix = when (target) {
+      AvatarTarget.User -> "user_avatar"
+      AvatarTarget.Topic -> "topic_avatar"
+    }
     val filename =
         storagePathPolicy.buildTimestampedFilename(
             timestamp = Clock.System.now(),
@@ -66,29 +66,6 @@ class AvatarStorageUseCase(
         }
     val actualPath = storageRepository.writeFile(filePath = targetPath, content = imageBytes)
     return AvatarModel.StorageFile(actualPath)
-  }
-
-  private suspend fun <T : PresetAvatar> persistAvatar(
-      avatar: AvatarModel<T>,
-      target: AvatarTarget,
-  ): AvatarModel<T> {
-    return when (avatar) {
-      is AvatarModel.Preset -> avatar
-      is AvatarModel.StorageFile -> {
-        val filename = avatar.path.fullRelativePath.last()
-        val targetPath =
-            when (target) {
-              AvatarTarget.User -> storagePathPolicy.buildUserAvatarStoragePath(filename)
-              AvatarTarget.Topic -> storagePathPolicy.buildTopicAvatarStoragePath(filename)
-            }
-        val copied =
-            storageRepository.copyFile(
-                srcPath = avatar.path,
-                targetPath = targetPath,
-            )
-        AvatarModel.StorageFile(copied.actualPath)
-      }
-    }
   }
 
   /**

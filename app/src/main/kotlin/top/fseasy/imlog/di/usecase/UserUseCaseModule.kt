@@ -4,10 +4,8 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.CoroutineScope
-import top.fseasy.imlog.di.ApplicationIoScope
 import top.fseasy.imlog.domain.repository.UserRepository
-import top.fseasy.imlog.domain.usecase.avatar.AvatarStorageUseCase
+import top.fseasy.imlog.domain.usecase.avatar.ReplaceAvatarUseCase
 import top.fseasy.imlog.domain.usecase.user.UpdateUserAvatarUseCase
 
 @Module
@@ -16,13 +14,7 @@ object UserUseCaseModule {
 
   @Provides
   fun provideUpdateUserAvatarUseCase(
-      avatarStorageUseCase: AvatarStorageUseCase,
-      userRepository: UserRepository,
-      @ApplicationIoScope appIoScope: CoroutineScope,
-  ) =
-      UpdateUserAvatarUseCase(
-          avatarStorageUseCase = avatarStorageUseCase,
-          userRepository = userRepository,
-          applicationIoScope = appIoScope,
-      )
+      replaceAvatar: ReplaceAvatarUseCase,
+      repository: UserRepository,
+  ) = UpdateUserAvatarUseCase(repository, replaceAvatar)
 }
