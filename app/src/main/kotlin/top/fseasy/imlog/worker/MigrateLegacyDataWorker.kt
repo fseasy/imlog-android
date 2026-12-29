@@ -3,6 +3,8 @@ package top.fseasy.imlog.worker
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import top.fseasy.imlog.debugtools.FaultInjector
+import top.fseasy.imlog.debugtools.FaultPoint
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -34,8 +36,10 @@ internal constructor(
         channelId = CHANNEL_ID,
         channelName = applicationContext.getString(R.string.notification_channel_migration_name),
     )
+    FaultInjector.check(applicationContext, FaultPoint.WORK_FOREGROUND, id)
     setForeground(createForegroundInfo(DataMigrationStep.CheckingEnvironment, 0, 0))
 
+    FaultInjector.check(applicationContext, FaultPoint.MIGRATION_EXECUTION, id)
     var lastNotifyMs = 0L
     val result =
         migrationRunner.executeInWorker(userId) { step, done, total ->

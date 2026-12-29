@@ -55,7 +55,7 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
 
 - [x] **R17 · P1 迁移可能一直显示 Running**
   - 修复　迁移和附件共用调度器并等待入队结果。迁移按用户恢复活跃任务，跟踪 WorkInfo 和进度，前台初始化失败、任务取消或记录丢失后可重试。重试复用活跃任务。
-  - 验证　[MigrationWorkTest](../app/src/test/kotlin/top/fseasy/imlog/worker/MigrationWorkTest.kt) 6 项通过。仍需真机验证前台服务、进程重启和重试成功后的页面跳转。
+  - 验证　[MigrationWorkTest](../app/src/test/kotlin/top/fseasy/imlog/worker/MigrationWorkTest.kt) 6 项通过。仍需真机验证前台服务、进程重启和重试成功后的页面跳转，见 [ADB 故障注入指南](../skills/adb-fault-injection.md)。
   - 位置　[AndroidStorageDataMigrationRunner.kt:42](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L42) · [AndroidStorageDataMigrationRunner.kt:49](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L49) · [MigrateLegacyDataWorker.kt:37](../app/src/main/kotlin/top/fseasy/imlog/worker/MigrateLegacyDataWorker.kt#L37) · [MigrationRoute.kt:90](../app/src/main/kotlin/top/fseasy/imlog/features/appinit/migration/MigrationRoute.kt#L90) · [MigrationRoute.kt:111](../app/src/main/kotlin/top/fseasy/imlog/features/appinit/migration/MigrationRoute.kt#L111)
   - 影响　入队前已标记 Running，前台初始化失败可能绕过 Runner，重试又因 Running 直接返回，用户可能卡在启动界面。
   - 建议　处理入队及前台初始化异常，结合 WorkInfo 校准状态，恢复时检查是否确有活跃任务。

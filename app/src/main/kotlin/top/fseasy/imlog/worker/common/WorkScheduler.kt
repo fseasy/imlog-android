@@ -1,6 +1,8 @@
 package top.fseasy.imlog.worker.common
 
 import android.content.Context
+import top.fseasy.imlog.debugtools.FaultInjector
+import top.fseasy.imlog.debugtools.FaultPoint
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkInfo
@@ -49,6 +51,7 @@ class WorkScheduler @Inject constructor(
   fun enqueueOrResume(name: String, request: OneTimeWorkRequest): Flow<BackgroundTaskState> = flow {
     val id = admission.withLock {
       activeId(name) ?: run {
+        FaultInjector.check(context, FaultPoint.WORK_ENQUEUE)
         enqueueUnique(name, request)
         request.id
       }
