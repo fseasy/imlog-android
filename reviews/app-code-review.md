@@ -2,7 +2,7 @@
 
 审查基线为 [141b996](https://github.com/fseasy/imlog-android/commit/141b996b03fc4a8fdd963afbad675d0fd614b075)。共 44 项，沿用原审查编号 R01–R44。本文按处理优先级排列，**进度以 GitHub 汇总 Issue 中的复选框为准**。文档保留审查时的快照，不自动同步。
 
-本批已修复 R01、R03、R04、R10、R17、R36，R44 部分完成。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 32 项，全部通过，其中 16 项覆盖持久化和语音草稿。
+本批已修复 R01、R03、R04、R06、R10、R17、R28、R36，R44 部分完成。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 32 项，全部通过，其中 16 项覆盖持久化和语音草稿。
 
 P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和内部录音打开。补齐 R02 归档入口后，与 R01 一起验收。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
 
@@ -63,17 +63,16 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
 
 ### [#62 输入与录音](https://github.com/fseasy/imlog-android/issues/62)
 
-- [ ] **R06 · P1 语音转封装事务存在部分提交风险**
+- [x] **R06 · P1 语音转封装事务存在部分提交风险**
   - 位置　[MessageRepositoryImpl.kt:249](../app/src/main/kotlin/top/fseasy/imlog/data/commonmain/repository/MessageRepositoryImpl.kt#L249) · [SqlDelightRunner.kt:32](../app/src/main/kotlin/top/fseasy/imlog/data/commonmain/database/SqlDelightRunner.kt#L32)
-  - 影响　消息表更新成功而任务表更新零行时，事务返回 false 仍会提交，M4A 元数据可能与旧缓存路径不符。
-  - 建议　任一必要更新未命中时，在事务内回滚或抛异常。
-  - 验收　让第二条 UPDATE 影响零行，确认第一条更新也被回滚。
+  - 修复　先更新任务缓存路径。任务不存在时直接返回 false，消息元数据保持不变。
+  - 审查依据　任务的 message_id 外键指向 messages.id，同一写事务内任务命中后，按主键更新消息必然命中。若外键保证失效或消息 UPDATE 增加过滤条件，需重新评估并在未命中时回滚。
+  - 验证　Debug 单元测试通过。另用 SQLite 内存库按新顺序执行项目 SQL，验证任务缺失时消息不变、正常时两表同步更新、消息级联删除后返回 false。
 
-- [ ] **R28 · P1 基础草稿读取失败导致输入区无法完成初始化**
+- [x] **R28 · P1 基础草稿读取失败导致输入区无法完成初始化**
   - 位置　[ComposerCoordinator.kt:117](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/ComposerCoordinator.kt#L117) · [CoroutineExt.kt:19](../app/src/main/kotlin/top/fseasy/imlog/common/CoroutineExt.kt#L19) · [SimpleComposerUiStateHolder.kt:64](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/simplestyle/SimpleComposerUiStateHolder.kt#L64)
-  - 影响　读取异常只写日志，文本与引用草稿未完成初始化，整个输入区可能一直不可用。
-  - 建议　增加加载失败和重试状态。读取失败时避免用空草稿覆盖数据库。
-  - 验收　首次读取抛异常，重试恢复原草稿，输入和发送可用。
+  - 修复　Coordinator 统一管理基础草稿的 Loading、Ready、Failed 状态，仅 Ready 允许发送。读取仅对瞬时数据库异常自动重试，最多尝试 3 次。最终失败时输入区显示错误提示，禁止输入和发送，不初始化空草稿或清库。重新进入会话时再读。
+  - 验证　单元测试覆盖初始化完成前保持 Loading、读取失败后不初始化、重新初始化恢复文本和引用、无草稿正常初始化、取消不报错。错误态展示和交互待真机验证。
 
 ### [#63 话题与首页](https://github.com/fseasy/imlog-android/issues/63)
 
