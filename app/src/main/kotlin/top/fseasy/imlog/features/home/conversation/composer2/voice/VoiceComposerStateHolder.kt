@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.TransitionDecision
 import top.fseasy.imlog.common.TransitionResult
 import top.fseasy.imlog.common.launchCatching
@@ -150,7 +150,7 @@ class VoiceComposerStateHolder(
       val preparedVoiceDraft =
           runSuspendCatching { draftUseCase.prepareVoiceDraftOnEnter(userId, topicId) }
               .getOrElse {
-                Timber.e(it, "Could not restore voice draft")
+                KermitLoggers.ui.e(it) { "Could not restore voice draft" }
                 draftRestoreFailed = true
                 PreparedVoiceDraft(null, DraftRecoveryNotice.RestoreFailed)
               }
@@ -270,7 +270,7 @@ class VoiceComposerStateHolder(
       return@tryTransition TransitionDecision.Skip
     }
     if (transitionResult !is TransitionResult.Done) {
-      Timber.d("holdToLock was blocked on state = ${draftState.value}")
+      KermitLoggers.ui.d { "holdToLock was blocked on state = ${draftState.value}" }
       return
     }
     // NOTE: it's a sync fun
@@ -345,7 +345,9 @@ class VoiceComposerStateHolder(
       }
     }
     if (transition !is TransitionResult.Done) {
-      Timber.d("$sourceActionName call is blocked as current state = ${draftState.value}")
+      KermitLoggers.ui.d {
+        "$sourceActionName call is blocked as current state = ${draftState.value}"
+      }
       return
     }
     val triggerStartingState = transition.current as VoiceDraftUiState.ActiveRecording
@@ -375,9 +377,9 @@ class VoiceComposerStateHolder(
           }
 
           if (resultTransitionResult !is TransitionResult.Done) {
-            Timber.e(
-                "$sourceActionName skipped start-result transition, state = ${draftState.value}",
-            )
+            KermitLoggers.ui.e {
+              "$sourceActionName skipped start-result transition, state = ${draftState.value}"
+            }
           } else {
             val resultState = resultTransitionResult.current as VoiceDraftUiState.ActiveRecording
             val audioRecordErrorOnStart =
@@ -385,7 +387,9 @@ class VoiceComposerStateHolder(
             when (resultState.action) {
               OsNativeStartedAction.Recording -> Unit // the best result. do nothing
               is BeforeOsNativeStartedAction -> {
-                Timber.e("$sourceActionName still get ${resultState.action} after starting")
+                KermitLoggers.ui.e {
+                  "$sourceActionName still get ${resultState.action} after starting"
+                }
                 launchAbortActiveRecording(resultState, audioRecordErrorOnStart)
               }
               OsNativeStartedAction.Discard, // From [DiscardUntileStarted] to [Discard]
@@ -435,7 +439,7 @@ class VoiceComposerStateHolder(
       }
     }
     if (transitionResult !is TransitionResult.Done) {
-      Timber.d("Transit termination was blocked, state = ${draftState.value}")
+      KermitLoggers.ui.d { "Transit termination was blocked, state = ${draftState.value}" }
       return false
     }
     val transitedState = transitionResult.current as VoiceDraftUiState.ActiveRecording
@@ -614,7 +618,9 @@ class VoiceComposerStateHolder(
       stopResult
           .onFailure { e ->
             // This happened on invalid state.
-            Timber.w(e, "StopRecording failed, possibly AudioRecorder internal got Invalid State")
+            KermitLoggers.ui.w(e) {
+              "StopRecording failed, possibly AudioRecorder internal got Invalid State"
+            }
             executeOnFailure(null)
           }
           .onSuccess { audioRecordResult ->
@@ -632,9 +638,9 @@ class VoiceComposerStateHolder(
                   when (committedResult) {
                     is CommitOnRecordingSuccessResult.Success -> executeOnSuccess(committedResult)
                     is CommitOnRecordingSuccessResult.Failure -> {
-                      Timber.e(
-                          "Failed to commit on recording success, merge failed: ${committedResult.reason}",
-                      )
+                      KermitLoggers.ui.e {
+                        "Failed to commit on recording success, merge failed: ${committedResult.reason}"
+                      }
                       executeOnFailure(null, committedResult.reason)
                     }
                   }
@@ -661,7 +667,7 @@ class VoiceComposerStateHolder(
         }
     return runSuspendCatching { draftStateStore.commit(current, next, fallback) }
         .getOrElse { error ->
-          Timber.e(error, "Could not commit voice draft")
+          KermitLoggers.ui.e(error) { "Could not commit voice draft" }
           val notice =
               if (newRecording != null) {
                 draftUseCase.backupUnsavedRecording(newRecording.detail.filePath)
@@ -702,7 +708,7 @@ class VoiceComposerStateHolder(
     val sendResult = runSuspendCatching {
       sendVoiceDraft(draft).getOrThrow()
     }
-        .onFailure { e -> Timber.w(e, "Send voice draft failed.") }
+        .onFailure { e -> KermitLoggers.ui.w(e) { "Send voice draft failed." } }
     val isSuccess = sendResult.isSuccess
     withContext(Dispatchers.IO + NonCancellable) {
       draftStateStore.settleSend(sendingState, isSuccess)

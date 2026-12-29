@@ -7,7 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.commonmain.migration.StorageDataVersionSpec
 import top.fseasy.imlog.data.repository.SharedStorageRootStore
 import top.fseasy.imlog.data.storage.saf.SafDocumentQueries
@@ -77,17 +77,19 @@ constructor(
 
           Result.success(Unit)
         } catch (e: SecurityException) {
-          Timber.w(e, "SAF permission lost during migration, clearing root uri")
+          KermitLoggers.storage.w(e) { "SAF permission lost during migration, clearing root uri" }
           clearRootUriSafely()
           Result.failure(e)
         } catch (e: StorageException.RootUnavailable) {
-          Timber.w(e, "Shared root unavailable during migration, clearing root uri")
+          KermitLoggers.storage.w(e) {
+            "Shared root unavailable during migration, clearing root uri"
+          }
           clearRootUriSafely()
           Result.failure(e)
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
-          Timber.e(e, "Storage data migration failed")
+          KermitLoggers.storage.e(e) { "Storage data migration failed" }
           Result.failure(e)
         }
       }

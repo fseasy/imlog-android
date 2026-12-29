@@ -8,7 +8,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import timber.log.Timber
 import top.fseasy.imlog.common.CloseableScope
 import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.launchCatching
@@ -238,7 +237,7 @@ internal fun CoroutineScope.initializeBasicDraft(
   launchCatching(
       onError = { error ->
         state.value = BasicDraftLoadState.Failed
-        Timber.e(error, "Failed to initialize basic draft")
+        KermitLoggers.ui.e(error) { "Failed to initialize basic draft" }
       },
   ) {
     initialize(load())

@@ -4,7 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
 import kotlinx.coroutines.CancellationException
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 
 internal sealed interface FindChildResult {
   data class Found(
@@ -56,7 +56,7 @@ internal object SafDocumentQueries {
     } catch (e: SecurityException) {
       throw e
     } catch (e: Exception) {
-      Timber.i(e, "Validate SAF uri failed: $uri")
+      KermitLoggers.storage.i(e) { "Validate SAF uri failed: $uri" }
       false
     }
 
@@ -160,7 +160,7 @@ internal object SafDocumentQueries {
     } catch (e: SecurityException) {
       throw e
     } catch (e: Exception) {
-      Timber.w(e, "Query SAF display name failed: $uri")
+      KermitLoggers.storage.w(e) { "Query SAF display name failed: $uri" }
       null
     }
 }

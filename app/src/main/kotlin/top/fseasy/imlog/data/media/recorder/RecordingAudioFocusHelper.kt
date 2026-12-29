@@ -10,8 +10,8 @@ import android.media.AudioRecordingMonitor
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
+import top.fseasy.imlog.common.KermitLoggers
 
 /**
  * 关闭录音时的 Focus.
@@ -102,7 +102,7 @@ class RecordingAudioFocusHelper(context: Context) {
     return@runCatching true
   }
       .onFailure { e ->
-        Timber.e(e, "Request focus failed")
+        KermitLoggers.media.e(e) { "Request focus failed" }
         abandonFocus()
       }
       .getOrDefault(false)

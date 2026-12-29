@@ -5,7 +5,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
@@ -190,7 +190,7 @@ class VoiceDraftUseCase(
         "Incomplete voice backup"
       }
       copy.actualPath
-    }.onFailure { Timber.e(it, "Voice backup failed") }.getOrNull()
+    }.onFailure { KermitLoggers.usecase.e(it) { "Voice backup failed" } }.getOrNull()
     return if (backup != null) DraftRecoveryNotice.SaveFailedWithBackup(backup)
     else DraftRecoveryNotice.BackupFailed(path)
   }
@@ -198,7 +198,7 @@ class VoiceDraftUseCase(
   suspend fun cleanupAfterCommit(paths: List<AppManagedPathModel.Internal>) {
     if (paths.isEmpty()) return
     runSuspendCatching { storageRepository.deleteFiles(paths) }
-        .onFailure { Timber.w(it, "Failed to clean up old voice segments") }
+        .onFailure { KermitLoggers.usecase.w(it) { "Failed to clean up old voice segments" } }
   }
 
   /**
@@ -383,7 +383,7 @@ class VoiceDraftUseCase(
         withContext(Dispatchers.IO + NonCancellable) {
           runSuspendCatching { saveDraftToDbOrThrow(userId, topicId, committed) }
               .onFailure {
-                Timber.e(it, "Failed to commit recovered recording")
+                KermitLoggers.usecase.e(it) { "Failed to commit recovered recording" }
                 return@withContext PreparedVoiceDraft(
                     draft = VoiceDraft.Committed(appending.base),
                     recoveryNotice = backupUnsavedRecording(mergedPath),

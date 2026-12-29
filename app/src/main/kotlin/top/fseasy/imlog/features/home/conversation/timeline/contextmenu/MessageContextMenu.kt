@@ -18,8 +18,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import timber.log.Timber
 import top.fseasy.imlog.R
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.features.home.conversation.ContextMenuAction
 import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiModel
@@ -97,7 +97,7 @@ fun MessageContextMenu(
   // -- Assign to `val` to enable smart cast
   val currentTextSelectionBottomSheetPayload = textSelectionBottomSheetPayload
   if (!currentTextSelectionBottomSheetPayload.isNullOrEmpty()) {
-    Timber.w("Now show bottom sheet!")
+    KermitLoggers.ui.w { "Now show bottom sheet!" }
     MessageTextSelectionBottomSheet(
         text = currentTextSelectionBottomSheetPayload,
         onDismiss = { textSelectionBottomSheetPayload = null },

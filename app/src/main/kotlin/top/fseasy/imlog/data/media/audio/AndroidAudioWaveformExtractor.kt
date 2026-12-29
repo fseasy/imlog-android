@@ -22,7 +22,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.commonmain.media.audio.WaveformStreamingAccumulator
 import top.fseasy.imlog.data.storage.ResolveUriResult
 import top.fseasy.imlog.data.storage.AndroidManagedPathUriResolver
@@ -52,7 +52,9 @@ internal constructor(
       withContext(Dispatchers.IO) {
         when (val sourceUriResolveResult = uriResolver.resolveExisting(path)) {
           is ResolveUriResult.Error -> {
-            Timber.w(sourceUriResolveResult.error.cause, "Failed to resolve path $path to uri")
+            KermitLoggers.media.w(sourceUriResolveResult.error.cause) {
+              "Failed to resolve path $path to uri"
+            }
             null
           }
           is ResolveUriResult.Success ->
@@ -66,7 +68,7 @@ internal constructor(
   ): AudioWaveformResult? {
     val uri = uriStr.toSupportedUriOrNull()
     if (uri == null) {
-      Timber.w("Unsupported Uri when extract waveform: $uriStr")
+      KermitLoggers.media.w { "Unsupported Uri when extract waveform: $uriStr" }
       return null
     }
     return doExtractOrNull(uri, knownDuration)
@@ -145,7 +147,7 @@ internal constructor(
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
-            Timber.w(e, "Failed to extract waveform for $sourceUri")
+            KermitLoggers.media.w(e) { "Failed to extract waveform for $sourceUri" }
             null
           } finally {
             runCatching { codec?.stop() }

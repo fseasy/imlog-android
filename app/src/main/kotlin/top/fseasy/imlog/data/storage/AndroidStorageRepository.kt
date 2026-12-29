@@ -9,7 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.data.mapper.toFile
 import top.fseasy.imlog.data.mapper.toSupportedUriOrNull
@@ -123,7 +123,9 @@ internal constructor(
         when (path) {
           is AppManagedPathModel.Internal -> {
             runSuspendCatching { path.toFile(context).exists() }
-                .onFailure { e -> Timber.w(e, "check internal path $path exists failed") }
+                .onFailure { e ->
+                  KermitLoggers.storage.w(e) { "check internal path $path exists failed" }
+                }
                 .getOrDefault(false)
           }
           is AppManagedPathModel.Shared -> uriResolver.resolveExistingOrNull(path) != null
@@ -145,7 +147,7 @@ internal constructor(
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
-          Timber.w(e, "Failed to get file size of path: $path")
+          KermitLoggers.storage.w(e) { "Failed to get file size of path: $path" }
           null
         }
       }
@@ -319,7 +321,9 @@ internal constructor(
                 withContext(NonCancellable) {
                   when (val delRes = deleteUri(context, tgtUri)) {
                     is DeleteFileResult.Error ->
-                        Timber.w(delRes.cause, "Failed to cleanup partial file: $tgtUri")
+                        KermitLoggers.storage.w(delRes.cause) {
+                          "Failed to cleanup partial file: $tgtUri"
+                        }
                     DeleteFileResult.Success,
                     DeleteFileResult.FileNotExist -> Unit
                   }

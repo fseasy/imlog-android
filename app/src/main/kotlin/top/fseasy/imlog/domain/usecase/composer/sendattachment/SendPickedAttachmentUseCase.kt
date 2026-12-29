@@ -12,7 +12,6 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import timber.log.Timber
 import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.MimeCategory
@@ -84,7 +83,9 @@ class SendPickedAttachmentsUseCase(
         .filterNotNull()
 
     if (resolvedItems.isEmpty()) {
-      Timber.w("All ${inputs.size} picked attachments failed metadata resolution")
+      KermitLoggers.usecase.w {
+        "All ${inputs.size} picked attachments failed metadata resolution"
+      }
       return SendPickedAttachmentsResult(totalRequested = inputs.size, acceptedCount = 0)
     }
 

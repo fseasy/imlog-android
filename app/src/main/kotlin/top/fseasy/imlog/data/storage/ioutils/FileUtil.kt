@@ -7,7 +7,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.constants.FILE_PROVIDER_AUTHORITIES
 import top.fseasy.imlog.domain.PathResolveException
 
@@ -55,10 +55,10 @@ fun File.appendContent(newSegment: File): Boolean {
     }
     true
   } catch (e: IOException) {
-    Timber.w(e, "File Append Content from $newSegment failed(IO error).")
+    KermitLoggers.storage.w(e) { "File Append Content from $newSegment failed(IO error)." }
     false
   } catch (e: SecurityException) {
-    Timber.w(e, "File Append Content from $newSegment failed(Permission error).")
+    KermitLoggers.storage.w(e) { "File Append Content from $newSegment failed(Permission error)." }
     false
   }
 }

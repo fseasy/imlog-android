@@ -15,7 +15,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.commonmain.media.audio.AdtsFrameParser
 
 object MediaDurationUtils {
@@ -91,7 +91,7 @@ object MediaDurationUtils {
       }
     } catch (e: Exception) {
       if (e is CancellationException) throw e
-      Timber.w(e, "Failed to query media duration from ContentResolver: $uri")
+      KermitLoggers.storage.w(e) { "Failed to query media duration from ContentResolver: $uri" }
       null
     }
   }
@@ -109,7 +109,7 @@ object MediaDurationUtils {
           ?.milliseconds
     } catch (e: Exception) {
       if (e is CancellationException) throw e
-      Timber.w(e, "Failed to get duration from MediaMetadataRetriever")
+      KermitLoggers.storage.w(e) { "Failed to get duration from MediaMetadataRetriever" }
       null
     } finally {
       runCatching { retriever.release() }
@@ -130,7 +130,7 @@ object MediaDurationUtils {
       null
     } catch (e: Exception) {
       if (e is CancellationException) throw e
-      Timber.w(e, "Failed to get duration from MediaExtractor")
+      KermitLoggers.storage.w(e) { "Failed to get duration from MediaExtractor" }
       null
     } finally {
       runCatching { extractor.release() }
@@ -179,7 +179,7 @@ object MediaDurationUtils {
       }
     } catch (e: Exception) {
       if (e is CancellationException) throw e
-      Timber.w(e, "Failed to parse ADTS stream")
+      KermitLoggers.storage.w(e) { "Failed to parse ADTS stream" }
       null
     }
   }

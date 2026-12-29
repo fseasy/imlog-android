@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
@@ -166,7 +166,7 @@ constructor(
     viewModelScope.launch {
       runSuspendCatching { topicRepository.markTopicAsRead(userId = userId, topicId = topicId) }
           .onFailure { e ->
-            Timber.w(e, "Failed to mark topic [$topicId] as read")
+            KermitLoggers.viewModel.w(e) { "Failed to mark topic [$topicId] as read" }
           }
     }
   }

@@ -9,7 +9,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 
 /**
@@ -115,7 +115,9 @@ internal object ContentResolverMetadataQuerier {
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      Timber.i(e, "Failed to query metadata (${projection.size} cols) for uri: $uri")
+      KermitLoggers.storage.i(e) {
+        "Failed to query metadata (${projection.size} cols) for uri: $uri"
+      }
       null
     }
   }

@@ -1,6 +1,5 @@
 package top.fseasy.imlog.common
 
-import timber.log.Timber
 
 /**
  * 实现类似 ViewModel ::addCloseable 的自动清理调用。使用示例：
@@ -29,7 +28,8 @@ interface CloseableScope : AutoCloseable {
 }
 
 fun CloseableScope(
-    onCloseError: (Throwable) -> Unit = { Timber.e(it, "Failed to close resource") },
+    onCloseError: (Throwable) -> Unit =
+        { KermitLoggers.common.e(it) { "Failed to close resource" } },
 ): CloseableScope = DefaultCloseableScope(onCloseError)
 
 private class DefaultCloseableScope(

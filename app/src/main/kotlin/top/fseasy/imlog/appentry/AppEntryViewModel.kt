@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.domain.model.AuthState
 import top.fseasy.imlog.domain.model.UserId
@@ -57,12 +57,12 @@ constructor(
                 }
                 .onStart { if (isRetry) emit(AppEntryUiState.Loading) }
                 .catch { e ->
-                  Timber.e(e, "Failed to resolve app entry state")
+                  KermitLoggers.viewModel.e(e) { "Failed to resolve app entry state" }
                   emit(AppEntryUiState.Error(AppEntryError.LoadStateError))
                 }
           }
           .distinctUntilChanged()
-          .onEach { state -> Timber.i("entryState = %s", state) }
+          .onEach { state -> KermitLoggers.viewModel.i { "entryState = $state" } }
           .stateIn(
               scope = viewModelScope,
               started = SharingStarted.Eagerly,

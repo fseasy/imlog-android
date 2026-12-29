@@ -2,7 +2,7 @@ package top.fseasy.imlog.data.commonmain.database
 
 import app.cash.sqldelight.ColumnAdapter
 import app.cash.sqldelight.EnumColumnAdapter
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.commonmain.mapper.VoiceDraftJson
 import top.fseasy.imlog.data.commonmain.mapper.createAvatarAdapter
 import top.fseasy.imlog.data.commonmain.media.audio.WaveformCodec5Bit
@@ -57,9 +57,9 @@ val messageTypeAdapter =
       override fun decode(databaseValue: String): MessageType =
           MessageType.fromValueOrNull(databaseValue)
               ?: run {
-                Timber.w(
-                    "Invalid message type: $databaseValue, fallback to ${MessageType.defaultType}",
-                )
+                KermitLoggers.database.w {
+                  "Invalid message type: $databaseValue, fallback to ${MessageType.defaultType}"
+                }
                 MessageType.defaultType
               }
 

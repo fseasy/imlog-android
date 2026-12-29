@@ -4,7 +4,6 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import timber.log.Timber
 
 inline fun <T> runSuspendCatching(block: () -> T): Result<T> {
   return try {
@@ -17,7 +16,8 @@ inline fun <T> runSuspendCatching(block: () -> T): Result<T> {
 }
 
 fun CoroutineScope.launchCatching(
-    onError: (Throwable) -> Unit = { e -> Timber.e(e, "Coroutine got unhandled error ") },
+    onError: (Throwable) -> Unit =
+        { e -> KermitLoggers.common.e(e) { "Coroutine got unhandled error" } },
     block: suspend CoroutineScope.() -> Unit,
 ): Job = launch {
   try {

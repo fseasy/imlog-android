@@ -3,7 +3,7 @@ package top.fseasy.imlog.data.commonmain.util
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 
 /**
  * A wrapper to retry.
@@ -31,34 +31,22 @@ suspend fun <T> retry(
       }
       // 2. check exception to see if it can retry.
       if (!shouldRetry(e)) {
-        Timber.w(
-            e,
-            "%s attempt %d/%d reach non-retriable condition. Throw",
-            blockLogName,
-            attempt,
-            totalAttempts,
-        )
+        KermitLoggers.common.w(e) {
+          "$blockLogName attempt $attempt/$totalAttempts reach non-retriable condition. Throw"
+        }
         throw e
       }
       // 3. if reach max attempts
       if (attempt >= totalAttempts) {
-        Timber.w(
-            e,
-            "%s failed all (%d) attempts, raising last exception",
-            blockLogName,
-            totalAttempts,
-        )
+        KermitLoggers.common.w(e) {
+          "$blockLogName failed all ($totalAttempts) attempts, raising last exception"
+        }
         throw e
       }
       // retry continue, log here and increase counter
-      Timber.w(
-          e,
-          "%s attempt %d/%d failed, retrying in %d ms...",
-          blockLogName,
-          attempt,
-          totalAttempts,
-          delayMs,
-      )
+      KermitLoggers.common.w(e) {
+        "$blockLogName attempt $attempt/$totalAttempts failed, retrying in $delayMs ms..."
+      }
       attempt++
       delay(actualDelayMs + attempt.milliseconds)
     }

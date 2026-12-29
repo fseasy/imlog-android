@@ -13,7 +13,7 @@ import kotlin.time.Duration.Companion.microseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.domain.model.message.VideoStreamInfo
 
 object VideoUtil {
@@ -68,7 +68,9 @@ object VideoUtil {
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
-          Timber.e(e, "Failed to extract video metadata with Media3 MetadataRetriever: $uri")
+          KermitLoggers.storage.e(e) {
+            "Failed to extract video metadata with Media3 MetadataRetriever: $uri"
+          }
           null
         }
       }

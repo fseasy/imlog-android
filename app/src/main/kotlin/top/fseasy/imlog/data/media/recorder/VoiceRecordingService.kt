@@ -21,8 +21,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import timber.log.Timber
 import top.fseasy.imlog.R
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.domain.policy.StaticNameSpec
 import top.fseasy.imlog.domain.port.audio.RecordingSnapshot
 import top.fseasy.imlog.domain.port.audio.VoiceRecordingCoordinator
@@ -158,7 +158,9 @@ class VoiceRecordingService : Service() {
           !hasStartedRecording &&
               coordinator.recordingSnapshot.value.status == RecordingSnapshot.Status.Idle
       ) {
-        Timber.w("VoiceRecordingService startup watchdog triggered, stopping orphaned service")
+        KermitLoggers.media.w {
+          "VoiceRecordingService startup watchdog triggered, stopping orphaned service"
+        }
         stopForegroundAndFinish(targetStartId = targetStartId)
       }
     }
@@ -178,7 +180,7 @@ class VoiceRecordingService : Service() {
     } catch (e: Throwable) {
       // 兜底 SecurityException（Android 14+ 缺少 RECORD_AUDIO 权限）及
       // ForegroundServiceStartNotAllowedException（切后台竞态）
-      Timber.e(e, "Failed to startForeground in VoiceRecordingService")
+      KermitLoggers.media.e(e) { "Failed to startForeground in VoiceRecordingService" }
       false
     }
   }
@@ -237,7 +239,9 @@ class VoiceRecordingService : Service() {
   private fun releaseWakeLock() {
     wakeLock?.let {
       if (it.isHeld) {
-        runCatching { it.release() }.onFailure { e -> Timber.w(e, "WakeLock release error") }
+        runCatching { it.release() }.onFailure { e ->
+          KermitLoggers.media.w(e) { "WakeLock release error" }
+        }
       }
     }
     wakeLock = null

@@ -10,7 +10,7 @@ import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.domain.model.message.MediaDimension
 
 object ImageUtil {
@@ -44,7 +44,7 @@ object ImageUtil {
                 throw e
               } catch (e: Exception) {
                 // EXIF 读取失败（如无 EXIF 的格式）不应丢弃已解码出的有效尺寸
-                Timber.d(e, "Failed to read EXIF orientation from uri: $uri")
+                KermitLoggers.storage.d(e) { "Failed to read EXIF orientation from uri: $uri" }
                 false
               }
 
@@ -52,7 +52,7 @@ object ImageUtil {
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
-          Timber.i(e, "Failed to read image dimension from uri: $uri")
+          KermitLoggers.storage.i(e) { "Failed to read image dimension from uri: $uri" }
           null
         }
       }
@@ -79,7 +79,7 @@ object ImageUtil {
               try {
                 shouldSwapByExif(ExifInterface(file))
               } catch (e: Exception) {
-                Timber.d(e, "Failed to read EXIF orientation from file: $file")
+                KermitLoggers.storage.d(e) { "Failed to read EXIF orientation from file: $file" }
                 false
               }
 
@@ -87,7 +87,7 @@ object ImageUtil {
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
-          Timber.i(e, "Failed to read image dimension from file: $file")
+          KermitLoggers.storage.i(e) { "Failed to read image dimension from file: $file" }
           null
         }
       }

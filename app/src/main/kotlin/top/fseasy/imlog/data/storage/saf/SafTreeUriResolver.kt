@@ -12,7 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 
 /**
  * SAF Tree URI 路径解析与节点创建器：
@@ -103,12 +103,12 @@ constructor(
             is WalkResult.TypeConflict -> FindUriResult.NotFound
           }
         } catch (e: SecurityException) {
-          Timber.e(e, "Find SAF uri permission denied")
+          KermitLoggers.storage.e(e) { "Find SAF uri permission denied" }
           FindUriResult.Error.PermissionDenied(e)
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
-          Timber.e(e, "Find SAF uri failed")
+          KermitLoggers.storage.e(e) { "Find SAF uri failed" }
           FindUriResult.Error.Unexpected(e)
         }
       }
@@ -128,7 +128,7 @@ constructor(
         is FindUriResult.Success -> true
         is FindUriResult.NotFound -> false
         is FindUriResult.Error -> {
-          Timber.w(result.cause, "findUri error in exists")
+          KermitLoggers.storage.w(result.cause) { "findUri error in exists" }
           false
         }
       }
@@ -309,16 +309,16 @@ constructor(
                   } catch (e: CancellationException) {
                     throw e
                   } catch (e: Exception) {
-                    Timber.w(e, "Failed to delete redundant SAF dir: $createdUri")
+                    KermitLoggers.storage.w(e) {
+                      "Failed to delete redundant SAF dir: $createdUri"
+                    }
                   }
                   createdUri = racedExisting.uri
                   actualName = racedExisting.actualName
                 } else {
-                  Timber.w(
-                      "SAF directory renamed by provider: '%s' -> '%s'",
-                      nodeName,
-                      actualName,
-                  )
+                  KermitLoggers.storage.w {
+                    "SAF directory renamed by provider: '$nodeName' -> '$actualName'"
+                  }
                 }
               }
 
@@ -343,12 +343,12 @@ constructor(
                 actualRelativeSegments = actualSegments,
             )
           } catch (e: SecurityException) {
-            Timber.e(e, "Ensure SAF uri permission denied")
+            KermitLoggers.storage.e(e) { "Ensure SAF uri permission denied" }
             EnsureUriResult.Error.PermissionDenied(e)
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
-            Timber.e(e, "Ensure SAF uri failed")
+            KermitLoggers.storage.e(e) { "Ensure SAF uri failed" }
             EnsureUriResult.Error.Unexpected(e)
           }
         }

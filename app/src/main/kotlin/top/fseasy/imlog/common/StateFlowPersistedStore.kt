@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import timber.log.Timber
 
 sealed interface PersistTarget<out P> {
   /** 尚未就绪（如 Initializing）的状态——状态正恢复中，不应该落盘 */
@@ -25,7 +24,8 @@ class PersistedStateStore<S, P>(
     private val appScope: CoroutineScope,
     private val extractPersistTarget: (S) -> PersistTarget<P>,
     private val persist: suspend (P?) -> Unit,
-    private val onPersistError: (Throwable) -> Unit = { Timber.e(it, "Failed to persist state") },
+    private val onPersistError: (Throwable) -> Unit =
+        { KermitLoggers.common.e(it) { "Failed to persist state" } },
 ) {
   private val _state = MutableStateFlow(initialState)
   val state: StateFlow<S> = _state.asStateFlow()

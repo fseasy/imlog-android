@@ -4,7 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.domain.port.storage.DataMigrationState
 import top.fseasy.imlog.domain.port.storage.DataMigrationStep
 import top.fseasy.imlog.domain.port.task.BackgroundTaskState
@@ -31,6 +31,6 @@ internal fun migrationStates(
   }
 }.catch { error ->
   if (error is CancellationException || error !is Exception) throw error
-  Timber.e(error, "Failed to schedule or observe migration")
+  KermitLoggers.storage.e(error) { "Failed to schedule or observe migration" }
   emit(DataMigrationState.Failed(null))
 }

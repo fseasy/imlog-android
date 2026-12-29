@@ -6,7 +6,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.storage.saf.EnsureUriResult
 import top.fseasy.imlog.data.storage.saf.FindUriResult
 import top.fseasy.imlog.data.storage.saf.SafDocumentQueries
@@ -61,7 +61,9 @@ constructor(
           } catch (e: SecurityException) {
             throw e
           } catch (e: Exception) {
-            Timber.d(e, "Whole-node moveDocument failed for %s, fallback to recursive", childName)
+            KermitLoggers.storage.d(e) {
+              "Whole-node moveDocument failed for $childName, fallback to recursive"
+            }
             false
           }
       if (moved) return

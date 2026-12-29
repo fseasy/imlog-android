@@ -8,7 +8,7 @@ import java.io.FileNotFoundException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 
 sealed interface DeleteFileResult {
   data object Success : DeleteFileResult
@@ -35,12 +35,12 @@ suspend fun deleteUri(context: Context, uri: Uri): DeleteFileResult =
           } catch (_: FileNotFoundException) {
             DeleteFileResult.FileNotExist
           } catch (e: SecurityException) {
-            Timber.d(e, "Delete uri $uri failed on SecurityException")
+            KermitLoggers.storage.d(e) { "Delete uri $uri failed on SecurityException" }
             DeleteFileResult.Error(e)
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
-            Timber.d(e, "Delete uri $uri failed")
+            KermitLoggers.storage.d(e) { "Delete uri $uri failed" }
             DeleteFileResult.Error(e)
           }
         }
@@ -58,7 +58,7 @@ suspend fun deleteUri(context: Context, uri: Uri): DeleteFileResult =
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
-            Timber.d(e, "Delete file:// uri [$uri] failed")
+            KermitLoggers.storage.d(e) { "Delete file:// uri [$uri] failed" }
             DeleteFileResult.Error(e)
           }
         }
@@ -91,6 +91,6 @@ fun syncDeleteFile(file: File): DeleteFileResult =
         DeleteFileResult.FileNotExist
       }
     } catch (e: Exception) {
-      Timber.d(e, "Delete file $file failed")
+      KermitLoggers.storage.d(e) { "Delete file $file failed" }
       DeleteFileResult.Error(e)
     }

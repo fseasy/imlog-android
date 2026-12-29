@@ -3,7 +3,7 @@ package top.fseasy.imlog.data.media.recorder
 import android.content.Context
 import android.content.Intent
 import java.util.concurrent.atomic.AtomicBoolean
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.domain.port.audio.RecordingGuardian
 import top.fseasy.imlog.domain.port.audio.RecordingPrompt
 
@@ -34,7 +34,7 @@ class AndroidRecordingGuardian(context: Context) : RecordingGuardian {
         isGuarding.set(true)
       }
       .onFailure { e ->
-        Timber.e(e, "Failed to start VoiceRecordingService as foreground service")
+        KermitLoggers.media.e(e) { "Failed to start VoiceRecordingService as foreground service" }
       }
   }
 
@@ -54,10 +54,9 @@ class AndroidRecordingGuardian(context: Context) : RecordingGuardian {
     }
       .onFailure { e ->
         // 若此时处于后台导致 startService 失败，Service 内部会通过 Flow 监听及看门狗自动退出
-        Timber.w(
-          e,
-          "Failed to send ACTION_DISMISS to VoiceRecordingService (app likely in background)",
-        )
+        KermitLoggers.media.w(e) {
+          "Failed to send ACTION_DISMISS to VoiceRecordingService (app likely in background)"
+        }
       }
   }
 }

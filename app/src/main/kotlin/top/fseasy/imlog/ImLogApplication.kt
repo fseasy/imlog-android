@@ -8,9 +8,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
-import timber.log.Timber
 import top.fseasy.imlog.common.initKermitLogger
-import top.fseasy.imlog.data.util.CrashReportingTree
 
 @HiltAndroidApp
 class ImLogApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
@@ -24,12 +22,6 @@ class ImLogApplication : Application(), Configuration.Provider, SingletonImageLo
 
   override fun onCreate() {
     super.onCreate()
-    // TODO: remove Timber when KMP migration.
-    if (BuildConfig.DEBUG) {
-      Timber.plant(Timber.DebugTree())
-    } else {
-      Timber.plant(CrashReportingTree())
-    }
     initKermitLogger(BuildConfig.DEBUG)
   }
 

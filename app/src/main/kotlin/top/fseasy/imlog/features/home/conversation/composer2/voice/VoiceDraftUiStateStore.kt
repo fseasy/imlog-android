@@ -4,7 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.PersistTarget
 import top.fseasy.imlog.common.PersistedStateStore
 import top.fseasy.imlog.common.TransitionDecision
@@ -28,7 +28,7 @@ internal class VoiceDraftUiStateStore(
           appScope = appScope,
           extractPersistTarget = { it.toPersistTarget() },
           persist = persistDraft,
-          onPersistError = { e -> Timber.e(e, "Failed to persist voice draft") },
+          onPersistError = { e -> KermitLoggers.ui.e(e) { "Failed to persist voice draft" } },
       )
 
   val state: StateFlow<VoiceDraftUiState>

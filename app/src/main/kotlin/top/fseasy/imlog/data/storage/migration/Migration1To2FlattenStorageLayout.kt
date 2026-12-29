@@ -5,7 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.datetime.TimeZone
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.data.commonmain.database.AppManagedInternalPathColumnAdapter
 import top.fseasy.imlog.data.commonmain.database.AppManagedSharedPathColumnAdapter
 import top.fseasy.imlog.data.commonmain.migration.StorageDataVersionSpec
@@ -187,7 +187,9 @@ constructor(
           if (safTreeUriResolver.exists(rootUri, plannedModel.fullRelativePath)) {
             updateSharedPathInDb(row.oldEncoded, plannedModel)
           } else {
-            Timber.w("Legacy SAF file missing, skip: %s", row.oldModel.fullRelativePath)
+            KermitLoggers.storage.w {
+              "Legacy SAF file missing, skip: ${row.oldModel.fullRelativePath}"
+            }
           }
           processed++
           onProgress(processed, total)

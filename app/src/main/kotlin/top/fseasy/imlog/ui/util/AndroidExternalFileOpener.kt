@@ -11,7 +11,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import timber.log.Timber
 import top.fseasy.imlog.R
 import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.runSuspendCatching
@@ -102,13 +101,12 @@ internal constructor(
     } catch (e: CancellationException) {
       throw e
     } catch (e: ActivityNotFoundException) {
-      Timber.w(
-          e,
-          "No app found for intent action=${targetIntent.action}, type=${targetIntent.type}",
-      )
+      KermitLoggers.ui.w(e) {
+        "No app found for intent action=${targetIntent.action}, type=${targetIntent.type}"
+      }
       ExternalFileResult.NoAppFound
     } catch (e: Exception) {
-      Timber.w(e, "Failed to launch chooser for intent action=${targetIntent.action}")
+      KermitLoggers.ui.w(e) { "Failed to launch chooser for intent action=${targetIntent.action}" }
       ExternalFileResult.Failed(e)
     }
   }

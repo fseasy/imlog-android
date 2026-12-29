@@ -16,7 +16,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.port.audio.AudioRecordCancelResult
 import top.fseasy.imlog.domain.port.audio.AudioRecordError
@@ -64,7 +64,7 @@ private constructor(
       try {
         mediaRecorder.start()
       } catch (e: Exception) {
-        Timber.w(e, "Failed to start MediaRecorder")
+        KermitLoggers.media.w(e) { "Failed to start MediaRecorder" }
         releaseResource()
         throw mapStartException(e)
       }
@@ -171,7 +171,7 @@ private constructor(
       mediaRecorder.stop()
       null
     } catch (e: Throwable) {
-      Timber.w(e, "Stop mediaRecorder error")
+      KermitLoggers.media.w(e) { "Stop mediaRecorder error" }
       mapStopException(e)
     } finally {
       releaseResource()
@@ -328,7 +328,7 @@ fun syncPrepareMediaRecorder(
         }
 
         setOnErrorListener { _, what, extra ->
-          Timber.e("MediaRecorder onError: what=$what, extra=$extra")
+          KermitLoggers.media.e { "MediaRecorder onError: what=$what, extra=$extra" }
           onOsNativeError()
         }
 

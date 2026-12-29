@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import timber.log.Timber
+import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.common.PersistTarget
 import top.fseasy.imlog.common.PersistedStateStore
@@ -96,7 +96,7 @@ private class QuotedMessageIdStateStore(
           },
           persist = persistQuotedMessageId,
           // REVIEW-IGNORE(R29): 数据库已对瞬时错误有限重试。最终抛错后等引用变化再保存，退出不补写。
-          onPersistError = { e -> Timber.e(e, "Failed to persist quotedMessageId") },
+          onPersistError = { e -> KermitLoggers.ui.e(e) { "Failed to persist quotedMessageId" } },
       )
 
   val state: StateFlow<QuoteDraftUiState>
