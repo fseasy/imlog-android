@@ -83,13 +83,12 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
   - V1 验证　已核对源码，归档开关及其回调均已注释，未做真机验证。
   - 重新开放前验收　归档唯一的 Topic，重启后可在界面中找到、取消归档并查看原消息。
 
-- [ ] **R11 · P1 头像更新取消或数据库写入零行时可能误删或遗留头像文件**
-  - 部分完成　用户和话题即时换头像共用 [ReplaceAvatarUseCase](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/avatar/ReplaceAvatarUseCase.kt)，删除话题仅在删除成功后清理头像。单测覆盖零行、写文件时取消和提交时取消。仍需验证实际页面交互、换头像与删除并发，以及 [创建话题](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/CreateTopicUseCase.kt) 提交后取消时的头像清理。
-  - 位置　[UpdateTopicAvatarUseCase.kt:76](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L76) · [TopicSettingsViewModel.kt:157](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L157) · [TopicSettingsViewModel.kt:181](../app/src/main/kotlin/top/fseasy/imlog/features/home/topicsettings/TopicSettingsViewModel.kt#L181) · [ProvisionalFiles.kt:1](../app/src/main/kotlin/top/fseasy/imlog/domain/repository/ProvisionalFiles.kt#L1)
-  - 并入自 R05　[删除话题](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/DeleteTopicUseCase.kt#L22) · [更换预设头像](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L35) · [更换自定义头像](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/UpdateTopicAvatarUseCase.kt#L78)
-  - 影响　数据库已提交、协程切回调用方时取消，异常分支可能删除数据库刚引用的新头像。换头像时若话题已被删除，更新零行可能遗留新文件。若话题仍引用旧头像，删除或换头像影响零行后清理旧文件会破坏引用。
-  - 建议　保护数据库提交与文件所有权切换。删除或换头像影响零行时保留旧文件，回收本次创建且确认未被引用的新文件。取消导致提交结果不确定时，先核实引用再清理。
-  - 验收　在提交前后分别取消任务，并覆盖删除话题、切换预设和自定义头像返回 false，以及换头像期间话题被删除。确认仍被引用的头像可读，未引用的新文件最终回收。
+- [ ] **R11 · P1 部分完成 · 头像更换已修复，创建话题时的取消保护待处理**
+  - 已修复　[3feda58](https://github.com/fseasy/imlog-android/commit/3feda58ffe04582cd1b0f3002bfaae220376febd) 用户和话题即时更换头像共用 [ReplaceAvatarUseCase](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/avatar/ReplaceAvatarUseCase.kt)。写入新文件后先追踪路径，保护数据库提交和文件交接，避免页面退出时误删已提交头像。
+  - 已处理（并入自 R05）　更换头像写入零行时保留旧头像，回收本次新增文件。[删除话题](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/DeleteTopicUseCase.kt) 仅在删除成功后清理头像。
+  - 已验证　Debug 单元测试 43 项通过。[新增 3 项测试](../app/src/test/kotlin/top/fseasy/imlog/domain/usecase/avatar/ReplaceAvatarUseCaseTest.kt) 覆盖写入零行、保存文件时取消和提交时取消。
+  - 待修复　[CreateTopicUseCase](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/CreateTopicUseCase.kt) 仍在捕获取消时直接删除持久头像。若创建事务已提交，话题可能引用已删除的文件。需保护提交后的文件，创建失败时保留临时头像供重试。
+  - 待验收　覆盖创建话题提交前后取消、删除话题返回 false、换头像与删除并发。真机验证换头像后立即返回，重新进入后头像仍可读，未引用的新文件已回收。
 
 - [x] **R03 · P1 Topic Settings 使用了 Conversation 路由类型**
   - 已修复　[08b5d8f](https://github.com/fseasy/imlog-android/commit/08b5d8f76ff4f1ecd96b2759c8be4b4cd69d3965) 设置页使用自身的路由类型，已编译通过，未做真机导航验证。
