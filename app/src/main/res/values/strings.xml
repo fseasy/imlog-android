@@ -315,5 +315,6 @@
     <string name="voice_save_failed_with_backup">Could not save the recording. A copy is in user/quarantine in shared storage.</string>
     <string name="voice_save_failed">Could not save or back up the recording. Try opening the original now. It may be unavailable after you dismiss this message.</string>
     <string name="voice_draft_update_failed">Could not update the voice draft.</string>
+    <string name="basic_draft_load_failed">Could not load the draft. Reopen the conversation to try again.</string>
     <string name="voice_draft_restore_failed">Could not load the voice draft. Reopen the conversation to record audio.</string>
 </resources>

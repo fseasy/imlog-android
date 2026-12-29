@@ -13,6 +13,7 @@ import top.fseasy.imlog.data.commonmain.mapper.VoiceDraftJson
 import top.fseasy.imlog.data.commonmain.mapper.toLoadedVoiceDraft
 import top.fseasy.imlog.data.commonmain.mapper.toVoiceDraftJson
 import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.domain.model.DbRetryModel
 import top.fseasy.imlog.domain.model.HomeTopic
 import top.fseasy.imlog.domain.model.LoadedVoiceDraft
 import top.fseasy.imlog.domain.model.MessageBasicDraft
@@ -275,7 +276,7 @@ class TopicRepositoryImpl(
   }
 
   override suspend fun getMessageBasicDraft(userId: UserId, topicId: TopicId): MessageBasicDraft? =
-      dbRunner.read {
+      dbRunner.read(DbRetryModel.TransientError) {
         val entity =
             database.topicSelectQueries
                 .getMessageBasicDraft(topicId = topicId, userId = userId)

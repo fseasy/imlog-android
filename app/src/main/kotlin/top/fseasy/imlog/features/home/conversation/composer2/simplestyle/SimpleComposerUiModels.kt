@@ -58,6 +58,13 @@ sealed interface ComposerDockState {
   ) : ComposerDockState
 
   @Immutable
+  data class DraftLoadFailed(
+      override val cachedImeHeightInDp: ImeHeightInDp,
+  ) : ComposerDockState {
+    override val activePanel = ActivePanel.NONE
+  }
+
+  @Immutable
   data class Ready(
       val content: ComposerDockContent,
       val quotedMessage: QuotedMessageUiModel? = null,

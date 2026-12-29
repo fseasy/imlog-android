@@ -5,11 +5,16 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import timber.log.Timber
 import top.fseasy.imlog.common.CloseableScope
 import top.fseasy.imlog.common.KermitLoggers
 import top.fseasy.imlog.common.launchCatching
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.di.ApplicationDefaultScope
+import top.fseasy.imlog.domain.model.MessageBasicDraft
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
@@ -112,18 +117,17 @@ constructor(
           )
           .also(::addCloseable)
 
-  init {
-    // Load draft from db.
-    viewModelScope.launchCatching {
-      // Here we only load basic draft(quoted-message-id & text), voice draft will load it by
-      // itself.
-      val draft = topicRepository.getMessageBasicDraft(userId = userId, topicId = topicId)
-      quotedMessageDraftStateHolder.markInitialized(
-          initialQuotedMessageId = draft?.quotedMessageId,
+  val basicDraftLoadState =
+      viewModelScope.initializeBasicDraft(
+          load = { topicRepository.getMessageBasicDraft(userId = userId, topicId = topicId) },
+          initialize = { draft ->
+            quotedMessageDraftStateHolder.markInitialized(draft?.quotedMessageId)
+            textDraftStateHolder.markInitialized(draft?.text)
+          },
       )
-      textDraftStateHolder.markInitialized(draft?.text)
-    }
-  }
+
+  private val isBasicDraftReady: Boolean
+    get() = basicDraftLoadState.value == BasicDraftLoadState.Ready
 
   /** After pressing Navigation Back of parent component, we should always pop back! */
   fun handleNavigationBack() {
@@ -138,7 +142,7 @@ constructor(
       uriStrs: List<UriStr>,
       messageTypeHint: AttachmentHint,
   ) {
-    if (uriStrs.isEmpty()) return
+    if (!isBasicDraftReady || uriStrs.isEmpty()) return
     val quotedMessageId = quotedMessageDraftStateHolder.currentQuotedMessageId
     applicationDefaultScope.launchCatching {
       val inputs = uriStrs.map { uriStr ->
@@ -165,7 +169,7 @@ constructor(
   }
 
   fun sendTextMessage() {
-    if (sendTextJob?.isActive == true) return
+    if (!isBasicDraftReady || sendTextJob?.isActive == true) return
     val currentText = textDraftStateHolder.textFieldState.text.toString()
     if (currentText.isBlank()) return
     val quotedMessageId = quotedMessageDraftStateHolder.currentQuotedMessageId
@@ -198,6 +202,9 @@ constructor(
 
   /** expose the sending result to let the downstream decide the next state */
   private suspend fun sendVoiceDraft(draft: VoiceDraft.Committed): Result<Unit> {
+    if (!isBasicDraftReady) {
+      return Result.failure(IllegalStateException("Basic draft is not ready"))
+    }
     val quotedMessageId = quotedMessageDraftStateHolder.currentQuotedMessageId
     // NOTE: here we don't send UiEvent when failure as it'll be processed in downstream for more
     // accurate information about if draft could be saved
@@ -214,4 +221,28 @@ constructor(
           quotedMessageId?.let { quotedMessageDraftStateHolder.clearQuotedMessageIfMatches(it) }
         }
   }
+}
+
+enum class BasicDraftLoadState {
+  Loading,
+  Ready,
+  Failed,
+}
+
+// R28：仅成功读取（包括无草稿）后才初始化并启用自动保存。失败时保留原草稿，重新进入会话再读。
+internal fun CoroutineScope.initializeBasicDraft(
+    load: suspend () -> MessageBasicDraft?,
+    initialize: suspend (MessageBasicDraft?) -> Unit,
+): StateFlow<BasicDraftLoadState> {
+  val state = MutableStateFlow(BasicDraftLoadState.Loading)
+  launchCatching(
+      onError = { error ->
+        state.value = BasicDraftLoadState.Failed
+        Timber.e(error, "Failed to initialize basic draft")
+      },
+  ) {
+    initialize(load())
+    state.value = BasicDraftLoadState.Ready
+  }
+  return state.asStateFlow()
 }

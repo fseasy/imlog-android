@@ -14,6 +14,7 @@ import top.fseasy.imlog.domain.model.VoiceDraft
 import top.fseasy.imlog.domain.port.player.MediaPlaybackController
 import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
+import top.fseasy.imlog.features.home.conversation.composer2.BasicDraftLoadState
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceComposerMode
 import kotlin.time.Duration
@@ -38,49 +39,37 @@ class SimpleComposerUiStateHolder(
   val currentRecordingDuration: Flow<Duration> = _voiceComposer.currentRecordingDuration
   val playPositionState: StateFlow<Duration> = mediaPlaybackController.playPositionState
 
-  // 统一派生唯一的 UI 状态（Single Source of Truth）
-  private val textCombineFlow =
+  private val draftContent =
       combine(
-          composerCoordinator.textDraftStateHolder.isInitialized,
           composerCoordinator.textDraftStateHolder.hasText,
-      ) { init, hasText ->
-        init to hasText
-      }
-
-  private val quoteCombineFlow =
-      combine(
-          composerCoordinator.quotedMessageDraftStateHolder.isInitialized,
           composerCoordinator.quotedMessageDraftStateHolder.quotedMessage,
-      ) { init, quoted ->
-        init to quoted
-      }
+      ) { hasText, quoted -> hasText to quoted }
 
   val dockUiState: StateFlow<ComposerDockState> =
       combine(
               prefs,
               _voiceComposer.composerMode,
               mediaPlaybackController.playbackState,
-              textCombineFlow,
-              quoteCombineFlow,
-          ) { uiPrefs, voiceMode, playbackState, (isTextInit, hasText), (isQuoteInit, quoted) ->
-            val isAnyInitializing =
-                voiceMode is VoiceComposerMode.Initializing || !isTextInit || !isQuoteInit
-
-            if (isAnyInitializing) {
-              ComposerDockState.Initializing(
-                  activePanel = ActivePanel.NONE,
-                  cachedImeHeightInDp = uiPrefs.cachedImeHeightInDp,
-              )
-            } else {
-              val content = mapDockContent(uiPrefs, voiceMode, playbackState, hasText)
-              ComposerDockState.Ready(
-                  content = content,
-                  quotedMessage = quoted,
-                  activePanel =
-                      if (content is ComposerDockContent.VoiceNote) ActivePanel.NONE
-                      else uiPrefs.activePanel,
-                  cachedImeHeightInDp = uiPrefs.cachedImeHeightInDp,
-              )
+              composerCoordinator.basicDraftLoadState,
+              draftContent,
+          ) { uiPrefs, voiceMode, playbackState, draftState, (hasText, quoted) ->
+            val imeHeight = uiPrefs.cachedImeHeightInDp
+            when {
+              draftState == BasicDraftLoadState.Failed ->
+                  ComposerDockState.DraftLoadFailed(imeHeight)
+              draftState == BasicDraftLoadState.Loading || voiceMode is VoiceComposerMode.Initializing ->
+                  ComposerDockState.Initializing(cachedImeHeightInDp = imeHeight)
+              else -> {
+                val content = mapDockContent(uiPrefs, voiceMode, playbackState, hasText)
+                ComposerDockState.Ready(
+                    content = content,
+                    quotedMessage = quoted,
+                    activePanel =
+                        if (content is ComposerDockContent.VoiceNote) ActivePanel.NONE
+                        else uiPrefs.activePanel,
+                    cachedImeHeightInDp = imeHeight,
+                )
+              }
             }
           }
           .stateIn(

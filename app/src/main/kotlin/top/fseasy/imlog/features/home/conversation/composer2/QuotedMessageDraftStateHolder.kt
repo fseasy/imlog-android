@@ -49,12 +49,6 @@ class QuoteDraftStateHolder(
           },
       )
 
-  val isInitialized: StateFlow<Boolean> =
-      store.state
-          .map { it !is QuoteDraftUiState.Initializing }
-          .distinctUntilChanged()
-          .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
   val quotedMessage: StateFlow<QuotedMessageUiModel?> =
       store.state
           .map { (it as? QuoteDraftUiState.Ready)?.quotedMessageId }

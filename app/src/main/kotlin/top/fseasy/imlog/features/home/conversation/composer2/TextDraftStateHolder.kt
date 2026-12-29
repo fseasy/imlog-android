@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -61,12 +60,6 @@ class TextDraftStateHolder(
       )
 
   val textFieldState = TextFieldState(initialText = "")
-
-  val isInitialized: StateFlow<Boolean> =
-      store.state
-          .map { it !is TextDraftSyncState.Initializing }
-          .distinctUntilChanged()
-          .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
   val hasText: StateFlow<Boolean> = snapshotFlow {
     textFieldState.text.isNotBlank()

@@ -23,10 +23,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import top.fseasy.imlog.R
 import kotlin.time.Duration
 import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.inputbar.InputBar
 import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.quotedmsgbanner.QuotedMessageBanner
@@ -71,6 +75,7 @@ internal fun DockFloatingContent(
       contentKey = { (state, expanded) ->
         when (state) {
           is ComposerDockState.Initializing -> "Initializing"
+          is ComposerDockState.DraftLoadFailed -> "DraftLoadFailed"
           is ComposerDockState.Ready ->
               when (state.content) {
                 is ComposerDockContent.VoiceNote -> "VoiceNote"
@@ -86,6 +91,18 @@ internal fun DockFloatingContent(
     when (targetState) {
       is ComposerDockState.Initializing -> {
         Spacer(modifier = Modifier.fillMaxWidth().height(52.dp))
+      }
+
+      is ComposerDockState.DraftLoadFailed -> {
+        Surface(shape = cardShape, color = colorScheme.errorContainer) {
+          Text(
+              text = stringResource(R.string.basic_draft_load_failed),
+              modifier = Modifier.fillMaxWidth().padding(16.dp),
+              textAlign = TextAlign.Center,
+              style = MaterialTheme.typography.bodyMedium,
+              color = colorScheme.onErrorContainer,
+          )
+        }
       }
 
       is ComposerDockState.Ready -> {
