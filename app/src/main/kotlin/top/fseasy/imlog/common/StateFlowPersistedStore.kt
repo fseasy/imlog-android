@@ -52,6 +52,7 @@ class PersistedStateStore<S, P>(
     if (result is TransitionResult.Done) {
       val prev = extractPersistTarget(result.previous)
       val next = extractPersistTarget(result.current)
+      // REVIEW-IGNORE(R29): 仅文本和引用草稿接受写入抛错后等目标变化再保存；其他调用方单独审查。
       if (next is PersistTarget.Value && prev != next) {
         schedulePersistLatest(next)
       }

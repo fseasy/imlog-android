@@ -113,6 +113,8 @@ class TextDraftStateHolder(
   }
 
   override fun close() {
+    // REVIEW-IGNORE(R29): 退出只补交尚未经过防抖的输入。数据库已有有限重试，同值不再补写，
+    // 避免增加旧会话的异步写入与新会话争写的机会。取舍见 reviews/app-code-review.md。
     updatePersistTarget(textFieldState.text.toString())
   }
 

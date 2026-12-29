@@ -2,7 +2,7 @@
 
 审查基线为 [141b996](https://github.com/fseasy/imlog-android/commit/141b996b03fc4a8fdd963afbad675d0fd614b075)。共 44 项，沿用原审查编号 R01–R44。本文按处理优先级排列，**进度以 GitHub 汇总 Issue 中的复选框为准**。文档保留审查时的快照，不自动同步。
 
-本批已修复 R01、R03、R04、R10、R17、R36，R44 部分完成。R08、R09 已按开发数据范围接受风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 32 项，全部通过，其中 16 项覆盖持久化和语音草稿。
+本批已修复 R01、R03、R04、R10、R17、R36，R44 部分完成。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 32 项，全部通过，其中 16 项覆盖持久化和语音草稿。
 
 P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和内部录音打开。补齐 R02 归档入口后，与 R01 一起验收。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
 
@@ -74,12 +74,6 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
   - 影响　读取异常只写日志，文本与引用草稿未完成初始化，整个输入区可能一直不可用。
   - 建议　增加加载失败和重试状态。读取失败时避免用空草稿覆盖数据库。
   - 验收　首次读取抛异常，重试恢复原草稿，输入和发送可用。
-
-- [ ] **R29 · P1 草稿保存失败后缺少重试**
-  - 位置　[StateFlowPersistedStore.kt:45](../app/src/main/kotlin/top/fseasy/imlog/common/StateFlowPersistedStore.kt#L45) · [StateFlowPersistedStore.kt:69](../app/src/main/kotlin/top/fseasy/imlog/common/StateFlowPersistedStore.kt#L69) · [TextDraftStateHolder.kt:98](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/TextDraftStateHolder.kt#L98) · [TextDraftStateHolder.kt:122](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/TextDraftStateHolder.kt#L122) · [QuotedMessageDraftStateHolder.kt:42](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/QuotedMessageDraftStateHolder.kt#L42)
-  - 影响　失败后若用户停止输入，目标值不变，关闭页面也可能跳过保存。文本或引用可能丢失。
-  - 建议　分别跟踪当前值与最后确认写入值。失败保留待保存标记，有限退避重试，关闭时提交剩余变更。
-  - 验收　首次写入失败后不再输入，恢复数据库并退出，重新打开能读到最新草稿。
 
 ### [#63 话题与首页](https://github.com/fseasy/imlog-android/issues/63)
 
@@ -346,3 +340,14 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
 - [x] **R09 · 已关闭 · 部分迁移失败仍推进存储版本**
   - 处理决定　仅涉及开发数据的旧版存储迁移（V0 → V1 → V2），接受风险，不修改代码。相同范围的后续审查不再告警。若用于正式用户数据或复用于新迁移，需重新评估。
   - 位置　[Migration1To2FlattenStorageLayout.kt:136](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L136) · [Migration1To2FlattenStorageLayout.kt:186](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L186) · [Migration1To2FlattenStorageLayout.kt:210](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/Migration1To2FlattenStorageLayout.kt#L210) · [SafMigrationFileOps.kt:225](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L225) · [SafMigrationFileOps.kt:319](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/SafMigrationFileOps.kt#L319) · [AndroidStorageDataMigrationRunner.kt:74](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L74) · [AndroidStorageDataMigrationRunner.kt:84](../app/src/main/kotlin/top/fseasy/imlog/data/storage/migration/AndroidStorageDataMigrationRunner.kt#L84)
+
+## 已关闭 · 文本和引用草稿保存
+
+### [#62 输入与录音](https://github.com/fseasy/imlog-android/issues/62)
+
+- [x] **R29 · 已关闭 · 草稿保存失败后缺少重试（原 P1）**
+  - 处理决定　文本和引用草稿按尽力保存处理。接受最后一次写入抛错后，若对应内容不再变化，重新进入会话可能读到旧值或丢失最后一次编辑。保留错误日志，不增加定时重试、待保存标记或退出补写。
+  - 现有保障　两种草稿都经 `dbRunner.write` 写入，可重试异常最多尝试 3 次。写入抛错时 `lastPersistedValue` 不前移，后续目标变化会重新检查最新值。文本 `close()` 会提交尚未经过 500 ms 防抖的输入，同值会跳过。引用变更时直接调度保存。
+  - 关闭原因　退出补写只有在原写入失败、没有后续变更触发成功保存、且数据库在补写时已经恢复的情况下才有收益。持续故障下重复写入无效。额外的异步补写还可能在快速重进会话后用旧值覆盖新值，实例内的互斥锁无法协调两个会话。基于当前本地草稿用途和已有重试，预计收益低，不值得增加跨会话写入协调逻辑。此判断基于代码路径，暂无故障率统计。
+  - 审查边界　仅豁免上述抛错后同值未再调度的问题。UPDATE 返回零行、语音草稿、已发送消息和其他 Store 调用方仍须正常审查。若出现实际丢稿反馈、可复现的频繁失败，或重试策略、保存时机、可靠性要求变化，重新评估。
+  - 位置　[StateFlowPersistedStore.kt:55](../app/src/main/kotlin/top/fseasy/imlog/common/StateFlowPersistedStore.kt#L55) · [TextDraftStateHolder.kt:116](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/TextDraftStateHolder.kt#L116) · [QuotedMessageDraftStateHolder.kt:98](../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/composer2/QuotedMessageDraftStateHolder.kt#L98)

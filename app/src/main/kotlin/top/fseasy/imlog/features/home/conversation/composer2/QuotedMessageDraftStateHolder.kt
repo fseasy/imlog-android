@@ -95,6 +95,7 @@ private class QuotedMessageIdStateStore(
             }
           },
           persist = persistQuotedMessageId,
+          // REVIEW-IGNORE(R29): 数据库已对瞬时错误有限重试。最终抛错后等引用变化再保存，退出不补写。
           onPersistError = { e -> Timber.e(e, "Failed to persist quotedMessageId") },
       )
 
