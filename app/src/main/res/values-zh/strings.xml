@@ -154,4 +154,14 @@
     <string name="voice_draft_update_failed">语音草稿更新失败。</string>
     <string name="basic_draft_load_failed">草稿加载失败，请重新进入会话。</string>
     <string name="voice_draft_restore_failed">无法读取语音草稿，录音暂不可用。请重新进入会话。</string>
+
+    <string name="share_title">保存到话题</string>
+    <string name="share_note">备注（可选）</string>
+    <string name="share_text">文本</string>
+    <string name="share_save">保存</string>
+    <string name="share_invalid">无法读取分享内容，请重新分享。</string>
+    <string name="share_failed">保存失败，请检查分享内容和存储空间后重试。</string>
+    <string name="share_saved">已保存到话题</string>
+    <string name="share_empty">请先在 ImLog 中创建话题，再重新分享。</string>
+    <string name="share_open_topic">保存后进入该话题</string>
 </resources>

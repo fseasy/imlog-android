@@ -6,6 +6,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -24,11 +29,18 @@ import top.fseasy.imlog.features.settings.FeedbackScreen
 import top.fseasy.imlog.ui.commonmain.LocalCurrentUserId
 
 @Composable
-fun MainNavHost(userId: UserId) {
+fun MainNavHost(userId: UserId, initialTopicId: String? = null) {
   val navHostController = rememberNavController()
 
   CompositionLocalProvider(LocalCurrentUserId provides userId) {
     NavHostContent(navHostController)
+    var pendingTopic by rememberSaveable { mutableStateOf(initialTopicId) }
+    LaunchedEffect(Unit) {
+      pendingTopic?.let {
+        navHostController.navigate(MainScreen.Conversation(it))
+        pendingTopic = null
+      }
+    }
   }
 }
 

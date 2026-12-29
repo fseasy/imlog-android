@@ -27,21 +27,23 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import top.fseasy.imlog.R
+import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.features.appinit.auth.AuthRoute
 import top.fseasy.imlog.features.appinit.migration.MigrationRoute
 import top.fseasy.imlog.features.appinit.selectstorage.SharedStorageSelectRoute
 import top.fseasy.imlog.features.appinit.welcome.WelcomeRoute
-import top.fseasy.imlog.navigation.MainNavHost
 import top.fseasy.imlog.ui.components.AppOutlinedButton
 
 @Composable
 fun AppEntryRoute(
     viewModel: AppEntryViewModel = hiltViewModel(),
+    readyContent: @Composable (UserId) -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   AppEntryContent(
       uiState = uiState,
       onRetry = viewModel::retry,
+      readyContent = readyContent,
   )
 }
 
@@ -49,6 +51,7 @@ fun AppEntryRoute(
 fun AppEntryContent(
     uiState: AppEntryUiState,
     onRetry: () -> Unit,
+    readyContent: @Composable (UserId) -> Unit,
 ) {
   val fastFadeSpec = tween<Float>(durationMillis = 150, easing = LinearEasing)
 
@@ -100,7 +103,7 @@ fun AppEntryContent(
       }
 
       is AppEntryUiState.Ready -> {
-        MainNavHost(userId = state.userId)
+        readyContent(state.userId)
       }
 
       is AppEntryUiState.Error -> {

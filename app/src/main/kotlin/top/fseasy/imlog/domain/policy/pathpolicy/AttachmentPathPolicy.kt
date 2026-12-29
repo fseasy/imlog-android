@@ -18,6 +18,7 @@ class AttachmentPathPolicy(
     val filename =
         storagePathPolicy.buildUserFriendlyTimestampedFilename(
             originalDisplayName,
+            includeSequence = true,
             timestamp = messageTimestamp,
             tz = TimeZone.currentSystemDefault(),
         )

@@ -42,6 +42,14 @@ class ProvisionalFileScope internal constructor() {
     }
   }
 
+  /** Commit all files in this scope in one transaction. A thrown exception keeps them tracked. */
+  suspend fun <T> commitBatchWithDb(persist: suspend () -> T): T {
+    currentCoroutineContext().ensureActive()
+    return withContext(NonCancellable) {
+      persist().also { trackedFiles.value = emptySet() }
+    }
+  }
+
   /** 提出所有未提交的文件 */
   internal fun drainUncommitted(): List<AppManagedPathModel> =
       trackedFiles.getAndUpdate { emptySet() }.toList()

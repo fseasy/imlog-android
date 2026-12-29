@@ -321,4 +321,14 @@
     <string name="voice_draft_update_failed">Could not update the voice draft.</string>
     <string name="basic_draft_load_failed">Could not load the draft. Reopen the conversation to try again.</string>
     <string name="voice_draft_restore_failed">Could not load the voice draft. Reopen the conversation to record audio.</string>
+
+    <string name="share_title">Save to topic</string>
+    <string name="share_note">Note (optional)</string>
+    <string name="share_text">Text</string>
+    <string name="share_save">Save</string>
+    <string name="share_invalid">Unable to read this share. Please share it again.</string>
+    <string name="share_failed">Could not save. Check the source and available storage, then try again.</string>
+    <string name="share_saved">Saved to topic</string>
+    <string name="share_empty">Create a topic in ImLog first, then share again.</string>
+    <string name="share_open_topic">Open topic after saving</string>
 </resources>

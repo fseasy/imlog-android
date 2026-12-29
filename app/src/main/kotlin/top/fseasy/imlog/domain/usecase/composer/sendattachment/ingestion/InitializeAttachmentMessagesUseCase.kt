@@ -13,6 +13,7 @@ import top.fseasy.imlog.domain.port.DbRunner
 import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 sealed interface AttachmentInitialSourcePath {
@@ -55,12 +56,12 @@ constructor(
       senderId: UserId,
       topicId: TopicId,
       items: List<PendingAttachmentInitItem>,
+      trailingText: String? = null,
   ): List<InitializedAttachmentRecord> {
     if (items.isEmpty()) return emptyList()
 
     return dbRunner.writeTransaction(DbRetryModel.AllRetriable) {
       val results = ArrayList<InitializedAttachmentRecord>(items.size)
-      var lastMessageId: MessageId? = null
 
       for (item in items) {
         val messageId =
@@ -89,16 +90,26 @@ constructor(
           topicRepository.syncClearVoiceDraftIfMatching(senderId, topicId, item.sourcePath.path)
         }
         results += InitializedAttachmentRecord(messageId = messageId, item = item)
-        lastMessageId = messageId
       }
 
-      if (lastMessageId != null) {
-        topicRepository.syncUpdateTopicLastReadMessageId(
-            userId = senderId,
-            topicId = topicId,
-            messageId = lastMessageId,
-        )
-      }
+      // Keep the note and all attachments atomic, with the read cursor on the final message.
+      val lastMessageId =
+          if (trailingText.isNullOrBlank()) {
+            results.last().messageId
+          } else {
+            messageRepository.syncInsertTextMessage(
+                topicId = topicId,
+                senderId = senderId,
+                quotedMessageId = null,
+                text = trailingText,
+                createdAt = items.last().messageTimestamp + 1.milliseconds,
+            )
+          }
+      topicRepository.syncUpdateTopicLastReadMessageId(
+          userId = senderId,
+          topicId = topicId,
+          messageId = lastMessageId,
+      )
       results
     }
   }
