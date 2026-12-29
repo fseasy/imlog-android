@@ -2,7 +2,7 @@
 
 审查基线为 [141b996](https://github.com/fseasy/imlog-android/commit/141b996b03fc4a8fdd963afbad675d0fd614b075)。共 44 项，沿用原审查编号 R01–R44。本文按处理优先级排列，**进度以 GitHub 汇总 Issue 中的复选框为准**。文档保留审查时的快照，不自动同步。
 
-本批已修复 R01、R03、R04、R06、R10、R17、R28、R36，R11、R44 部分完成。R02 已隐藏归档入口，按 V1 范围关闭。R05 按 V1 业务约束接受风险并关闭，头像文件清理并入 R11。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 43 项，全部通过，其中 16 项覆盖持久化和语音草稿。
+本批已修复 R01、R03、R04、R06、R10、R17、R28、R36，R11、R44 部分完成。R02 已隐藏归档入口，按 V1 范围关闭。R05 按 V1 业务约束接受风险并关闭，头像文件清理并入 R11。R08、R09 已按开发数据范围接受风险并关闭。R29 已接受文本和引用草稿的保存风险并关闭。勾选表示已处理，真机验收情况见各项说明。Debug 单元测试共 44 项，全部通过，其中 16 项覆盖持久化和语音草稿。
 
 P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和内部录音打开。每项完成后，在对应 Issue 勾选并附上修复提交或验证结果。
 
@@ -83,12 +83,12 @@ P0 项已全部处理。R10 仍待真机验证进程重启后的草稿恢复和�
   - V1 验证　已核对源码，归档开关及其回调均已注释，未做真机验证。
   - 重新开放前验收　归档唯一的 Topic，重启后可在界面中找到、取消归档并查看原消息。
 
-- [ ] **R11 · P1 部分完成 · 头像更换已修复，创建话题时的取消保护待处理**
+- [ ] **R11 · P1 待验收 · 头像更换与话题创建的文件保护**
   - 已修复　[3feda58](https://github.com/fseasy/imlog-android/commit/3feda58ffe04582cd1b0f3002bfaae220376febd) 用户和话题即时更换头像共用 [ReplaceAvatarUseCase](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/avatar/ReplaceAvatarUseCase.kt)。写入新文件后先追踪路径，保护数据库提交和文件交接，避免页面退出时误删已提交头像。
   - 已处理（并入自 R05）　更换头像写入零行时保留旧头像，回收本次新增文件。[删除话题](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/DeleteTopicUseCase.kt) 仅在删除成功后清理头像。
-  - 已验证　Debug 单元测试 43 项通过。[新增 3 项测试](../app/src/test/kotlin/top/fseasy/imlog/domain/usecase/avatar/ReplaceAvatarUseCaseTest.kt) 覆盖写入零行、保存文件时取消和提交时取消。
-  - 待修复　[CreateTopicUseCase](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/CreateTopicUseCase.kt) 仍在捕获取消时直接删除持久头像。若创建事务已提交，话题可能引用已删除的文件。需保护提交后的文件，创建失败时保留临时头像供重试。
-  - 待验收　覆盖创建话题提交前后取消、删除话题返回 false、换头像与删除并发。真机验证换头像后立即返回，重新进入后头像仍可读，未引用的新文件已回收。
+  - 已验证　Debug 单元测试 44 项通过，含创建期间锁定、成功后保持锁定及失败后恢复编辑的状态测试。[新增 3 项测试](../app/src/test/kotlin/top/fseasy/imlog/domain/usecase/avatar/ReplaceAvatarUseCaseTest.kt) 覆盖写入零行、保存文件时取消和提交时取消。
+  - 创建规则　点击创建即确认，禁止返回、修改或重复提交，成功后进入话题，失败后恢复编辑。[CreateTopicUseCase](../app/src/main/kotlin/top/fseasy/imlog/domain/usecase/topic/CreateTopicUseCase.kt) 保护头像持久化、数据库提交和清理，避免页面退出导致已提交头像被误删。
+  - 待验收　真机验证创建期间系统返回不退出、成功后头像可读、失败后可重试。另需覆盖删除话题返回 false、换头像与删除并发。真机验证换头像后立即返回，重新进入后头像仍可读，未引用的新文件已回收。
 
 - [x] **R03 · P1 Topic Settings 使用了 Conversation 路由类型**
   - 已修复　[08b5d8f](https://github.com/fseasy/imlog-android/commit/08b5d8f76ff4f1ecd96b2759c8be4b4cd69d3965) 设置页使用自身的路由类型，已编译通过，未做真机导航验证。

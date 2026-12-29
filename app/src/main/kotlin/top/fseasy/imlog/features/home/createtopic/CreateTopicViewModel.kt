@@ -71,6 +71,7 @@ constructor(
   private val _tempFileCleaner = tempFileCleaner.also(::addCloseable)
 
   fun selectPresetAvatar(preset: AvatarModel.Preset<TopicPresetAvatar>) {
+    if (_uiStateFlow.value.isCreatingTopic) return
     cropAndStageJob?.cancel()
     val previousAvatar = _uiStateFlow.value.avatar
     _uiStateFlow.update {
@@ -90,6 +91,7 @@ constructor(
    * 把回调传进来，将输入等隐藏在 UI 侧了！同时让 execution 跑在 viewModel 层，让旋转等发生时 crop 能保持状态！
    */
   fun selectAndCropAvatar(cropAction: suspend () -> CropResult) {
+    if (_uiStateFlow.value.isCreatingTopic) return
     cropAndStageJob?.cancel()
 
     cropAndStageJob = viewModelScope.launch {
@@ -162,7 +164,7 @@ constructor(
 
     viewModelScope.launch {
       try {
-        val currentAvatar = _uiStateFlow.value.avatar
+        val currentAvatar = state.avatar
         val topicId =
             createTopicUseCase(
                 userId = userId,

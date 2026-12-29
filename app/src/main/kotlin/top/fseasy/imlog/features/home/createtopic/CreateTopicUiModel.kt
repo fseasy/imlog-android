@@ -16,7 +16,8 @@ data class CreateTopicUiState(
     get() = avatarStageState is TaskExecuteState.Executing
 
   val isCreatingTopic: Boolean
-    get() = createTopicState is TaskExecuteState.Executing
+    // 创建成功后保持锁定，直到导航离开，避免重复提交。
+    get() = createTopicState is TaskExecuteState.Executing || createTopicState is TaskExecuteState.Success
 }
 
 sealed interface CreateTopicError {

@@ -20,12 +20,10 @@ object TopicUseCaseModule {
   fun provideCreateTopicUseCase(
       avatarStorageUseCase: AvatarStorageUseCase,
       topicRepository: TopicRepository,
-      @ApplicationIoScope appIoScope: CoroutineScope,
   ) =
       CreateTopicUseCase(
           avatarStorageUseCase = avatarStorageUseCase,
           topicRepository = topicRepository,
-          applicationIoScope = appIoScope,
       )
 
   @Provides

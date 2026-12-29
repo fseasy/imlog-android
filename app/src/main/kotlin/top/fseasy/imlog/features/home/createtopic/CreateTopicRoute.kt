@@ -1,5 +1,6 @@
 package top.fseasy.imlog.features.home.createtopic
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -122,7 +123,8 @@ fun CreateTopicContent(
   var showBottomSheet by rememberSaveable { mutableStateOf(false) }
 
   val interactiveEnabled = !uiState.isCreatingTopic
-  val canSubmit = topicName.isNotBlank() && !uiState.isStagingAvatar && !uiState.isCreatingTopic
+  val canSubmit = interactiveEnabled && topicName.isNotBlank() && !uiState.isStagingAvatar
+  BackHandler(enabled = uiState.isCreatingTopic) {}
 
   Scaffold(
       modifier = modifier,
