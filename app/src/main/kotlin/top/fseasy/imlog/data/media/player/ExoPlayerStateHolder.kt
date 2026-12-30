@@ -71,6 +71,8 @@ class ExoPlayerStateHolder(
     if (exoPlayer.isPlaying) {
       exoPlayer.pause()
     } else {
+      // 解码失败后 ExoPlayer 回到 IDLE，单独 play() 不会重新加载。
+      if (exoPlayer.playerError != null) exoPlayer.prepare()
       if (exoPlayer.playbackState == Player.STATE_ENDED) {
         exoPlayer.seekTo(0)
       }

@@ -20,13 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -42,7 +41,7 @@ import top.fseasy.imlog.features.home.conversation.composer2.toMessage
 import top.fseasy.imlog.features.home.conversation.composer2.voice.fileToOpen
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
 import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainer
-import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainerUiModel
+import top.fseasy.imlog.features.home.conversation.fullscreencontainer.copyMessage
 import top.fseasy.imlog.features.home.conversation.timeline.MessageTimelineRoute
 import top.fseasy.imlog.ui.commonmain.LocalCurrentUserId
 import top.fseasy.imlog.ui.commonmain.LocalExternalFileActions
@@ -74,7 +73,7 @@ fun ConversationRoute(
 
   val focusManager = LocalFocusManager.current
 
-  val composerPresentation = viewModel.composerPresentation
+  val composerPresentation: ComposerPresentation = viewModel.composerPresentation
   // 2. handleComposerDismiss 改为清焦点 + 收起当前浮层面板
   val handleComposerDismiss: () -> Unit =
       remember(focusManager, composerPresentation) {
@@ -89,9 +88,9 @@ fun ConversationRoute(
 
   val snackbarHostState = remember { SnackbarHostState() }
   val resources = LocalResources.current
-  // it must support Serializable
-  var currentFullScreenViewMessage by
-      rememberSerializable(userId, topicId) { mutableStateOf<FullScreenContainerUiModel?>(null) }
+  val session = viewModel.messages
+  val target = session.target
+  val context = LocalContext.current
   val externalFileActions = LocalExternalFileActions.current
   val haptic = LocalHapticFeedback.current
   // Effect listener, belongs to Smart level
@@ -160,54 +159,32 @@ fun ConversationRoute(
         )
       }
 
-  val onShowFullScreen: (ShowFullScreenAction) -> Unit =
-      remember(handleComposerDismiss) {
-        { action ->
-          handleComposerDismiss()
-          currentFullScreenViewMessage =
-              when (action) {
-                is ShowFullScreenAction.ShowImage -> {
-                  FullScreenContainerUiModel.ImageShow(action.messageId)
-                }
-                is ShowFullScreenAction.ShowVideo ->
-                    FullScreenContainerUiModel.VideoShow(
-                        action.messageId,
-                        totalDuration = action.content.duration,
-                        waveform = action.content.waveform,
-                    )
-                is ShowFullScreenAction.ShowTextSelection ->
-                    FullScreenContainerUiModel.TextSelection(action.messageId, action.text)
-              }
-        }
-      }
-
   val scope = rememberCoroutineScope()
   val snackbarController =
       remember(snackbarHostState, scope) {
         DefaultSnackbarController(hostState = snackbarHostState, scope = scope)
       }
 
-  val onContextMenuAction: (ContextMenuAction) -> Unit =
-      remember(viewModel.composerCoordinator, onShowFullScreen) {
-        { action ->
-          when (action) {
-            is ContextMenuAction.Quote ->
-                viewModel.composerCoordinator.quotedMessageDraftStateHolder.quoteMessage(
-                    action.messageId,
-                )
-            is ContextMenuAction.ShowFullScreenTextSelection ->
-                onShowFullScreen(
-                    ShowFullScreenAction.ShowTextSelection(action.messageId, action.text),
-                )
-          }
+  val onAction: (MessageAction) -> Unit = { action ->
+    if (session.target == null) {
+      when (action) {
+        is MessageAction.Quote ->
+            viewModel.composerCoordinator.quotedMessageDraftStateHolder.quoteMessage(action.id)
+        is MessageAction.Copy -> context.copyMessage(action.text)
+        is MessageAction.OpenFile -> viewModel.requestOpenGenericFile(action.id, action.name, action.mime)
+        is MessagePresentation -> {
+          handleComposerDismiss()
+          session.open(action)
         }
       }
+    }
+  }
 
   CompositionLocalProvider(LocalSnackbarController provides snackbarController) {
     OverlayLayout(
-        activeItem = currentFullScreenViewMessage,
+        activeItem = target?.takeIf { it.destination.fullScreen },
         itemKey = { m -> toOverlayItemKey(m.id) },
-        onDismissFinished = { currentFullScreenViewMessage = null },
+        onDismissFinished = { target?.let(session::close) },
         content = {
           ConversationContent(
               topicId = topicId,
@@ -221,10 +198,9 @@ fun ConversationRoute(
                     composerPadding = composerPadding,
                     onTapEmptyArea = handleComposerDismiss,
                     onDragList = handleComposerDismiss,
-                    onContextMenuAction = onContextMenuAction,
-                    onShowFullScreen = onShowFullScreen,
+                    onAction = onAction,
+                    pauseAutoFollow = target != null,
                     mediaPlaybackUiBridge = playbackBridge,
-                    onOpenFile = viewModel::requestOpenGenericFile,
                     modifier = modifier,
                 )
               },
@@ -242,11 +218,16 @@ fun ConversationRoute(
               snackbarHostState = snackbarHostState,
           )
         },
-    ) { fullScreenViewMessage ->
-      FullScreenContainer(
-          model = fullScreenViewMessage,
-          mediaPlaybackUiBridge = playbackBridge,
-      )
+    ) { fullScreen ->
+      MessageDetailRoute(session, fullScreen, { dismiss(toOverlayItemKey(fullScreen.id)) }) { detail ->
+        FullScreenContainer(detail, playbackBridge) { session.transcriptState(detail.id) }
+      }
+    }
+    if (target != null && !target.destination.fullScreen) {
+      val close = { session.close(target) }
+      MessageDetailRoute(session, target, close) { detail ->
+        VoiceDetailBottomSheet(detail, playbackBridge, close, session.transcriptState(detail.id))
+      }
     }
   }
 }

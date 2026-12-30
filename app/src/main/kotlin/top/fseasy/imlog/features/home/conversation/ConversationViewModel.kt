@@ -1,5 +1,6 @@
 package top.fseasy.imlog.features.home.conversation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
@@ -7,6 +8,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
@@ -25,8 +28,6 @@ import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.SimpleComposerUiStateHolder
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Conversation view model.
@@ -75,6 +76,7 @@ class ConversationViewModel
 constructor(
     @Assisted("userId") userIdRaw: String,
     @Assisted("topicId") topicIdRaw: String,
+    savedStateHandle: SavedStateHandle,
     topicRepository: TopicRepository,
     private val messageRepository: MessageRepository,
     mediaPlaybackControllerFactory: MediaPlaybackController.Factory,
@@ -92,6 +94,8 @@ constructor(
 
   val userId: UserId = UserId(userIdRaw)
   val topicId: TopicId = TopicId(topicIdRaw)
+
+  internal val messages = MessageSession(savedStateHandle, viewModelScope, messageRepository, topicId, userId)
 
   private val _uiEvents = Channel<ConversationUiEvent>(Channel.BUFFERED)
   val uiEvents = _uiEvents.receiveAsFlow()

@@ -9,6 +9,8 @@ SELECT
     m.type,
     m.created_at,
     m.text,
+    m.caption,
+    m.asr_preview,
     m.quoted_message_id,
     -- message sender user info (id + extra)
     m.sender_id,

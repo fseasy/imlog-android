@@ -1,0 +1,9 @@
+ALTER TABLE messages ADD COLUMN caption TEXT;
+ALTER TABLE messages ADD COLUMN asr_preview TEXT;
+
+CREATE TABLE message_asr_transcripts (
+    message_id TEXT NOT NULL PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+    full_text TEXT NOT NULL,
+    segments TEXT,
+    updated_at INTEGER NOT NULL
+);

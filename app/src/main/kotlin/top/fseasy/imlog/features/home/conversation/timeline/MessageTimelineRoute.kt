@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,16 +40,12 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.features.home.conversation.ContextMenuAction
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
-import top.fseasy.imlog.features.home.conversation.OpenFileAction
-import top.fseasy.imlog.features.home.conversation.ShowFullScreenAction
+import top.fseasy.imlog.features.home.conversation.MessageAction
 import top.fseasy.imlog.features.home.conversation.timeline.contextmenu.MessageContextMenu
 import top.fseasy.imlog.features.home.conversation.timeline.item.TimelineDefaults
 import top.fseasy.imlog.features.home.conversation.timeline.item.TimelineMessageItem
-import top.fseasy.imlog.features.home.conversation.timeline.item.VoiceDetailBottomSheet
 import top.fseasy.imlog.ui.components.contextmenu.rememberContextMenuState
 import top.fseasy.imlog.ui.components.overlaylayout.overlayRegisterViewport
 
@@ -68,9 +63,8 @@ fun MessageTimelineRoute(
     composerPadding: PaddingValues,
     onTapEmptyArea: () -> Unit,
     onDragList: () -> Unit,
-    onContextMenuAction: (ContextMenuAction) -> Unit,
-    onShowFullScreen: (ShowFullScreenAction) -> Unit,
-    onOpenFile: OpenFileAction,
+    onAction: (MessageAction) -> Unit,
+    pauseAutoFollow: Boolean,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
     modifier: Modifier = Modifier,
     onOpenThread: (String) -> Unit = {},
@@ -91,9 +85,8 @@ fun MessageTimelineRoute(
       onTapEmptyArea = onTapEmptyArea,
       onDragList = onDragList,
       mediaPlaybackUiBridge = mediaPlaybackUiBridge,
-      onShowFullScreenMessage = onShowFullScreen,
-      onContextMenuAction = onContextMenuAction,
-      onOpenFile = onOpenFile,
+      onAction = onAction,
+      pauseAutoFollow = pauseAutoFollow,
       onOpenThread = onOpenThread,
       onTagClick = onTagClick,
       modifier = modifier,
@@ -107,28 +100,15 @@ fun TimelineContent(
     onTapEmptyArea: () -> Unit,
     onDragList: () -> Unit,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
-    onShowFullScreenMessage: (ShowFullScreenAction) -> Unit,
-    onContextMenuAction: (ContextMenuAction) -> Unit,
-    onOpenFile: OpenFileAction,
+    onAction: (MessageAction) -> Unit,
+    pauseAutoFollow: Boolean,
     modifier: Modifier = Modifier,
     topicKey: String = "",
     onOpenThread: (String) -> Unit = {},
     onTagClick: (String) -> Unit = {},
 ) {
   val messageListState = rememberLazyListState()
-  // 只保存详情种类和 ID。旋转后用 Paging 的当前快照恢复，避免把长文本塞进 Bundle。
-  var detailId by rememberSaveable(topicKey) { mutableStateOf<String?>(null) }
-  var detailKind by rememberSaveable(topicKey) { mutableStateOf(DetailKind.Voice) }
-  var fallback by remember(topicKey) { mutableStateOf<TimelineMessageUiModel?>(null) }
-  val readerOpen by rememberUpdatedState(detailKind == DetailKind.Text && detailId != null)
-
-  fun openDetail(kind: DetailKind, message: TimelineMessageUiModel) {
-    onTapEmptyArea()
-    fallback = message
-    detailKind = kind
-    detailId = message.id.value
-  }
-
+  val paused by rememberUpdatedState(pauseAutoFollow)
   val coroutineScope = rememberCoroutineScope()
 
   val currentOnTapEmptyArea by rememberUpdatedState(onTapEmptyArea)
@@ -159,7 +139,7 @@ fun TimelineContent(
             lastSeenMessageKey = latestItem.key
             val isViewingHistory = messageListState.firstVisibleItemIndex >= 2
             val isOwnMessage = latestItem.message.sender.isOwn()
-            if (!readerOpen && (isOwnMessage || !isViewingHistory)) {
+            if (!paused && (isOwnMessage || !isViewingHistory)) {
               if (messageListState.firstVisibleItemIndex >= 6) {
                 messageListState.scrollToItem(0)
               } else {
@@ -188,18 +168,6 @@ fun TimelineContent(
       }
     }
   }
-
-  //  val density = LocalDensity.current
-  //  val imeInsets = WindowInsets.ime
-  //  val isAtBottom by remember { derivedStateOf { messageListState.firstVisibleItemIndex <= 1 } }
-  //  LaunchedEffect(imeInsets, density, messageListState) {
-  //    snapshotFlow { imeInsets.getBottom(density) }
-  //        .collect { height ->
-  //          if (height > 0 && isAtBottom && !readerOpen) {
-  //            messageListState.scrollToItem(0, 0)
-  //          }
-  //        }
-  //  }
 
   Box(
       modifier =
@@ -252,11 +220,8 @@ fun TimelineContent(
             TimelineMessageItem(
                 messageItem = item.message,
                 modifier = spacing,
-                onReadFullText = { openDetail(DetailKind.Text, item.message) },
                 mediaPlaybackUiBridge = mediaPlaybackUiBridge,
-                onShowFullScreenMessage = onShowFullScreenMessage,
-                onOpenFile = onOpenFile,
-                onOpenVoiceDetail = { openDetail(DetailKind.Voice, it) },
+                onAction = onAction,
                 onShowContextMenu = { position ->
                   contextMenuState.show(item.message, position)
                 },
@@ -279,66 +244,7 @@ fun TimelineContent(
     }
   }
 
-  MessageContextMenu(contextMenuState = contextMenuState, onContextMenuAction = onContextMenuAction)
-
-  detailId?.let { id ->
-    TimelineDetailHost(
-        id = id,
-        kind = detailKind,
-        pagedItems = pagedItems,
-        fallback = fallback,
-        mediaPlaybackUiBridge = mediaPlaybackUiBridge,
-        dismiss = {
-          detailId = null
-          fallback = null
-        },
-    )
-  }
-}
-
-@Composable
-private fun TimelineDetailHost(
-    id: String,
-    kind: DetailKind,
-    pagedItems: LazyPagingItems<TimelineItemUiModel>,
-    fallback: TimelineMessageUiModel?,
-    mediaPlaybackUiBridge: MediaPlaybackUiBridge,
-    dismiss: () -> Unit,
-) {
-  // 语音详情优先使用最新快照，支持 ASR 流式刷新。翻页暂时移出窗口时使用打开时的消息。
-  val message =
-      (pagedItems.itemSnapshotList.items.firstOrNull {
-            it is TimelineItemUiModel.MessageItem && it.message.id.value == id
-          } as? TimelineItemUiModel.MessageItem)
-          ?.message ?: fallback?.takeIf { it.id.value == id }
-  if (message != null) {
-    when (kind) {
-      DetailKind.Text -> {
-        val original =
-            (message.content as? MessageContent.Text)?.text
-                ?: (message.note as? TimelineContentNoteUiModel.Caption)?.text
-        if (original != null) {
-          TimelineTextReader(text = original, createdAt = message.createdAt, onDismiss = dismiss)
-        } else {
-          LaunchedEffect(id) { dismiss() }
-        }
-      }
-      DetailKind.Voice ->
-          VoiceDetailBottomSheet(
-              message = message,
-              mediaPlaybackUiBridge = mediaPlaybackUiBridge,
-              onDismiss = dismiss,
-          )
-    }
-  } else if (pagedItems.loadState.refresh is LoadState.NotLoading) {
-    // 进程重建后若原消息没有重新加载，解除阅读态，避免后续消息不再自动定位。
-    LaunchedEffect(id) { dismiss() }
-  }
-}
-
-private enum class DetailKind {
-  Text,
-  Voice,
+  MessageContextMenu(contextMenuState, onAction)
 }
 
 /** DESC + reverseLayout 下，older 是屏幕上方的邻居。每个 item 只负责自己上方的间距。 */

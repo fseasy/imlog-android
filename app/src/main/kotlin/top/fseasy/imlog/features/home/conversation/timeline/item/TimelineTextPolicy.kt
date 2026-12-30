@@ -1,5 +1,7 @@
 package top.fseasy.imlog.features.home.conversation.timeline.item
 
+import top.fseasy.imlog.domain.model.message.textSize
+
 /** 仅移除首尾空白行。正文的第一行缩进、最后一行空格和内部换行原样保留。 */
 internal fun String.withoutEdgeBlankLines(): String {
   val first = indexOfFirst { !it.isWhitespace() }
@@ -31,25 +33,30 @@ internal inline fun timelinePreview(
 
 private const val INITIAL_MEASURE_CHARS = 2048
 
-/** 阅读页只在换行处切块，让大量日志按需排版。复制全文始终使用原字符串。 */
-internal fun String.readerBlocks(): List<String> {
-  val blocks = mutableListOf<String>()
-  var start = 0
-  var lines = 0
-  var i = 0
-  while (i < length) {
-    val ch = this[i++]
-    if (ch != '\r' && ch != '\n') continue
-    val end = i - 1
-    if (ch == '\r' && i < length && this[i] == '\n') i++
-    if (++lines == READER_BLOCK_LINES) {
-      blocks += substring(start, end)
-      start = i
-      lines = 0
-    }
-  }
-  blocks += substring(start)
-  return blocks
+internal fun String.needsReaderBlocks(): Boolean {
+  val size = textSize()
+  return size.points >= 32_000 || size.lines >= 1_000
 }
 
-private const val READER_BLOCK_LINES = 80
+/** 保留原始分隔符，优先在换行后切分，超长单行也限制单次排版量。 */
+internal fun String.readerBlocks(): List<String> = buildList {
+  var start = 0
+  while (start < length) {
+    var end = start
+    var lines = 0
+    var boundary = start
+    while (end < length && end - start < 4096 && lines < 80) {
+      val c = this@readerBlocks[end++]
+      if (c == '\r' || c == '\n') {
+        if (c == '\r' && this@readerBlocks.getOrNull(end) == '\n') end++
+        lines++
+        boundary = end
+      } else if (c.isHighSurrogate() && this@readerBlocks.getOrNull(end)?.isLowSurrogate() == true) {
+        end++
+      }
+    }
+    if (end < length && boundary > start) end = boundary
+    add(substring(start, end))
+    start = end
+  }
+}

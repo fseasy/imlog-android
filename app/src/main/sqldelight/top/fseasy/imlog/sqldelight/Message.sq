@@ -44,7 +44,9 @@ CREATE TABLE messages (
     -- || record states ||
     attributes_updated_at INTEGER AS kotlin.time.Instant NOT NULL,
     is_deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
-    waveform BLOB AS Waveform
+    waveform BLOB AS Waveform,
+    caption TEXT,
+    asr_preview TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_messages_sender_created ON messages(sender_id, created_at);
@@ -99,7 +101,7 @@ SELECT
     processing.internal_cached_file_path
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
-WHERE id = :messageId;
+WHERE m.id = :messageId AND m.is_deleted = 0;
 
 getAttachmentPathSnapshot:
 SELECT
@@ -108,7 +110,7 @@ SELECT
     processing.internal_cached_file_path
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
-WHERE id = :messageId;
+WHERE m.id = :messageId AND m.is_deleted = 0;
 
 getAttachmentMimeTypeSnapshot:
 SELECT
@@ -118,7 +120,7 @@ SELECT
     processing.internal_cached_file_path
 FROM messages m
 LEFT JOIN message_attachment_processing_task_states processing ON m.id = processing.message_id
-WHERE id = :messageId;
+WHERE m.id = :messageId AND m.is_deleted = 0;
 
 -- to observe quoted message
 getQuotedMessageSnapshot:

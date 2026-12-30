@@ -27,18 +27,17 @@ import top.fseasy.imlog.R
 private const val FOLD_AFTER_LINES = 10
 private const val PREVIEW_LINES = 8
 
-/** 正文和人工备注共用预览。旧调用方未提供阅读入口时，仍完整展示，避免截断后无法打开。 */
 @Composable
 fun TextMessageContent(
     text: String,
     modifier: Modifier = Modifier,
     style: TextStyle = TimelineTypography.Body,
     color: Color = MaterialTheme.colorScheme.onSurface,
-    onReadMore: (() -> Unit)? = null,
+    onReadMore: () -> Unit,
 ) {
   val display = remember(text) { text.withoutEdgeBlankLines() }
   if (display.isEmpty()) return
-  if (onReadMore == null || display.length <= FOLD_AFTER_LINES) {
+  if (display.length <= FOLD_AFTER_LINES) {
     Text(text = display, modifier = modifier, style = style, color = color)
     return
   }
@@ -89,8 +88,3 @@ fun TextMessageContent(
     }
   }
 }
-
-// 旧版气泡测量的兼容入口，不限制 Timeline 的实际排版宽度。
-const val BUBBLE_MAX_WIDTH_IN_DP = 320
-val TextMessageTypograph
-  @Composable get() = TimelineTypography.Body

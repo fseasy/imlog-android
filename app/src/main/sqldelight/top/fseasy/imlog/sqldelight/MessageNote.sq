@@ -1,0 +1,68 @@
+import top.fseasy.imlog.domain.model.message.MessageId;
+
+CREATE TABLE message_asr_transcripts (
+    message_id TEXT AS MessageId NOT NULL PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+    full_text TEXT NOT NULL,
+    segments TEXT,
+    updated_at INTEGER AS kotlin.time.Instant NOT NULL
+);
+
+captionSnapshot:
+SELECT caption, attributes_updated_at FROM messages
+WHERE id = :messageId AND is_deleted = 0 AND type IN :attachmentTypes;
+
+updateCaption:
+UPDATE messages SET caption = :caption, attributes_updated_at = :now
+WHERE id = :messageId AND is_deleted = 0 AND type IN :attachmentTypes;
+
+updatePreview:
+UPDATE messages SET asr_preview = :preview, attributes_updated_at = :now
+WHERE id = :messageId AND is_deleted = 0 AND type IN :playableTypes
+    AND (:preview IS NOT NULL OR asr_preview IS NOT NULL);
+
+saveTranscript:
+INSERT OR REPLACE INTO message_asr_transcripts(message_id, full_text, segments, updated_at)
+VALUES (:messageId, :fullText, :segments, :now);
+
+deleteTranscript:
+DELETE FROM message_asr_transcripts WHERE message_id = :messageId;
+
+getTranscript:
+SELECT t.full_text, t.segments FROM message_asr_transcripts t
+JOIN messages m ON m.id = t.message_id
+WHERE m.id = :messageId AND m.is_deleted = 0;
+
+searchMessages:
+SELECT m.id FROM messages m
+LEFT JOIN message_asr_transcripts t ON t.message_id = m.id
+WHERE m.topic_id = :topicId AND m.is_deleted = 0 AND (
+    (m.type = :textType AND instr(lower(m.text), lower(:term)) > 0)
+    OR instr(lower(m.caption), lower(:term)) > 0
+    OR instr(lower(t.full_text), lower(:term)) > 0
+)
+ORDER BY m.created_at DESC, m.id DESC;
+
+messageDetail:
+SELECT id, sender_id, type, created_at, text,
+       CASE WHEN :readCaption = 1 THEN caption ELSE NULL END AS caption,
+       display_filename, mime_type,
+       duration, waveform, file_path IS NOT NULL AS persisted, asr_preview IS NOT NULL AS has_transcript,
+       thumbnail_path, width, height
+FROM messages WHERE topic_id = :topic AND id = :id AND is_deleted = 0;
+
+editMetadata:
+SELECT display_filename, attributes_updated_at FROM messages
+WHERE topic_id = :topic AND id = :id AND sender_id = :sender AND is_deleted = 0;
+
+editBody:
+UPDATE messages SET text = :body, attributes_updated_at = :now
+WHERE topic_id = :topic AND id = :id AND sender_id = :sender AND is_deleted = 0 AND type = :textType;
+
+editDescription:
+UPDATE messages SET caption = :caption, attributes_updated_at = :now
+WHERE topic_id = :topic AND id = :id AND sender_id = :sender AND is_deleted = 0 AND type IN :attachments;
+
+renameFile:
+UPDATE messages SET display_filename = :name, attributes_updated_at = :now
+WHERE topic_id = :topic AND id = :id AND sender_id = :sender AND is_deleted = 0
+    AND type IN :renameTypes AND file_path IS NOT NULL;

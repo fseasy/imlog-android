@@ -8,6 +8,10 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOne
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import app.cash.sqldelight.paging3.QueryPagingSource
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import top.fseasy.imlog.common.KermitLoggers
@@ -22,31 +26,128 @@ import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.AsrTranscript
 import top.fseasy.imlog.domain.model.message.AttachmentFile
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
+import top.fseasy.imlog.domain.model.message.EditField
+import top.fseasy.imlog.domain.model.message.MessageDetail
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.QuotedMessage
 import top.fseasy.imlog.domain.model.message.TimelineMessage
+import top.fseasy.imlog.domain.model.message.displayNameParts
 import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
 import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.repository.AttachmentMimeTypeMeta
 import top.fseasy.imlog.domain.repository.AttachmentPlaybackMeta
+import top.fseasy.imlog.domain.repository.CaptionSnapshot
 import top.fseasy.imlog.domain.repository.MessageRepository
-import top.fseasy.imlog.sqldelight.SqlDelightDb
-import kotlin.time.Clock
-import kotlin.time.Duration
-import kotlin.time.Instant
 import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states as AttachmentProcessingTaskStateEntity
 import top.fseasy.imlog.sqldelight.Messages as MessageEntity
+import top.fseasy.imlog.sqldelight.SqlDelightDb
 
 class MessageRepositoryImpl(
     private val database: SqlDelightDb,
     private val dbRunner: SqlDelightRunner,
     private val attachmentPathPolicy: AttachmentPathPolicy,
 ) : MessageRepository {
+
+  private val notes = database.messageNoteQueries
+
+  override fun observeMessageDetail(topic: TopicId, id: MessageId, field: EditField?) =
+      safeObserveFlow({ "Failed to load message detail" }) {
+        notes.messageDetail(if (field == EditField.Filename) 0L else 1L, topic, id, ::MessageDetail)
+            .asFlow()
+            .mapToOneOrNull(dbRunner.readDbDispatcher)
+      }
+
+  override suspend fun editMessage(
+      topic: TopicId, user: UserId, id: MessageId, field: EditField, input: String,
+  ): Boolean {
+    if (!field.valid(input)) return false
+    return dbRunner.writeTransaction {
+      val row = notes.editMetadata(topic, id, user).executeAsOneOrNull()
+          ?: return@writeTransaction false
+      val now = maxOf(Clock.System.now(), row.attributes_updated_at + 1.milliseconds)
+      val result = when (field) {
+        EditField.Body -> notes.editBody(input, now, topic, id, user, MessageType.Text)
+        EditField.Caption -> notes.editDescription(
+            input.ifBlank { "" }, now, topic, id, user, MessageType.Attachment.entries,
+        )
+        EditField.Filename -> {
+          val suffix = row.display_filename.orEmpty().displayNameParts().second
+          notes.renameFile(input + suffix, now, topic, id, user, EditField.renameTypes)
+        }
+      }
+      result.value == 1L
+    }
+  }
+
+  private fun readCaption(id: MessageId) =
+      notes
+          .captionSnapshot(id, MessageType.Attachment.entries) { caption, updatedAt ->
+            CaptionSnapshot(id, caption, updatedAt)
+          }
+          .executeAsOneOrNull()
+
+  override suspend fun captionSnapshot(messageId: MessageId) =
+      dbRunner.read { readCaption(messageId) }
+
+  override suspend fun saveGeneratedCaption(
+      messageId: MessageId,
+      caption: String,
+      expected: CaptionSnapshot?,
+  ): Boolean {
+    if (caption.isBlank() || !EditField.Caption.valid(caption)) return false
+    return dbRunner.writeTransaction {
+      val current = readCaption(messageId) ?: return@writeTransaction false
+      val canReplace = if (expected == null) current.caption == null else current == expected
+      if (!canReplace) return@writeTransaction false
+      // 数据库时间戳精确到毫秒。同一毫秒内改回原值也应使重新生成的快照失效。
+      val now = maxOf(Clock.System.now(), current.updatedAt + 1.milliseconds)
+      notes.updateCaption(caption, now, messageId, MessageType.Attachment.entries).value == 1L
+    }
+  }
+
+  override fun observeTranscript(messageId: MessageId) =
+      safeObserveFlow({ "Failed to read transcript" }) {
+        notes.getTranscript(messageId, ::decodeTranscript)
+            .asFlow()
+            .mapToOneOrNull(dbRunner.readDbDispatcher)
+      }
+
+  override suspend fun saveTranscript(messageId: MessageId, transcript: AsrTranscript): Boolean {
+    if (transcript.fullText.isBlank()) return false
+    return writeTranscript(messageId, transcript)
+  }
+
+  override suspend fun deleteTranscript(messageId: MessageId) = writeTranscript(messageId, null)
+
+  private suspend fun writeTranscript(messageId: MessageId, result: AsrTranscript?): Boolean {
+    // 序列化大段文本时不占用写事务。
+    val segments = result?.let { dbRunner.read { it.encodeSegments() } }
+    return dbRunner.writeTransaction {
+      val now = Clock.System.now()
+      val updated =
+          notes.updatePreview(result?.preview(), now, messageId, MessageType.Playable.entries)
+      if (updated.value == 0L) return@writeTransaction false
+
+      // 主表命中后，第二步必须恰好写入一行。抛错让事务回滚，避免只更新预览。
+      val changed =
+          if (result == null) notes.deleteTranscript(messageId)
+          else notes.saveTranscript(messageId, result.fullText, segments, now)
+      check(changed.value == 1L)
+      true
+    }
+  }
+
+  override suspend fun searchMessages(topicId: TopicId, term: String): List<MessageId> =
+      dbRunner.read {
+        if (term.isBlank()) emptyList()
+        else notes.searchMessages(topicId, MessageType.Text, term).executeAsList()
+      }
 
   /** To render the timeline message list. */
   override fun pagedTopicMessages(
@@ -414,6 +515,8 @@ class MessageRepositoryImpl(
         thumbnail_path = null,
         attributes_updated_at = createdAt,
         is_deleted = false,
+        caption = null,
+        asr_preview = null,
         waveform = waveform,
     )
   }
@@ -443,6 +546,8 @@ class MessageRepositoryImpl(
           thumbnail_path = null,
           attributes_updated_at = createdAt,
           is_deleted = false,
+          caption = null,
+          asr_preview = null,
           waveform = null,
       )
 }

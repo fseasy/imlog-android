@@ -1,5 +1,12 @@
 package top.fseasy.imlog.features.home.conversation.fullscreencontainer
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import top.fseasy.imlog.domain.model.AppManagedPathModel
+import top.fseasy.imlog.features.home.conversation.toCoilThumbnailCacheKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -30,7 +37,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +68,8 @@ import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.port.player.PlayerStatus
 import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
+import top.fseasy.imlog.features.home.conversation.TranscriptSection
+import top.fseasy.imlog.features.home.conversation.TranscriptState
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
 import top.fseasy.imlog.ui.components.LiveDurationText
 import top.fseasy.imlog.ui.components.MediaVideoSurface
@@ -78,9 +89,14 @@ import top.fseasy.imlog.ui.components.waveform.rememberProgressProvider
 import top.fseasy.imlog.ui.theme.ImlogTheme
 
 @Composable
-fun OverlayLayoutScope.VideoFullScreenPlayer(
+internal fun OverlayLayoutScope.VideoFullScreenPlayer(
     target: MediaPlaybackTarget,
-    model: FullScreenContainerUiModel.VideoShow,
+    id: MessageId,
+    thumbnail: AppManagedPathModel.Internal? = null,
+    aspectRatio: Float? = null,
+    duration: Duration?,
+    waveform: Waveform?,
+    transcript: (@Composable () -> TranscriptState)? = null,
     videoSurfaceSource: VideoSurfaceSource,
     playbackState: MediaPlaybackState,
     playPositionProvider: () -> Duration,
@@ -93,7 +109,7 @@ fun OverlayLayoutScope.VideoFullScreenPlayer(
   var areControlsVisible by remember { mutableStateOf(true) }
   val toggleControlsVisible = { areControlsVisible = !areControlsVisible }
 
-  val overlayItemKey = toOverlayItemKey(model.id)
+  val overlayItemKey = toOverlayItemKey(id)
   val zoomState = rememberZoomableState(overlayItemKey)
   val dismissState = rememberDismissState(overlayItemKey)
 
@@ -140,9 +156,22 @@ fun OverlayLayoutScope.VideoFullScreenPlayer(
         onSingleTap = toggleControlsVisible,
         modifier = Modifier.fillMaxSize(),
     ) {
-      MediaVideoSurface(
-          surfaceSource = videoSurfaceSource,
-      )
+      // 一个会话共享播放器。尚未切到目标视频时不能显示上一条视频的画面。
+      if (playbackState.isThisMediaActive(target.playbackId) && playbackState.status != PlayerStatus.Error) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          MediaVideoSurface(
+              surfaceSource = videoSurfaceSource,
+              modifier = if (aspectRatio == null) Modifier.fillMaxSize() else Modifier.aspectRatio(aspectRatio),
+          )
+        }
+      } else {
+        val context = LocalContext.current
+        val poster = remember(context, id, thumbnail) {
+          ImageRequest.Builder(context).data(thumbnail)
+              .placeholderMemoryCacheKey(toCoilThumbnailCacheKey(id)).build()
+        }
+        AsyncImage(model = poster, contentDescription = null, modifier = Modifier.fillMaxSize())
+      }
     }
 
     // Hidden controls during dismissing. state is discrete, so recomposition is acceptable
@@ -157,7 +186,9 @@ fun OverlayLayoutScope.VideoFullScreenPlayer(
     ) {
       ControlsOverlay(
           playTarget = target,
-          model = model,
+          duration = duration,
+          waveform = waveform,
+          transcript = transcript,
           playbackState = playbackState,
           playPositionProvider = playPositionProvider,
           onTogglePlay = onTogglePlay,
@@ -175,7 +206,9 @@ private const val EXTRA_START_PADDING_IN_DP = 12
 @Composable
 private fun ControlsOverlay(
     playTarget: MediaPlaybackTarget,
-    model: FullScreenContainerUiModel.VideoShow,
+    duration: Duration?,
+    waveform: Waveform?,
+    transcript: (@Composable () -> TranscriptState)?,
     playbackState: MediaPlaybackState,
     playPositionProvider: () -> Duration,
     onTogglePlay: () -> Unit,
@@ -184,6 +217,14 @@ private fun ControlsOverlay(
     onExit: () -> Unit,
 ) {
   Box(modifier = Modifier.fillMaxSize()) {
+    if (playbackState.status == PlayerStatus.Error) {
+      Text(
+          stringResource(R.string.video_play_failed),
+          modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.75f))
+              .padding(12.dp),
+          color = Color.White,
+      )
+    }
     // close button
     IconButton(
         onClick = onExit,
@@ -213,10 +254,38 @@ private fun ControlsOverlay(
       }
     }
 
+    if (transcript != null) {
+      var expanded by rememberSaveable { mutableStateOf(false) }
+      Surface(
+          modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding()
+              .padding(start = 80.dp, end = 12.dp, top = 12.dp),
+          shape = RoundedCornerShape(16.dp),
+      ) {
+        Column(horizontalAlignment = Alignment.End) {
+          TextButton(onClick = { expanded = !expanded }) {
+            Text(stringResource(R.string.message_transcript) + if (expanded) " ▴" else " ▾")
+          }
+          if (expanded) {
+            TranscriptSection(
+                state = transcript(),
+                seek = { position ->
+                  val total = playbackState.totalDuration?.takeIf { it.isPositive() } ?: duration
+                  if (total != null && total.isPositive() && total.isFinite()) {
+                    onSeek((position / total).toFloat().coerceIn(0f, 1f))
+                  }
+                },
+                modifier = Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.4f)
+                    .padding(horizontal = 12.dp).padding(bottom = 12.dp),
+            )
+          }
+        }
+      }
+    }
+
     PlayControllerDock(
         target = playTarget,
         playbackState = playbackState,
-        waveform = model.waveform,
+        waveform = waveform,
         onTogglePlay = onTogglePlay,
         onSeek = onSeek,
         onSpeedCycle = onSpeedCycle,
@@ -349,12 +418,9 @@ private fun VideoFullScreenPlayerPreview() {
     with(PreviewOverlayLayoutScope) {
       VideoFullScreenPlayer(
           target = MediaPlaybackTarget.fromMessageId(msgId),
-          model =
-              FullScreenContainerUiModel.VideoShow(
-                  id = msgId,
-                  totalDuration = 10.22.seconds,
-                  waveform = Waveform.getSilencePlaceholder(10.seconds),
-              ),
+          id = msgId,
+          duration = 10.22.seconds,
+          waveform = Waveform.getSilencePlaceholder(10.seconds),
           playbackState =
               MediaPlaybackState(
                   status = PlayerStatus.Playing,

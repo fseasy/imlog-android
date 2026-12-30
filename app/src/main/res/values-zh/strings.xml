@@ -174,4 +174,23 @@
     <string name="timeline_thread">讨论串</string>
     <string name="timeline_open_audio_detail">打开音频详情</string>
     <string name="timeline_copy_failed">无法复制全文，请分段选择复制</string>
+    <string name="edit_message_caption">编辑描述</string>
+    <string name="message_transcript">转写全文</string>
+    <string name="transcript_load_failed">无法加载转写。</string>
+    <string name="transcript_segments">分段</string>
+    <string name="edit_message_body">编辑文本</string>
+    <string name="rename_message_file">重命名</string>
+    <string name="add_message_caption">添加描述</string>
+    <string name="message_save_failed">保存失败，请重试。</string>
+    <string name="message_load_failed">消息加载失败。</string>
+    <string name="invalid_body">正文不能全为空白。</string>
+    <string name="invalid_filename">请输入有效主名，不能包含路径分隔符或控制字符。</string>
+    <string name="caption_count">%1$d/240 码点 · %2$d/3 行</string>
+    <string name="discard_edits">放弃未保存的修改？</string>
+    <string name="discard_changes">放弃修改</string>
+    <string name="keep_editing">继续编辑</string>
+    <string name="reader_blocks">长文可分段选择</string>
+    <string name="select_block">选中本段</string>
+    <string name="copy_selection">复制选中</string>
+    <string name="video_play_failed">播放失败，点击播放重试。</string>
 </resources>

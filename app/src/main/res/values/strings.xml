@@ -337,4 +337,23 @@
     <string name="share_saved">Saved to topic</string>
     <string name="share_empty">Create a topic in ImLog first, then share again.</string>
     <string name="share_open_topic">Open topic after saving</string>
+    <string name="edit_message_caption">Edit description</string>
+    <string name="message_transcript">Transcript</string>
+    <string name="transcript_load_failed">Could not load the transcript.</string>
+    <string name="transcript_segments">Segments</string>
+    <string name="edit_message_body">Edit text</string>
+    <string name="rename_message_file">Rename</string>
+    <string name="add_message_caption">Add description</string>
+    <string name="message_save_failed">Could not save. Try again.</string>
+    <string name="message_load_failed">Could not load this message.</string>
+    <string name="invalid_body">Enter some text.</string>
+    <string name="invalid_filename">Enter a name without path separators or control characters.</string>
+    <string name="caption_count">%1$d/240 code points · %2$d/3 lines</string>
+    <string name="discard_edits">Discard unsaved changes?</string>
+    <string name="discard_changes">Discard</string>
+    <string name="keep_editing">Keep editing</string>
+    <string name="reader_blocks">Long text can be selected one section at a time.</string>
+    <string name="select_block">Select section</string>
+    <string name="copy_selection">Copy selection</string>
+    <string name="video_play_failed">Playback failed. Press play to retry.</string>
 </resources>

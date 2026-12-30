@@ -1,9 +1,8 @@
 package top.fseasy.imlog.features.home.conversation
 
+import kotlin.time.Duration
 import top.fseasy.imlog.domain.model.AppManagedPathModel
 import top.fseasy.imlog.domain.model.Topic
-import top.fseasy.imlog.domain.model.message.MessageContent
-import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
@@ -12,7 +11,6 @@ import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerSendFailureNotice
 import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.SimpleComposerUiStateHolder
 import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceRecordingNotice
-import kotlin.time.Duration
 
 sealed interface ConversationBasicUiState {
   object Loading : ConversationBasicUiState
@@ -78,23 +76,3 @@ data class MediaPlaybackUiBridge(
     val onCycleSpeed: (MediaPlaybackTarget) -> Unit,
     val videoSurfaceSource: VideoSurfaceSource = EmptyVideoSurfaceSource,
 )
-
-sealed interface ShowFullScreenAction {
-  data class ShowImage(val messageId: MessageId) : ShowFullScreenAction
-
-  data class ShowVideo(val messageId: MessageId, val content: MessageContent.Video) :
-      ShowFullScreenAction
-
-  data class ShowTextSelection(val messageId: MessageId, val text: String) : ShowFullScreenAction
-}
-
-sealed interface ContextMenuAction {
-  data class Quote(val messageId: MessageId) : ContextMenuAction
-
-  data class ShowFullScreenTextSelection(val messageId: MessageId, val text: String) :
-      ContextMenuAction
-}
-
-// We don't limit it to GenericFile
-/** displayName must be existed in UI side */
-typealias OpenFileAction = (messageId: MessageId, displayName: String, mimeType: String?) -> Unit

@@ -47,15 +47,9 @@ private fun MessageContent.resolveNoteUiModel(): TimelineContentNoteUiModel? {
   val caption = (this as? MessageContent.WithCaption)?.caption?.takeIf { it.isNotBlank() }
   if (caption != null) return TimelineContentNoteUiModel.Caption(caption)
 
-  val asrPreview = (this as? MessageContent.Playable)?.asrPreview?.takeIf { it.isNotBlank() }
-  if (asrPreview != null) {
-    return TimelineContentNoteUiModel.AsrPreview(
-        text = asrPreview,
-        // Video 点整行进全屏视频即可，只有 Voice / Audio 进语音详情 Sheet
-        opensVoiceDetail = this is MessageContent.Voice || this is MessageContent.Audio,
-    )
-  }
-  return null
+  if (this !is MessageContent.Voice && this !is MessageContent.Audio) return null
+  return (this as MessageContent.Playable).asrPreview?.takeIf { it.isNotBlank() }
+      ?.let { TimelineContentNoteUiModel.AsrPreview(it) }
 }
 
 fun TimelineMessage.toUiModel(
@@ -73,6 +67,7 @@ fun TimelineMessage.toUiModel(
           ),
       content = content,
       createdAt = createdAt,
+      persisted = persisted,
       note = content.resolveNoteUiModel(),
   )
 }

@@ -31,10 +31,11 @@ import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.features.home.conversation.Destination
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
-import top.fseasy.imlog.features.home.conversation.OpenFileAction
+import top.fseasy.imlog.features.home.conversation.MessageAction
+import top.fseasy.imlog.features.home.conversation.MessagePresentation
 import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRenderForMessage
-import top.fseasy.imlog.features.home.conversation.ShowFullScreenAction
 import top.fseasy.imlog.features.home.conversation.components.DeletedQuoteContent
 import top.fseasy.imlog.features.home.conversation.components.MatchedQuoteContent
 import top.fseasy.imlog.features.home.conversation.timeline.MessageSenderUiModel
@@ -60,29 +61,24 @@ private const val META_COLUMN_GAP_DP = 10
 fun TimelineMessageItem(
     messageItem: TimelineMessageUiModel,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
-    onShowFullScreenMessage: (ShowFullScreenAction) -> Unit,
-    onOpenFile: OpenFileAction,
-    onOpenVoiceDetail: (TimelineMessageUiModel) -> Unit,
+    onAction: (MessageAction) -> Unit,
     onShowContextMenu: (IntOffset) -> Unit,
     modifier: Modifier = Modifier,
     onQuoteClick: (MessageId) -> Unit = {},
     onTagClick: (String) -> Unit = {},
     onOpenThread: (() -> Unit)? = null,
-    onReadFullText: (() -> Unit)? = null,
 ) {
   val id = messageItem.id
   val content = messageItem.content
-  val openVoice = { onOpenVoiceDetail(messageItem) }
+  val openVoice = { onAction(MessagePresentation(id, Destination.Playback)) }
   val resources = LocalResources.current
   val rowClick: (() -> Unit)? =
       when (content) {
-        is MessageContent.Image -> ({ onShowFullScreenMessage(ShowFullScreenAction.ShowImage(id)) })
-        is MessageContent.Video -> ({
-              onShowFullScreenMessage(ShowFullScreenAction.ShowVideo(id, content))
-            })
+        is MessageContent.Image -> ({ onAction(MessagePresentation(id, Destination.Image)) })
+        is MessageContent.Video -> ({ onAction(MessagePresentation(id, Destination.Video)) })
         is MessageContent.GenericFile -> ({
-              onOpenFile(id, content.fileLabel(resources), content.mimeType)
-            })
+          onAction(MessageAction.OpenFile(id, content.fileLabel(resources), content.mimeType))
+        })
         else -> null
       }
 
@@ -119,7 +115,7 @@ fun TimelineMessageItem(
     // ASR 紧跟媒体。人工备注与引用、标签采用相同的记录内间距。
     Column(verticalArrangement = Arrangement.spacedBy(TimelineDefaults.RELATED_TEXT_GAP_DP.dp)) {
       when (content) {
-        is MessageContent.Text -> TextMessageContent(content.text, onReadMore = onReadFullText)
+        is MessageContent.Text -> TextMessageContent(content.text) { onAction(MessagePresentation(id, Destination.Reader)) }
         is MessageContent.Image -> ImageMessageContent(id, content)
         is MessageContent.Video -> VideoMessageContent(id, content)
         is MessageContent.GenericFile -> GenericFileMessageContent(content)
@@ -151,20 +147,14 @@ fun TimelineMessageItem(
             maxLines = ASR_MAX_LINES,
             overflow = TextOverflow.Ellipsis,
             modifier =
-                if (asr.opensVoiceDetail) {
                   Modifier.clip(RoundedCornerShape(TimelineDefaults.ACTION_CORNER_DP.dp))
-                      .clickable(role = Role.Button, onClick = openVoice)
-                } else Modifier,
+                      .clickable(role = Role.Button, onClick = openVoice),
         )
       }
     }
     val caption = messageItem.note as? TimelineContentNoteUiModel.Caption
     if (caption != null) {
-      TextMessageContent(
-          caption.text,
-          style = TimelineTypography.Caption,
-          onReadMore = onReadFullText,
-      )
+      Text(caption.text, style = TimelineTypography.Caption)
     }
     if (messageItem.tags.isNotEmpty() || onOpenThread != null) {
       TimelineFooterMetaRow(messageItem.tags, onTagClick, onOpenThread)

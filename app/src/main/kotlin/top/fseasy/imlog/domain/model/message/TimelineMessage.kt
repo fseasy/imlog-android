@@ -17,4 +17,5 @@ data class TimelineMessage(
     val quotedMessage: QuotedMessage?,
     val createdAt: Instant,
     val content: MessageContent,
+    val persisted: Boolean = false,
 )

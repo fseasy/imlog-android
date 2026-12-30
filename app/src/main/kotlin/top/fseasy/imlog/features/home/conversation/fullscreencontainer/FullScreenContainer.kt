@@ -3,10 +3,11 @@ package top.fseasy.imlog.features.home.conversation.fullscreencontainer
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import kotlin.time.Duration.Companion.milliseconds
+import top.fseasy.imlog.domain.model.message.MessageDetail
+import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
 import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRenderForMessage
+import top.fseasy.imlog.features.home.conversation.TranscriptState
 import top.fseasy.imlog.features.home.conversation.toCoilFullScreenImageCacheKey
 import top.fseasy.imlog.features.home.conversation.toCoilThumbnailCacheKey
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
@@ -16,14 +17,14 @@ import top.fseasy.imlog.ui.components.overlaylayout.OverlayLayoutScope
 /** It's under OverlayLayoutScope, so it hold `dismiss` call */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun OverlayLayoutScope.FullScreenContainer(
-    model: FullScreenContainerUiModel,
+internal fun OverlayLayoutScope.FullScreenContainer(
+    model: MessageDetail,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
-    modifier: Modifier = Modifier,
+    transcript: @Composable () -> TranscriptState,
 ) {
 
-  when (model) {
-    is FullScreenContainerUiModel.ImageShow -> {
+  when (model.type) {
+    MessageType.Image -> {
       val coilModel =
           remember(model.id) {
             CoilMessageIdModel(
@@ -32,35 +33,36 @@ fun OverlayLayoutScope.FullScreenContainer(
           }
       ImageFullScreenViewer(
           overlayItemKey = toOverlayItemKey(model.id),
-          modifier = modifier,
           coilThumbnailCacheKey = toCoilThumbnailCacheKey(model.id),
           coilFullScreenCacheKey = toCoilFullScreenImageCacheKey(model.id),
           coilModel = coilModel,
       )
     }
 
-    is FullScreenContainerUiModel.VideoShow ->
+    MessageType.Video ->
         ReadMediaPlaybackStateAndRenderForMessage(
             mediaPlaybackUiBridge = mediaPlaybackUiBridge,
             messageId = model.id,
-            totalDuration = 1.milliseconds,
+            totalDuration = model.duration,
         ) { target, currentPlaybackState, playPositionProvider ->
           VideoFullScreenPlayer(
               target = target,
-              model = model,
+              id = model.id,
+              thumbnail = model.thumbnail,
+              aspectRatio = if (model.width != null && model.width > 0 && model.height != null && model.height > 0)
+                  model.width.toFloat() / model.height else null,
+              waveform = model.waveform,
+              duration = model.duration,
+              transcript = if (model.hasTranscript) transcript else null,
               videoSurfaceSource = mediaPlaybackUiBridge.videoSurfaceSource,
               playbackState = currentPlaybackState,
               playPositionProvider = playPositionProvider,
               onTogglePlay = { mediaPlaybackUiBridge.onTogglePlay(target) },
               onSeek = { ratio -> mediaPlaybackUiBridge.onSeek(target, ratio) },
               onSpeedCycle = { mediaPlaybackUiBridge.onCycleSpeed(target) },
-              modifier = modifier,
           )
         }
-    is FullScreenContainerUiModel.TextSelection ->
-        MessageTextSelectionFullScreen(
-            text = model.text,
-            modifier = modifier,
-        )
+    MessageType.Text -> MessageReader(model.text.orEmpty(), model.createdAt) { dismiss() }
+    else -> error("Unexpected full screen type")
   }
 }

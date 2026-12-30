@@ -2,6 +2,7 @@ package top.fseasy.imlog.data.commonmain.database
 
 import app.cash.sqldelight.db.SqlDriver
 import top.fseasy.imlog.sqldelight.SqlDelightDb
+import top.fseasy.imlog.sqldelight.Message_asr_transcripts.Adapter as TranscriptAdapter
 import top.fseasy.imlog.sqldelight.Message_attachment_processing_task_states.Adapter as AttachmentProcessingTaskStatesAdapter
 import top.fseasy.imlog.sqldelight.Messages.Adapter as MessageAdapter
 import top.fseasy.imlog.sqldelight.Topic_members.Adapter as TopicMembersAdapter
@@ -16,6 +17,11 @@ object SqlDelightDbFactory {
   fun create(driver: SqlDriver): SqlDelightDb =
       SqlDelightDb(
           driver = driver,
+          message_asr_transcriptsAdapter =
+              TranscriptAdapter(
+                  message_idAdapter = messageIdAdapter,
+                  updated_atAdapter = instantAdapter,
+              ),
           messagesAdapter =
               MessageAdapter(
                   idAdapter = messageIdAdapter,

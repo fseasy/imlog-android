@@ -1,6 +1,9 @@
 package top.fseasy.imlog.domain.repository
 
 import androidx.paging.PagingData
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.domain.model.AppManagedPathModel
@@ -8,18 +11,18 @@ import top.fseasy.imlog.domain.model.Statistics
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UriStr
 import top.fseasy.imlog.domain.model.UserId
+import top.fseasy.imlog.domain.model.message.AsrTranscript
 import top.fseasy.imlog.domain.model.message.AttachmentFile
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingStage
 import top.fseasy.imlog.domain.model.message.AttachmentProcessingTask
+import top.fseasy.imlog.domain.model.message.EditField
+import top.fseasy.imlog.domain.model.message.MessageDetail
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.model.message.QuotedMessage
 import top.fseasy.imlog.domain.model.message.TimelineMessage
 import top.fseasy.imlog.domain.port.audio.Waveform
-import kotlin.time.Clock
-import kotlin.time.Duration
-import kotlin.time.Instant
 
 data class AttachmentPlaybackMeta(
     val duration: Duration,
@@ -30,7 +33,36 @@ data class AttachmentMimeTypeMeta(
     val mimeType: String?,
 )
 
+data class CaptionSnapshot(val messageId: MessageId, val caption: String?, val updatedAt: Instant)
+
 interface MessageRepository {
+  fun observeMessageDetail(
+      topic: TopicId, id: MessageId, field: EditField? = null,
+  ): Flow<ObserveResult<MessageDetail?>>
+
+  /** Filename 的 input 只含主名，扩展名取自数据库。 */
+  suspend fun editMessage(
+      topic: TopicId, user: UserId, id: MessageId, field: EditField, input: String,
+  ): Boolean
+
+  suspend fun captionSnapshot(messageId: MessageId): CaptionSnapshot?
+
+  /** 自动填充不传快照。主动重新生成须传入发起时的快照，过期结果返回 false。 */
+  suspend fun saveGeneratedCaption(
+      messageId: MessageId,
+      caption: String,
+      expected: CaptionSnapshot? = null,
+  ): Boolean
+
+  fun observeTranscript(messageId: MessageId): Flow<ObserveResult<AsrTranscript?>>
+
+  /** 仅保存最终结果。空白结果无效，删除请显式调用 deleteTranscript。 */
+  suspend fun saveTranscript(messageId: MessageId, transcript: AsrTranscript): Boolean
+
+  suspend fun deleteTranscript(messageId: MessageId): Boolean
+
+  suspend fun searchMessages(topicId: TopicId, term: String): List<MessageId>
+
   /** NOTE: now we are dependent on paging-common, so it's ok for KMP */
   fun pagedTopicMessages(topicId: TopicId): Flow<PagingData<TimelineMessage>>
 

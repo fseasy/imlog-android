@@ -23,6 +23,7 @@ fun PagedMessageEntity.toDomain(
   return TimelineMessage(
       id = id,
       sender = sender,
+      persisted = attachment_shared_file_path != null,
       quotedMessage = buildQuotedMessage(),
       createdAt = created_at,
       content = buildMessageContent(pathPolicy = pathPolicy),
@@ -64,6 +65,7 @@ private fun PagedMessageEntity.buildMessageContent(
     MessageType.Text -> MessageContent.Text(text = text.orEmpty())
     MessageType.Image ->
         MessageContent.Image(
+            caption = caption,
             thumbnailPath =
                 buildThumbnailPath(
                     pathPolicy = pathPolicy,
@@ -78,6 +80,8 @@ private fun PagedMessageEntity.buildMessageContent(
         )
     MessageType.Video ->
         MessageContent.Video(
+            caption = caption,
+            asrPreview = asr_preview,
             thumbnailPath =
                 buildThumbnailPath(
                     pathPolicy = pathPolicy,
@@ -92,6 +96,8 @@ private fun PagedMessageEntity.buildMessageContent(
         )
     MessageType.Audio ->
         MessageContent.Audio(
+            caption = caption,
+            asrPreview = asr_preview,
             displayFilename = getAttachmentDisplayFilename(),
             duration = attachment_duration,
             mimeType = attachment_mime_type,
@@ -99,11 +105,14 @@ private fun PagedMessageEntity.buildMessageContent(
         )
     MessageType.Voice ->
         MessageContent.Voice(
+            caption = caption,
+            asrPreview = asr_preview,
             duration = attachment_duration,
             waveform = attachment_waveform,
         )
     MessageType.GenericFile ->
         MessageContent.GenericFile(
+            caption = caption,
             displayFilename = getAttachmentDisplayFilename(),
             mimeType = attachment_mime_type,
             fileByteSize = attachment_file_bytes_size,
