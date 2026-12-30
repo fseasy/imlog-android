@@ -46,7 +46,13 @@ constructor(
                 .flatMapLatest { hasSetStorageRootResult ->
                   when (hasSetStorageRootResult) {
                     is ObserveResult.Error ->
-                        flowOf(AppEntryUiState.Error(AppEntryError.LoadStateError))
+                        flowOf(
+                            AppEntryUiState.Error(
+                                AppEntryError.LoadStateError(
+                                    hasSetStorageRootResult.cause.stackTraceToString(),
+                                ),
+                            ),
+                        )
                     is ObserveResult.Success -> {
                       val hasSet = hasSetStorageRootResult.data
                       if (hasSet) {
@@ -58,7 +64,11 @@ constructor(
                 .onStart { if (isRetry) emit(AppEntryUiState.Loading) }
                 .catch { e ->
                   KermitLoggers.viewModel.e(e) { "Failed to resolve app entry state" }
-                  emit(AppEntryUiState.Error(AppEntryError.LoadStateError))
+                  emit(
+                      AppEntryUiState.Error(
+                          AppEntryError.LoadStateError(e.stackTraceToString()),
+                      ),
+                  )
                 }
           }
           .distinctUntilChanged()
@@ -82,7 +92,10 @@ constructor(
           is AuthState.Authenticated ->
               userRepository.observeUserInitData(auth.userId).map { initDataResult ->
                 when (initDataResult) {
-                  is ObserveResult.Error -> AppEntryUiState.Error(AppEntryError.LoadStateError)
+                  is ObserveResult.Error ->
+                      AppEntryUiState.Error(
+                          AppEntryError.LoadStateError(initDataResult.cause.stackTraceToString()),
+                      )
                   is ObserveResult.Success ->
                       determineEntryStateAfterAuthenticated(auth.userId, initDataResult.data)
                 }

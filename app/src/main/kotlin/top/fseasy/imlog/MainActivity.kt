@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,9 +18,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import top.fseasy.imlog.appentry.AppEntryRoute
+import top.fseasy.imlog.appentry.AppEntryUiState
+import top.fseasy.imlog.appentry.AppEntryViewModel
 import top.fseasy.imlog.features.share.ShareRoute
 import top.fseasy.imlog.features.share.readShare
 import top.fseasy.imlog.navigation.MainNavHost
@@ -28,15 +31,21 @@ import top.fseasy.imlog.ui.commonmain.LocalExternalFileActions
 import top.fseasy.imlog.ui.commonmain.util.ImTimeFormatter
 import top.fseasy.imlog.ui.commonmain.util.LocalImTimeFormatter
 import top.fseasy.imlog.ui.theme.ImlogTheme
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
   @Inject lateinit var externalFileActions: ExternalFileActions
   @Inject lateinit var timeFormatter: ImTimeFormatter
+  private val appEntryViewModel: AppEntryViewModel by viewModels()
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    setTheme(R.style.Theme_Imlog)
+    val splashScreen = installSplashScreen()
     super.onCreate(savedInstanceState)
+    splashScreen.setKeepOnScreenCondition {
+      appEntryViewModel.uiState.value is AppEntryUiState.Loading
+    }
+
     enableEdgeToEdge(
         navigationBarStyle =
             SystemBarStyle.auto(
@@ -65,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 finish()
               }
             } else {
-              AppEntryRoute { userId ->
+              AppEntryRoute(appEntryViewModel) { userId ->
                 if (share == null) {
                   MainNavHost(userId, sharedTopic)
                 } else {

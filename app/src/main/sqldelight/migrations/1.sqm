@@ -1,7 +1,6 @@
-import top.fseasy.imlog.domain.model.MessageDraft;
-import top.fseasy.imlog.domain.model.message.MessageId;
 import top.fseasy.imlog.domain.model.TopicId;
 import top.fseasy.imlog.domain.model.UserId;
+import top.fseasy.imlog.domain.model.message.MessageId;
 
 -- Migrations:
 -- 1. table `topic_message_state` (by table rebuild way):
@@ -17,7 +16,7 @@ CREATE TABLE topic_message_state_new (
     topic_id TEXT AS TopicId NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
     user_id TEXT AS UserId NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     last_read_message_id TEXT AS MessageId,
-    draft TEXT AS kotlin.Result<MessageDraft>,
+    draft TEXT, --  AS kotlin.Result<MessageDraft>
     PRIMARY KEY (topic_id, user_id)
 );
 

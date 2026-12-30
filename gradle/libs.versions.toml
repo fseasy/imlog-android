@@ -9,6 +9,7 @@ appPackageName = "top.fseasy.imlog"
 # @keep (used in code internal to escape the i18n app_name field)
 appStaticName = "imlog"
 coil = "3.7.0"
+coreSplashscreen = "1.2.0"
 okio = "3.18.2"
 composeBom = "2026.12.00"
 coreKtx = "1.19.1"
@@ -47,6 +48,7 @@ androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 androidx-compose-ui-unit = { module = "androidx.compose.ui:ui-unit" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-concurrent-futures-ktx = { module = "androidx.concurrent:concurrent-futures-ktx", version.ref = "androidxConcurrent" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-hilt-common = { module = "androidx.hilt:hilt-common", version.ref = "hiltCommon" }

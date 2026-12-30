@@ -20,7 +20,11 @@ sealed interface AppEntryUiState {
   data class Error(val error: AppEntryError) : AppEntryUiState
 }
 
-enum class AppEntryError {
-  UserNotFoundAfterAuth,
-  LoadStateError,
+@Immutable
+sealed interface AppEntryError {
+  data object UserNotFoundAfterAuth : AppEntryError
+
+  data class LoadStateError(
+      val stackTrace: String? = null,
+  ) : AppEntryError
 }

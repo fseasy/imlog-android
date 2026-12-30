@@ -20,6 +20,11 @@
 
     <string name="internal_error_head">Internal Error</string>
 
+    <!--    app entry -->
+    <string name="app_entry_error_user_not_found_after_auth">Internal Error: user not found</string>
+    <string name="app_entry_error_load_state_failed">Internal Error: failed to load app state</string>
+    <string name="app_entry_error_hint">Please try again, or copy the error details for troubleshooting.</string>
+
     <!-- Intro & Welcome -->
     <string name="signinup_signin_intro_line1">Then, sailors dropped logs to mark their journeys and the unknown.</string>
     <string name="signinup_signin_intro_line2">Now, you send a message to mark this moment and the world.</string>
@@ -77,6 +82,8 @@
 
     <!-- Common -->
     <string name="error_unknown">Unknown Error</string>
+    <string name="term_copy_error_details">Copy error details</string>
+    <string name="term_error_details_copied">Error details copied</string>
 
     <string name="topic_initial_name">The Moment</string>
     <string name="topic_initial_description">Time is the luggage I carry, through every laugh and tear.\n- Lyrics by Justin Chen</string>
@@ -283,12 +290,11 @@
         <item quantity="other">%1$d attachments failed to send.</item>
     </plurals>
 
+
     <string name="composer_voice_note_start_failed_tip">Start Voice Note Failed</string>
     <string name="composer_hold_to_record_failed_tip">Hold To Record Failed</string>
     <string name="composer_hold_to_record_lock_failed_tip">Hold To Record Lock Failed.</string>
     <string name="composer_voice_note_stop_fail">Recording fail</string>
-    <string name="app_entry_error_user_not_found_after_auth">Internal Error: user not found</string>
-    <string name="app_entry_error_load_state_falied">Internal Error: load user state error</string>
     <string name="prefix_share_file_by_chooser_with_name">Share %1$s</string>
     <string name="term_load_image_error">Load image error</string>
     <string name="composer_notice_quoted_message_deleted">Messaged deleted</string>

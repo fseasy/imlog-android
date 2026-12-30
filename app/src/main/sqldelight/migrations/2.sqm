@@ -104,10 +104,20 @@ CREATE TABLE tmp_user_init_data (
     -- 物理锁死整张表最多只能有 1 行，且普通 INSERT 可省略此列（自动填 1）
     singleton_guard INTEGER NOT NULL UNIQUE DEFAULT 1 CHECK (singleton_guard = 1)
     );
+
+-- 新版限定只有 1 个用户，这里优先按消息数挑选出一个最活跃的。
 INSERT INTO tmp_user_init_data (user_id, first_topic_created, welcome_shown)
-SELECT user_id, first_topic_created, welcome_shown
-FROM app_init_data;
--- LIMIT 1; -- 这里不 limit 了，如果不是 1 行，让它报错、手工修复吧
+SELECT a.user_id, a.first_topic_created, a.welcome_shown
+FROM app_init_data AS a
+LEFT JOIN messages AS m ON m.sender_id = a.user_id
+GROUP BY a.user_id
+ORDER BY
+    COUNT(m.id) DESC,
+    a.first_topic_created DESC,
+    a.welcome_shown DESC,
+    a.rowid DESC
+LIMIT 1;
+
 
 DROP TABLE app_init_data;
 ALTER TABLE tmp_user_init_data RENAME TO user_init_data;

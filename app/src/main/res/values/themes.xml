@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 1. 正式进入 App 后的主题（保持不变） -->
     <style name="Theme.Imlog" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/launch_background</item>
     </style>
 
-    <style name="Theme.Imlog.Starting" parent="Theme.Imlog">
-        <item name="android:windowBackground">@drawable/launch_screen</item>
+    <!-- 2. 启动专用主题：父主题必须改成 Theme.SplashScreen -->
+    <style name="Theme.Imlog.Starting" parent="Theme.SplashScreen">
+        <!-- 启动页纯色背景（注意：前面没有 android:） -->
+        <item name="windowSplashScreenBackground">@color/launch_background</item>
+
+        <!-- 启动页中间显示的图标 -->
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+
+        <!-- 启动页结束后，库会自动把 Activity 切换成这个正式主题 -->
+        <item name="postSplashScreenTheme">@style/Theme.Imlog</item>
     </style>
 </resources>

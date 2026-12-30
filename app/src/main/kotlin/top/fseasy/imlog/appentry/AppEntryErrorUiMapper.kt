@@ -13,5 +13,5 @@ fun AppEntryError.toMessage(resources: Resources): String {
 private fun AppEntryError.toResId() =
     when (this) {
       AppEntryError.UserNotFoundAfterAuth -> R.string.app_entry_error_user_not_found_after_auth
-      AppEntryError.LoadStateError -> R.string.app_entry_error_load_state_falied
+      is AppEntryError.LoadStateError -> R.string.app_entry_error_load_state_failed
     }

@@ -1,5 +1,6 @@
 package top.fseasy.imlog.appentry
 
+import AppEntryErrorContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -8,35 +9,29 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import top.fseasy.imlog.R
+import kotlinx.coroutines.delay
 import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.features.appinit.auth.AuthRoute
 import top.fseasy.imlog.features.appinit.migration.MigrationRoute
 import top.fseasy.imlog.features.appinit.selectstorage.SharedStorageSelectRoute
 import top.fseasy.imlog.features.appinit.welcome.WelcomeRoute
-import top.fseasy.imlog.ui.components.AppOutlinedButton
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun AppEntryRoute(
@@ -111,38 +106,34 @@ fun AppEntryContent(
       }
 
       is AppEntryUiState.Error -> {
-        // 放一个带重试按钮的错误占位页，点击调用 onRetry
         val resources = LocalResources.current
-        AppEntryErrorContent(error = state.error.toMessage(resources), onRetry = onRetry)
+        AppEntryErrorContent(
+            errorText = state.error.toMessage(resources),
+            stackTrace = (state.error as? AppEntryError.LoadStateError)?.stackTrace,
+            onRetry = onRetry,
+        )
       }
     }
   }
 }
 
-@Composable
-private fun AppEntryErrorContent(error: String, onRetry: () -> Unit) {
-  Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      Text(error)
-      AppOutlinedButton(
-          onRetry,
-          text = stringResource(R.string.btn_retry),
-          icon = Icons.Rounded.Refresh,
-      )
-    }
-  }
-}
-
+/**
+ * Only show when retry-loading-internal, splash will be controlled by splashScreen in MainActivity
+ */
 @Composable
 private fun AppLoadingContent() {
+  var showIndicator by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    delay(300.milliseconds)
+    showIndicator = true
+  }
+
   Box(
       modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
       contentAlignment = Alignment.Center,
   ) {
-    Image(
-        painter = painterResource(R.drawable.ic_launcher_foreground),
-        contentDescription = null,
-        modifier = Modifier.size(dimensionResource(R.dimen.launch_logo_size)),
-    )
+    if (showIndicator) {
+      CircularProgressIndicator()
+    }
   }
 }

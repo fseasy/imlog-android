@@ -22,14 +22,11 @@
     <string name="btn_signin">注册</string>
     <string name="btn_signup">登录</string>
     <string name="term_close">关闭</string>
-    <string name="signinup_create_account_intro">现在将为你创建一个账户</string>
-    <string name="signinup_create_user_sample_success_tip">你可以在稍后修改它</string>
     <string name="btn_continue">继续</string>
     <string name="internal_error_head">内部错误</string>
     <string name="btn_retry">重试</string>
     <string name="signinup_signin_intro_line1">大航海时代，水手抛下原木，标记航程与未知</string>
     <string name="signinup_signin_intro_line2">数字时代，你发出一条消息，标记此刻与世界</string>
-    <string name="signinup_goto_create_user">创建新用户</string>
     <string-array name="random_username_adjectives">
         <item>快乐</item>
         <item>勇敢</item>
@@ -54,12 +51,17 @@
     <string name="term_media_rewind_10s">快退 10 秒</string>
     <string name="term_media_forward_10s">快进 10 秒</string>
     <string name="term_more_actions">更多操作</string>
-    <string name="timeline_read_more">查看全文</string>
-    <string name="timeline_copy_all">复制全文</string>
-    <string name="timeline_back">返回</string>
-    <string name="timeline_thread">讨论串</string>
-    <string name="timeline_open_audio_detail">打开音频详情</string>
-    <string name="timeline_copy_failed">无法复制全文，请分段选择复制</string>
+
+
+    <string name="term_copy_error_details">复制错误详情</string>
+    <string name="term_error_details_copied">已复制错误详情</string>
+
+    <!-- App Entry -->
+
+    <string name="app_entry_error_user_not_found_after_auth">内部错误：未找到用户</string>
+    <string name="app_entry_error_load_state_failed">内部错误：加载应用状态失败</string>
+    <string name="app_entry_error_hint">请尝试重试，或复制错误详情用于排查。</string>
+    
     <!-- 数据迁移 -->
     <string name="notification_channel_migration_name">数据升级</string>
     <string name="migration_notification_title">正在升级本地存储结构</string>
@@ -164,4 +166,12 @@
     <string name="share_saved">已保存到话题</string>
     <string name="share_empty">请先在 ImLog 中创建话题，再重新分享。</string>
     <string name="share_open_topic">保存后进入该话题</string>
+
+    <!--    timeline-->
+    <string name="timeline_read_more">查看全文</string>
+    <string name="timeline_copy_all">复制全文</string>
+    <string name="timeline_back">返回</string>
+    <string name="timeline_thread">讨论串</string>
+    <string name="timeline_open_audio_detail">打开音频详情</string>
+    <string name="timeline_copy_failed">无法复制全文，请分段选择复制</string>
 </resources>
