@@ -17,12 +17,17 @@ sealed interface MessageAction {
 }
 
 @Serializable
-data class MessagePresentation(val id: MessageId, val destination: Destination) : MessageAction {
+data class MessagePresentation(
+    val id: MessageId,
+    val destination: Destination,
+    val startSelecting: Boolean = false,
+) : MessageAction {
   fun accepts(detail: MessageDetail, user: UserId): Boolean =
       detail.id == id && when (destination) {
         Destination.Image -> detail.type == MessageType.Image
         Destination.Video -> detail.type == MessageType.Video
         Destination.Reader -> detail.type == MessageType.Text
+        Destination.Caption -> detail.type is MessageType.Attachment && !detail.caption.isNullOrBlank()
         Destination.Playback -> detail.type.hasPlaybackDetail
         Destination.EditBody, Destination.EditCaption, Destination.Rename ->
             destination.field?.allowed(detail.type, detail.sender == user, detail.persisted) == true
@@ -30,7 +35,7 @@ data class MessagePresentation(val id: MessageId, val destination: Destination) 
 }
 
 enum class Destination(val field: EditField? = null) {
-  Image, Video, Reader, Playback,
+  Image, Video, Reader, Caption, Playback,
   EditBody(EditField.Body), EditCaption(EditField.Caption), Rename(EditField.Filename);
 
   val fullScreen get() = this == Image || this == Video || this == Reader
@@ -38,18 +43,26 @@ enum class Destination(val field: EditField? = null) {
 
 private val MessageType.hasPlaybackDetail get() = this == MessageType.Audio || this == MessageType.Voice
 
-internal fun TimelineMessageUiModel.menuActions(): List<MessageAction> = buildList {
-  if (content is MessageContent.Text) {
-    add(MessageAction.Copy(content.text))
-    add(MessagePresentation(id, Destination.Reader))
-  }
-  for (destination in Destination.entries) {
-    if (destination.field?.allowed(content.type, sender.isOwn(), persisted) == true) {
-      add(MessagePresentation(id, destination))
+internal fun textMenuActions(id: MessageId, text: String, own: Boolean): List<MessageAction> =
+    buildList {
+      add(MessageAction.Copy(text))
+      add(MessagePresentation(id, Destination.Reader, startSelecting = true))
+      if (own) add(MessagePresentation(id, Destination.EditBody))
+      add(MessageAction.Quote(id))
     }
+
+internal fun TimelineMessageUiModel.menuActions(): List<MessageAction> {
+  if (content is MessageContent.Text) return textMenuActions(id, content.text, sender.isOwn())
+
+  return buildList {
+    for (destination in listOf(Destination.EditCaption, Destination.Rename)) {
+      if (destination.field?.allowed(content.type, sender.isOwn(), persisted) == true) {
+        add(MessagePresentation(id, destination))
+      }
+    }
+    if (content.type.hasPlaybackDetail && (content as MessageContent.Playable).asrPreview != null) {
+      add(MessagePresentation(id, Destination.Playback))
+    }
+    add(MessageAction.Quote(id))
   }
-  if (content.type.hasPlaybackDetail && (content as MessageContent.Playable).asrPreview != null) {
-    add(MessagePresentation(id, Destination.Playback))
-  }
-  add(MessageAction.Quote(id))
 }

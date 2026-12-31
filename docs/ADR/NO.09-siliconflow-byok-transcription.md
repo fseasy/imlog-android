@@ -23,7 +23,7 @@
 
 ### 详情
 
-沿用 [VoiceDetailBottomSheet](../../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/VoiceDetailBottomSheet.kt)，在播放控件下、转写正文前放置操作。仅对当前用户的 Voice、Audio 开放。时间线菜单「查看转写」仍只负责打开详情。视频复用转写阅读组件，不传入生成操作。
+沿用 [PlaybackDetailBottomSheet](../../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/messagepresentation/playback/PlaybackDetailBottomSheet.kt)，在播放控件下、转写正文前放置操作。仅对当前用户的 Voice、Audio 开放。时间线菜单「查看转写」仍只负责打开详情。视频复用转写阅读组件，不传入生成操作。
 
 | 条件 | 用户看到的内容和可执行操作 |
 | --- | --- |
@@ -42,7 +42,7 @@
 ## 3. 组件与边界
 
 ```text
-VoiceDetailBottomSheet → MessageSession → TranscriptionCoordinator
+PlaybackDetailBottomSheet → MessageSession → TranscriptionCoordinator
                                           ├─ MessageRepository（校验、最终写入）
                                           ├─ LeasedAttachmentFileResolver（读取来源）
                                           └─ TranscriptionService
@@ -52,7 +52,7 @@ VoiceDetailBottomSheet → MessageSession → TranscriptionCoordinator
 MessageRepository.observeTranscript → TranscriptState → TranscriptSection
 ```
 
-- [MessageSession](../../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/MessageSession.kt) 转发确认事件，按当前消息 ID 映射任务状态。保持现有 `TranscriptState` 专管正式结果读取。禁止从订阅、重组、播放、发送完成或附件保存回调启动上传。
+- [MessageSession](../../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/messagepresentation/MessageSession.kt) 转发确认事件，按当前消息 ID 映射任务状态。保持现有 `TranscriptState` 专管正式结果读取。禁止从订阅、重组、播放、发送完成或附件保存回调启动上传。
 - 在共享领域层定义一个挂起端口 `TranscriptionService.transcribe(source: AudioSource): AsrTranscript`。输入包含实际音频格式、字节数、时长与仅在调用期间有效的顺序读取能力。复用项目路径与存储抽象，Android 文件描述符、URI、HTTP 类型和凭据留在适配层。返回完整结果或抛出可分类的转写错误，协程取消原样传播。
 - 应用级单例 `TranscriptionCoordinator` 持有唯一任务及其只读状态流。负责准入、附件生命周期、调用服务和保存。通过 Hilt 注入服务实现与应用协程作用域。服务不接触消息库，界面不拼请求，仓库不依赖网络。
 - 供应商限制、认证、请求构造、响应解析和错误映射归硅基流动适配器。系统密钥存储和文件读取放在 Android 侧。首版只绑定一个实现，不预建提供商注册表。

@@ -1,7 +1,5 @@
 package top.fseasy.imlog.features.home.conversation.timeline.item
 
-import top.fseasy.imlog.domain.model.message.textSize
-
 /** 仅移除首尾空白行。正文的第一行缩进、最后一行空格和内部换行原样保留。 */
 internal fun String.withoutEdgeBlankLines(): String {
   val first = indexOfFirst { !it.isWhitespace() }
@@ -34,8 +32,17 @@ internal inline fun timelinePreview(
 private const val INITIAL_MEASURE_CHARS = 2048
 
 internal fun String.needsReaderBlocks(): Boolean {
-  val size = textSize()
-  return size.points >= 32_000 || size.lines >= 1_000
+  if (length < 999) return false
+  var points = 0
+  var lines = 1
+  var previous = '\u0000'
+  for (c in this) {
+    if (!c.isLowSurrogate() || !previous.isHighSurrogate()) points++
+    if (c == '\r' || (c == '\n' && previous != '\r')) lines++
+    if (points >= 32_000 || lines >= 1_000) return true
+    previous = c
+  }
+  return false
 }
 
 /** 保留原始分隔符，优先在换行后切分，超长单行也限制单次排版量。 */

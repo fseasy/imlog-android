@@ -37,8 +37,8 @@ enum class EditField {
 
   fun valid(input: String): Boolean = when (this) {
     Body -> input.isNotBlank()
-    Caption -> input.isBlank() || input.textSize().fitsCaption
-    Filename -> input.isNotBlank() && input != "." && input != ".." &&
+    Caption -> true
+    Filename -> input.isNotBlank() && input != "." && input != ".." && !input.hasLineBreak() &&
         input.none { it == '/' || it == '\\' || it.isISOControl() }
   }
 
@@ -47,23 +47,10 @@ enum class EditField {
   }
 }
 
+internal fun String.hasLineBreak(): Boolean =
+    any { it == '\r' || it == '\n' || it == '\u0085' || it == '\u2028' || it == '\u2029' }
+
 fun String.displayNameParts(): Pair<String, String> {
   val (name, extension) = FilenameUtil.splitNameAndExtension(this)
   return if (name.isEmpty() || extension.isEmpty()) this to "" else name to ".$extension"
-}
-
-data class TextSize(val points: Int, val lines: Int) {
-  val fitsCaption get() = points <= 240 && lines <= 3
-}
-
-fun String.textSize(): TextSize {
-  var points = 0
-  var lines = 1
-  var previous = '\u0000'
-  for (c in this) {
-    if (!c.isLowSurrogate() || !previous.isHighSurrogate()) points++
-    if (c == '\r' || (c == '\n' && previous != '\r')) lines++
-    previous = c
-  }
-  return TextSize(points, lines)
 }

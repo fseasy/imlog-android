@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.fullscreencontainer
+package top.fseasy.imlog.features.home.conversation.messagepresentation.fullscreen
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable

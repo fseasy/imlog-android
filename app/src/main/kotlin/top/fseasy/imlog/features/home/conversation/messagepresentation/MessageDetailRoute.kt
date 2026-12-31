@@ -1,7 +1,8 @@
-package top.fseasy.imlog.features.home.conversation
+package top.fseasy.imlog.features.home.conversation.messagepresentation
 
-import androidx.compose.runtime.mutableStateOf
-import kotlinx.coroutines.delay
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -11,17 +12,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.take
 import top.fseasy.imlog.R
 import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.domain.model.message.AsrTranscript
 import top.fseasy.imlog.domain.model.message.MessageDetail
 import top.fseasy.imlog.domain.model.message.MessageId
+import top.fseasy.imlog.features.home.conversation.Destination
+import top.fseasy.imlog.features.home.conversation.MessagePresentation
+import top.fseasy.imlog.ui.components.gesture.blockTouchEvents
 
 @Composable
 internal fun MessageDetailRoute(
@@ -30,11 +37,6 @@ internal fun MessageDetailRoute(
     dismiss: () -> Unit,
     content: @Composable (MessageDetail) -> Unit,
 ) {
-  val editor = session.editor
-  if (editor != null) {
-    MessageEditorSheet(editor, { session.save(editor) }, dismiss)
-    return
-  }
   var attempt by remember(session, target) { mutableIntStateOf(0) }
   val result = key(session, target, attempt) {
     val flow = remember {
@@ -52,8 +54,10 @@ internal fun MessageDetailRoute(
         delay(180)
         slow = true
       }
-      if (slow || !target.destination.fullScreen) {
-        Dialog(onDismissRequest = dismiss) { if (slow) CircularProgressIndicator() }
+      // 不创建临时 Dialog，避免先出现一层窗口遮罩再切换到编辑面板。
+      if (!target.destination.fullScreen) BackHandler(onBack = dismiss)
+      Box(Modifier.fillMaxSize().blockTouchEvents(), contentAlignment = Alignment.Center) {
+        if (slow) CircularProgressIndicator()
       }
     }
     is ObserveResult.Error -> AlertDialog(
@@ -66,7 +70,6 @@ internal fun MessageDetailRoute(
       val detail = result.data
       when {
         detail == null || !target.accepts(detail, session.user) -> LaunchedEffect(target) { dismiss() }
-        target.destination.field != null -> LaunchedEffect(target) { session.startEditing(target, detail) }
         else -> content(detail)
       }
     }

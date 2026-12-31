@@ -5,20 +5,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import top.fseasy.imlog.domain.model.message.EditField
-import top.fseasy.imlog.domain.model.message.TextSize
 import top.fseasy.imlog.domain.model.message.displayNameParts
-import top.fseasy.imlog.domain.model.message.textSize
 import top.fseasy.imlog.features.home.conversation.timeline.item.needsReaderBlocks
 import top.fseasy.imlog.features.home.conversation.timeline.item.readerBlocks
 
 class MessageEditingTest {
-  @Test fun captionLimitsCountCodePointsAndLogicalLines() {
-    assertEquals(TextSize(6, 3), "🎧\r\nb\rc".textSize())
-    assertTrue(EditField.Caption.valid("🎧".repeat(240)))
-    assertFalse(EditField.Caption.valid("🎧".repeat(241)))
-    assertTrue(EditField.Caption.valid("a\r\nb\nc"))
-    assertFalse(EditField.Caption.valid("a\r\nb\nc\r"))
+  @Test fun captionAcceptsLongMultilineTextAndBlankInput() {
+    assertTrue(EditField.Caption.valid("🎧".repeat(241)))
+    assertTrue(EditField.Caption.valid("a\r\nb\nc\rd"))
     assertTrue(EditField.Caption.valid("\r\n".repeat(300)))
+  }
+
+  @Test fun bodyRequiresNonBlankText() {
     assertFalse(EditField.Body.valid(" \t\n"))
     assertTrue(EditField.Body.valid("x".repeat(100_000)))
   }

@@ -28,6 +28,7 @@ import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.SimpleComposerUiStateHolder
+import top.fseasy.imlog.features.home.conversation.messagepresentation.MessageSession
 
 /**
  * Conversation view model.

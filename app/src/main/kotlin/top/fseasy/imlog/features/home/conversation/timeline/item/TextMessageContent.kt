@@ -26,6 +26,7 @@ import top.fseasy.imlog.R
 
 private const val FOLD_AFTER_LINES = 10
 private const val PREVIEW_LINES = 8
+private const val CAPTION_LINES = 3
 
 @Composable
 fun TextMessageContent(
@@ -42,24 +43,7 @@ fun TextMessageContent(
     return
   }
 
-  // 直接按当前可用宽度判定，包含他人消息的 inset、系统字体缩放和横竖屏变化。
-  // 不在 onTextLayout 里写状态，避免 10 行与 8 行之间的二次跳动。
-  val resolvedStyle = LocalTextStyle.current.merge(style)
-  val measurer = rememberTextMeasurer(cacheSize = 1)
-  BoxWithConstraints(modifier = modifier) {
-    val available = Constraints(maxWidth = constraints.maxWidth)
-    val preview =
-        timelinePreview(display) { sample ->
-          measurer
-              .measure(
-                  text = sample,
-                  style = resolvedStyle,
-                  constraints = available,
-                  maxLines = FOLD_AFTER_LINES,
-                  overflow = TextOverflow.Clip,
-              )
-              .didOverflowHeight
-        }
+  MeasuredPreview(display, style, FOLD_AFTER_LINES, modifier) { preview, resolvedStyle ->
     Column(verticalArrangement = Arrangement.spacedBy(TimelineDefaults.RELATED_TEXT_GAP_DP.dp)) {
       Text(
           text = preview.text,
@@ -86,5 +70,54 @@ fun TextMessageContent(
         }
       }
     }
+  }
+}
+
+@Composable
+internal fun TimelineCaption(text: String, onReadMore: () -> Unit) {
+  MeasuredPreview(text, TimelineTypography.Caption, CAPTION_LINES) { preview, style ->
+    Text(
+        text = preview.text,
+        style = style,
+        maxLines = CAPTION_LINES,
+        overflow = TextOverflow.Ellipsis,
+        modifier = if (preview.folded) {
+          Modifier.clickable(
+              role = Role.Button,
+              onClickLabel = stringResource(R.string.read_full_caption),
+              onClick = onReadMore,
+          )
+        } else Modifier,
+    )
+  }
+}
+
+@Composable
+private fun MeasuredPreview(
+    text: String,
+    style: TextStyle,
+    lineLimit: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable (TimelinePreview, TextStyle) -> Unit,
+) {
+  // 直接按当前可用宽度判定，包含他人消息的 inset、系统字体缩放和横竖屏变化。
+  // 不在 onTextLayout 里写状态，避免 首次显示时卡片高度跳动。
+  val resolvedStyle = LocalTextStyle.current.merge(style)
+  val measurer = rememberTextMeasurer(cacheSize = 1)
+  BoxWithConstraints(modifier = modifier) {
+    val available = Constraints(maxWidth = constraints.maxWidth)
+    val preview =
+        timelinePreview(text) { sample ->
+          measurer
+              .measure(
+                  text = sample,
+                  style = resolvedStyle,
+                  constraints = available,
+                  maxLines = lineLimit,
+                  overflow = TextOverflow.Clip,
+              )
+              .didOverflowHeight
+        }
+    content(preview, resolvedStyle)
   }
 }

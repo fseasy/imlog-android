@@ -59,3 +59,26 @@ class VerticalListMenuPositionProvider(
     return IntOffset(x, y)
   }
 }
+
+/** 固定按钮菜单与按钮尾端对齐。优先向下，空间不足时选择更宽裕的一侧。 */
+internal class ButtonMenuPositionProvider(
+    private val anchor: PopupAnchor,
+    private val inset: Int,
+) : PopupPositionProvider {
+  override fun calculatePosition(
+      anchorBounds: IntRect,
+      windowSize: IntSize,
+      layoutDirection: LayoutDirection,
+      popupContentSize: IntSize,
+  ): IntOffset {
+    val bounds = anchor.windowBounds() ?: anchorBounds
+    val x = if (layoutDirection == LayoutDirection.Ltr) bounds.right - popupContentSize.width
+        else bounds.left
+    val below = windowSize.height - bounds.bottom
+    val y = if (below >= popupContentSize.height + inset || below >= bounds.top) bounds.bottom
+        else bounds.top - popupContentSize.height
+    val maxX = (windowSize.width - popupContentSize.width - inset).coerceAtLeast(inset)
+    val maxY = (windowSize.height - popupContentSize.height - inset).coerceAtLeast(inset)
+    return IntOffset(x.coerceIn(inset, maxX), y.coerceIn(inset, maxY))
+  }
+}

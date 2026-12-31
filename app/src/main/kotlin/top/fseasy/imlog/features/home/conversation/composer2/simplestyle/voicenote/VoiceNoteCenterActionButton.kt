@@ -28,7 +28,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
-import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.inputbar.ActionButtonSize
+import top.fseasy.imlog.features.home.conversation.components.ActionButtonSize
 
 @Composable
 fun VoiceNoteCenterActionButton(

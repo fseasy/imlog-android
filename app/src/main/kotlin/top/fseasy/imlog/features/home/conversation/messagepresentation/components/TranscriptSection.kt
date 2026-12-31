@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation
+package top.fseasy.imlog.features.home.conversation.messagepresentation.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration
 import top.fseasy.imlog.R
+import top.fseasy.imlog.features.home.conversation.messagepresentation.TranscriptState
 import top.fseasy.imlog.features.home.conversation.timeline.item.readerBlocks
 import top.fseasy.imlog.ui.components.StaticDurationText
 

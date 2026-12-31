@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation
+package top.fseasy.imlog.features.home.conversation.messagepresentation.playback
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -58,6 +58,8 @@ import top.fseasy.imlog.domain.model.message.MessageDetail
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
 import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRenderForMessage
+import top.fseasy.imlog.features.home.conversation.messagepresentation.TranscriptState
+import top.fseasy.imlog.features.home.conversation.messagepresentation.components.TranscriptSection
 import top.fseasy.imlog.features.home.conversation.timeline.item.TimelineDefaults
 import top.fseasy.imlog.features.home.conversation.timeline.item.TimelineTypography
 import top.fseasy.imlog.features.home.conversation.timeline.item.WAVE_BAR_GAP_DP
@@ -94,7 +96,7 @@ private const val SPEED_CORNER_DP = 10
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun VoiceDetailBottomSheet(
+internal fun PlaybackDetailBottomSheet(
     message: MessageDetail,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
     onDismiss: () -> Unit,

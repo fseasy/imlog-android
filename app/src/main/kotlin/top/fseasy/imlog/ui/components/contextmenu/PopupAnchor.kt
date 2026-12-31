@@ -6,15 +6,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import kotlin.math.roundToInt
 
 @Stable
 class PopupAnchor {
   internal var coordinatesProvider: (() -> LayoutCoordinates?)? = null
+
+  internal fun windowBounds(): IntRect? {
+    val bounds = coordinatesProvider?.invoke()?.boundsInWindow() ?: return null
+    return IntRect(
+        bounds.left.roundToInt(), bounds.top.roundToInt(),
+        bounds.right.roundToInt(), bounds.bottom.roundToInt(),
+    )
+  }
 
   /** Get the Center position of the current anchor, in Window Coordinator */
   fun centerInWindow(): IntOffset {

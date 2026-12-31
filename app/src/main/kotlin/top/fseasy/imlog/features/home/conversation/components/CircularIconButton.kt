@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.composer2.simplestyle.inputbar
+package top.fseasy.imlog.features.home.conversation.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,13 +28,18 @@ import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.ui.theme.ImlogTheme
 
+internal val ActionButtonSize = 30.dp // 按钮外径
+internal val ActionIconSize = 24.dp // 图标尺寸（保证充足内部留白）
+internal val ActionBorderWidth = 1.5.dp // 增强黑色外框粗细感
+
 @Composable
-fun CircularIconButton(
+internal fun CircularIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = ActionButtonSize, // 视觉尺寸
     backgroundColor: Color = Color.Transparent,
     borderColor: Color? = null,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
   // 外层透明 Box 负责拦截触摸事件与热区
@@ -45,6 +50,8 @@ fun CircularIconButton(
               .height(48.dp) // Try to follow the Material design specification.
               .width(38.dp) // but have to reduce the width
               .clickable(
+                  enabled = enabled,
+                  role = androidx.compose.ui.semantics.Role.Button,
                   interactionSource = remember { MutableInteractionSource() },
                   indication = null, // 点击水波纹可根据需要决定在内圈还是外圈
                   onClick = onClick,

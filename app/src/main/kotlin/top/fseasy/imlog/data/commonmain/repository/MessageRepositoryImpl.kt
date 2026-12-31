@@ -100,7 +100,7 @@ class MessageRepositoryImpl(
       caption: String,
       expected: CaptionSnapshot?,
   ): Boolean {
-    if (caption.isBlank() || !EditField.Caption.valid(caption)) return false
+    if (caption.isBlank()) return false
     return dbRunner.writeTransaction {
       val current = readCaption(messageId) ?: return@writeTransaction false
       val canReplace = if (expected == null) current.caption == null else current == expected

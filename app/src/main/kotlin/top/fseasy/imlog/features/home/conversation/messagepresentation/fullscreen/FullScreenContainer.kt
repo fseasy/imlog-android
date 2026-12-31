@@ -1,4 +1,4 @@
-package top.fseasy.imlog.features.home.conversation.fullscreencontainer
+package top.fseasy.imlog.features.home.conversation.messagepresentation.fullscreen
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.runtime.Composable
@@ -6,8 +6,9 @@ import androidx.compose.runtime.remember
 import top.fseasy.imlog.domain.model.message.MessageDetail
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
+import top.fseasy.imlog.features.home.conversation.MessageAction
 import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRenderForMessage
-import top.fseasy.imlog.features.home.conversation.TranscriptState
+import top.fseasy.imlog.features.home.conversation.messagepresentation.TranscriptState
 import top.fseasy.imlog.features.home.conversation.toCoilFullScreenImageCacheKey
 import top.fseasy.imlog.features.home.conversation.toCoilThumbnailCacheKey
 import top.fseasy.imlog.features.home.conversation.toOverlayItemKey
@@ -20,6 +21,9 @@ import top.fseasy.imlog.ui.components.overlaylayout.OverlayLayoutScope
 internal fun OverlayLayoutScope.FullScreenContainer(
     model: MessageDetail,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
+    own: Boolean,
+    startSelecting: Boolean,
+    onReaderExit: (MessageAction) -> Unit,
     transcript: @Composable () -> TranscriptState,
 ) {
 
@@ -62,7 +66,17 @@ internal fun OverlayLayoutScope.FullScreenContainer(
               onSpeedCycle = { mediaPlaybackUiBridge.onCycleSpeed(target) },
           )
         }
-    MessageType.Text -> MessageReader(model.text.orEmpty(), model.createdAt) { dismiss() }
+    MessageType.Text ->
+        MessageReader(
+            message = model,
+            own = own,
+            startSelecting = startSelecting,
+            onExitAction = { action ->
+              onReaderExit(action)
+              dismiss()
+            },
+            onDismiss = { dismiss() },
+        )
     else -> error("Unexpected full screen type")
   }
 }

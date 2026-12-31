@@ -1,6 +1,5 @@
 package top.fseasy.imlog.features.home.conversation
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -22,7 +21,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -40,8 +38,8 @@ import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.SimpleC
 import top.fseasy.imlog.features.home.conversation.composer2.toMessage
 import top.fseasy.imlog.features.home.conversation.composer2.voice.fileToOpen
 import top.fseasy.imlog.features.home.conversation.composer2.voice.toMessage
-import top.fseasy.imlog.features.home.conversation.fullscreencontainer.FullScreenContainer
-import top.fseasy.imlog.features.home.conversation.fullscreencontainer.copyMessage
+import top.fseasy.imlog.features.home.conversation.messagepresentation.MessagePresentationHost
+import top.fseasy.imlog.features.home.conversation.messagepresentation.fullscreen.copyMessage
 import top.fseasy.imlog.features.home.conversation.timeline.MessageTimelineRoute
 import top.fseasy.imlog.ui.commonmain.LocalCurrentUserId
 import top.fseasy.imlog.ui.commonmain.LocalExternalFileActions
@@ -181,53 +179,26 @@ fun ConversationRoute(
   }
 
   CompositionLocalProvider(LocalSnackbarController provides snackbarController) {
-    OverlayLayout(
-        activeItem = target?.takeIf { it.destination.fullScreen },
-        itemKey = { m -> toOverlayItemKey(m.id) },
-        onDismissFinished = { target?.let(viewModel::closeMessage) },
-        content = {
-          ConversationContent(
-              topicId = topicId,
-              topicName = topicName,
-              onNavigateBack = onNavigateBack, // 直接使用路由返回的 onNavigateBack
-              onSettingsClick = onSettingsClick,
-              timelineSection = { modifier, composerPadding ->
-                MessageTimelineRoute(
-                    topicId = topicId,
-                    userId = userId,
-                    composerPadding = composerPadding,
-                    onTapEmptyArea = handleComposerDismiss,
-                    onDragList = handleComposerDismiss,
-                    onAction = onAction,
-                    pauseAutoFollow = target != null,
-                    mediaPlaybackUiBridge = playbackBridge,
-                    modifier = modifier,
-                )
-              },
-              composerSection = { composerOccupiedSpace ->
-                when (composerPresentation) {
-                  is ComposerPresentation.Simple -> {
-                    SimpleComposer(
-                        coordinator = composerPresentation.coordinator,
-                        uiStateHolder = composerPresentation.uiStateHolder,
-                        composerOccupiedSpace = composerOccupiedSpace,
-                    )
-                  }
-                }
-              },
-              snackbarHostState = snackbarHostState,
-          )
-        },
-    ) { fullScreen ->
-      MessageDetailRoute(session, fullScreen, { dismiss(toOverlayItemKey(fullScreen.id)) }) { detail ->
-        FullScreenContainer(detail, playbackBridge) { session.transcriptState(detail.id) }
-      }
-    }
-    if (target != null && !target.destination.fullScreen) {
-      val close = { viewModel.closeMessage(target) }
-      MessageDetailRoute(session, target, close) { detail ->
-        VoiceDetailBottomSheet(detail, playbackBridge, close, session.transcriptState(detail.id))
-      }
+    OverlayLayout {
+      ConversationContent(
+          topicId = topicId,
+          userId = userId,
+          topicName = topicName,
+          onNavigateBack = onNavigateBack,
+          onSettingsClick = onSettingsClick,
+          composer = composerPresentation,
+          dismissComposer = handleComposerDismiss,
+          onAction = onAction,
+          pauseAutoFollow = target != null,
+          playbackBridge = playbackBridge,
+          snackbarHostState = snackbarHostState,
+      )
+      MessagePresentationHost(
+          session = session,
+          playbackBridge = playbackBridge,
+          onClose = viewModel::closeMessage,
+          onAction = onAction,
+      )
     }
   }
 }
@@ -235,11 +206,15 @@ fun ConversationRoute(
 @Composable
 private fun ConversationContent(
     topicId: TopicId,
+    userId: UserId,
     topicName: String?,
     onNavigateBack: () -> Unit,
     onSettingsClick: (TopicId) -> Unit,
-    timelineSection: @Composable (modifier: Modifier, composerPadding: PaddingValues) -> Unit,
-    composerSection: @Composable (composerOccupiedSpace: ComposerOccupiedSpace) -> Unit,
+    composer: ComposerPresentation,
+    dismissComposer: () -> Unit,
+    onAction: (MessageAction) -> Unit,
+    pauseAutoFollow: Boolean,
+    playbackBridge: MediaPlaybackUiBridge,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
 ) {
@@ -272,14 +247,24 @@ private fun ConversationContent(
       snackbarHost = { SnackbarHost(snackbarHostState) },
       modifier = modifier.fillMaxSize(),
   ) { innerPadding ->
-    // 1. 列表铺满整个空间，完全不再做 layout 压缩裁切！但是 padding top, 免得最旧的消息被 top bar 挡住。
-    timelineSection(
-        Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding()),
-        composerOccupiedSpace,
+    MessageTimelineRoute(
+        topicId = topicId,
+        userId = userId,
+        composerPadding = composerOccupiedSpace,
+        onTapEmptyArea = dismissComposer,
+        onDragList = dismissComposer,
+        onAction = onAction,
+        pauseAutoFollow = pauseAutoFollow,
+        mediaPlaybackUiBridge = playbackBridge,
+        modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding()),
     )
   }
-  // 2. Composer part, now it's totally a full-screen overlay (to support internal e2e overlay)
-  composerSection(composerOccupiedSpace)
+  when (composer) {
+    is ComposerPresentation.Simple ->
+        SimpleComposer(
+            coordinator = composer.coordinator,
+            uiStateHolder = composer.uiStateHolder,
+            composerOccupiedSpace = composerOccupiedSpace,
+        )
+  }
 }
-
-private const val COMPOSER_MIN_ACTION_HEIGHT_IN_DP = 60

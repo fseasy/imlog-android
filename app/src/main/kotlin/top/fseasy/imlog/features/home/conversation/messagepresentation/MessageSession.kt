@@ -1,10 +1,8 @@
-package top.fseasy.imlog.features.home.conversation
+package top.fseasy.imlog.features.home.conversation.messagepresentation
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.SavedStateHandle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -12,11 +10,12 @@ import kotlinx.serialization.json.Json
 import top.fseasy.imlog.common.runSuspendCatching
 import top.fseasy.imlog.domain.model.TopicId
 import top.fseasy.imlog.domain.model.UserId
-import top.fseasy.imlog.domain.model.message.EditField
 import top.fseasy.imlog.domain.model.message.MessageDetail
 import top.fseasy.imlog.domain.model.message.MessageId
-import top.fseasy.imlog.domain.model.message.displayNameParts
 import top.fseasy.imlog.domain.repository.MessageRepository
+import top.fseasy.imlog.features.home.conversation.MessagePresentation
+import top.fseasy.imlog.features.home.conversation.messagepresentation.editor.MessageEditor
+import top.fseasy.imlog.features.home.conversation.messagepresentation.editor.SaveStatus
 
 /** 只恢复目标。输入和进行中的提交跟随 ConversationViewModel，进程重建后重新读库。 */
 internal class MessageSession(
@@ -72,31 +71,5 @@ internal class MessageSession(
         close(value)
       } else edit.status = SaveStatus.Failed
     }
-  }
-}
-
-internal enum class SaveStatus { Editing, Saving, Failed }
-
-internal class MessageEditor(val field: EditField, detail: MessageDetail) {
-  private val parts = when (field) {
-    EditField.Body -> detail.text.orEmpty() to ""
-    EditField.Caption -> detail.caption.orEmpty() to ""
-    EditField.Filename -> detail.filename.orEmpty().displayNameParts()
-  }
-  val original = parts.first
-  val suffix = parts.second
-  var status by mutableStateOf(SaveStatus.Editing)
-  var input by mutableStateOf(TextFieldValue(
-      original,
-      if (field == EditField.Filename) TextRange(0, original.length) else TextRange(original.length),
-  ))
-    private set
-  val dirty get() = input.text != original
-  val canSave get() = dirty && status != SaveStatus.Saving && field.valid(input.text)
-
-  fun update(value: TextFieldValue) {
-    if (status == SaveStatus.Saving) return
-    if (input.text != value.text) status = SaveStatus.Editing
-    input = value
   }
 }

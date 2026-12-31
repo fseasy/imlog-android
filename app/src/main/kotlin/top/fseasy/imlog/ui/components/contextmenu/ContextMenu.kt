@@ -3,6 +3,7 @@ package top.fseasy.imlog.ui.components.contextmenu
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -16,8 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,13 +29,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import top.fseasy.imlog.R
 
 data class ContextMenuItem(
     val title: String,
@@ -92,9 +104,53 @@ fun <T> VerticalContextMenu(
     state.dismiss()
   }
 
+  VerticalMenuPopup(
+      position = VerticalListMenuPositionProvider(state.position),
+      dismiss = state::dismiss,
+      focusable = focusable,
+      modifier = modifier,
+  ) { items(currentTarget) }
+}
+
+/** 只在点击后创建菜单项。按钮保留标准触控区域，图标与标题栏返回键等大。 */
+@Composable
+fun MoreContextMenuButton(
+    modifier: Modifier = Modifier,
+    items: @Composable () -> List<ContextMenuItem>,
+) {
+  val anchor = rememberPopupAnchor()
+  var expanded by remember { mutableStateOf(false) }
+  Box(modifier) {
+    IconButton(onClick = { expanded = true }, modifier = Modifier.popupAnchor(anchor)) {
+      Icon(
+          painter = painterResource(R.drawable.icon_more_vert),
+          contentDescription = stringResource(R.string.term_more_actions),
+          modifier = Modifier.size(24.dp),
+      )
+    }
+    if (expanded) {
+      val inset = with(LocalDensity.current) { 8.dp.roundToPx() }
+      VerticalMenuPopup(
+          position = remember(anchor, inset) { ButtonMenuPositionProvider(anchor, inset) },
+          dismiss = { expanded = false },
+          focusable = true,
+          items = items,
+      )
+    }
+  }
+}
+
+@Composable
+private fun VerticalMenuPopup(
+    position: PopupPositionProvider,
+    dismiss: () -> Unit,
+    focusable: Boolean,
+    modifier: Modifier = Modifier,
+    items: @Composable () -> List<ContextMenuItem>,
+) {
   Popup(
-      popupPositionProvider = VerticalListMenuPositionProvider(state.position),
-      onDismissRequest = state::dismiss,
+      popupPositionProvider = position,
+      onDismissRequest = dismiss,
       properties =
           PopupProperties(
               focusable = focusable,
@@ -112,8 +168,8 @@ fun <T> VerticalContextMenu(
         shadowElevation = 4.dp,
         tonalElevation = 0.dp,
     ) {
-      Column(modifier = Modifier.padding(vertical = 6.dp)) {
-        items(currentTarget)
+      Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+        items()
             .filter { action -> action.isApplicable() }
             .forEach { action ->
               val itemColor =
@@ -127,7 +183,7 @@ fun <T> VerticalContextMenu(
                   modifier =
                       Modifier.fillMaxWidth()
                           .clickable {
-                            state.dismiss()
+                            dismiss()
                             action.onClick()
                           }
                           .padding(horizontal = 16.dp, vertical = 12.dp),

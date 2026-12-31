@@ -200,7 +200,7 @@
     <string name="term_pinned">Pinned</string>
     <string name="term_back">Back</string>
     <string name="term_loading">Loading</string>
-    <string name="message_text_copied">Text Copied.</string>
+    <string name="message_text_copied">Copied</string>
     <string name="term_copy">Copy</string>
     <string name="term_select_text">Select Text</string>
     <string name="term_deselect">Deselect</string>
@@ -348,7 +348,7 @@
     <string name="message_load_failed">Could not load this message.</string>
     <string name="invalid_body">Enter some text.</string>
     <string name="invalid_filename">Enter a name without path separators or control characters.</string>
-    <string name="caption_count">%1$d/240 code points · %2$d/3 lines</string>
+    <string name="read_full_caption">Read full description</string>
     <string name="discard_edits">Discard unsaved changes?</string>
     <string name="discard_changes">Discard</string>
     <string name="keep_editing">Keep editing</string>

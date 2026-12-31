@@ -28,10 +28,10 @@ import top.fseasy.imlog.ui.components.gesture.blockTouchEvents
 internal fun <T : Any> OverlayScene(
     item: T,
     itemKey: Any,
-    registry: OverlayLayoutMetadataRegistry,
     onDismissFinished: () -> Unit,
     overlayContent: @Composable OverlayLayoutScope.(item: T) -> Unit,
 ) {
+  val registry = LocalOverlayLayoutMetadataRegistry.current
   val coroutineScope = rememberCoroutineScope()
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

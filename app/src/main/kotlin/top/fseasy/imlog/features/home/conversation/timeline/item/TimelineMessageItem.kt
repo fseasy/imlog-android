@@ -154,7 +154,7 @@ fun TimelineMessageItem(
     }
     val caption = messageItem.note as? TimelineContentNoteUiModel.Caption
     if (caption != null) {
-      Text(caption.text, style = TimelineTypography.Caption)
+      TimelineCaption(caption.text) { onAction(MessagePresentation(id, Destination.Caption)) }
     }
     if (messageItem.tags.isNotEmpty() || onOpenThread != null) {
       TimelineFooterMetaRow(messageItem.tags, onTagClick, onOpenThread)

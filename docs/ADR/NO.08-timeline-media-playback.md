@@ -105,7 +105,7 @@
 
 ### 4.4 Seek 与手势（#59）
 
-- 保留 TimelinePlayableContent 的 `interactive=false`。不重做已修复的列表波形。重点检查 VoiceDetailBottomSheet 的波形、快进快退、预留 ASR 时间点和全屏视频控制条。
+- 保留 TimelinePlayableContent 的 `interactive=false`。不重做已修复的列表波形。重点检查 PlaybackDetailBottomSheet 的波形、快进快退、预留 ASR 时间点和全屏视频控制条。
 - 现有 [WaveformSlider][wave] 在按下时即提交并消费，随后每次移动都提交。改为有效区域内抬手确认点击，水平超过 Touch Slop 后才拖动，本地预览位置，松手提交一次。垂直滚动、下拉、取消、换目标不提交。拖动中避免定时进度覆盖预览。
 - UI 与控制器共同限制未激活目标。移除消息 Seek 隐式 `loadAndPlay` 的语义。当前 Holder 对 Ended 后 Seek 主动 play，必须同步调整播放意图，避免 seek 后因旧意图恢复声音。
 - 当前内部 ADTS 升级为持久化 M4A 会进入 `switchSourceAndPlay`。切源沿用最新意图与位置，暂停期间完成升级仍须静音。升级失败回到原来源。检查 Composer 本地草稿也调用同一接口，保留其明确的预听行为，单独验证录音、草稿、详情和消息互斥。
@@ -119,7 +119,7 @@
 | --- | --- | --- |
 | P0 播放控制 | Controller、Holder、ConversationRoute、OverlaySceneState | 显式播放和暂停、失效请求、确认退出、资源归还可测。覆盖 #14、#51、#59 |
 | P1 视频呈现 | FullScreenContainer、VideoShow、VideoFullScreenPlayer、MediaVideoSurface | 暖冷缓存、比例、首帧和退出均通过设备回归。覆盖 #51 |
-| P1 点击与拖动 | TimelineMessageItem、VoiceDetailBottomSheet、WaveformSlider、视频控制条 | 缩略图命中区和详情拖动符合约定。覆盖 #59，并回归图片链路 |
+| P1 点击与拖动 | TimelineMessageItem、PlaybackDetailBottomSheet、WaveformSlider、视频控制条 | 缩略图命中区和详情拖动符合约定。覆盖 #59，并回归图片链路 |
 
 ### [#14 后台播放](https://github.com/fseasy/imlog-android/issues/14)
 
@@ -148,12 +148,12 @@
 [asr]: NO.05-message-caption-asr-storage.md
 [overlay]: ../../app/src/main/kotlin/top/fseasy/imlog/ui/components/overlaylayout/OverlaySceneState.kt
 [thumb]: ../../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/timeline/item/MediaThumbnailContent.kt
-[image]: ../../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/fullscreencontainer/ImageFullScreenViewer.kt
+[image]: ../../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/messagepresentation/fullscreen/ImageFullScreenViewer.kt
 [row]: ../../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/timeline/item/TimelineMessageItem.kt
 [controller]: ../../app/src/main/kotlin/top/fseasy/imlog/data/commonmain/media/player/MediaPlaybackControllerImpl.kt
 [holder]: ../../app/src/main/kotlin/top/fseasy/imlog/data/media/player/ExoPlayerStateHolder.kt
 [surface]: ../../app/src/main/kotlin/top/fseasy/imlog/ui/components/MediaVideoSurface.kt
-[container]: ../../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/fullscreencontainer/FullScreenContainer.kt
+[container]: ../../app/src/main/kotlin/top/fseasy/imlog/features/home/conversation/messagepresentation/fullscreen/FullScreenContainer.kt
 [wave]: ../../app/src/main/kotlin/top/fseasy/imlog/ui/components/waveform/WaveformSlider.kt
 [frame]: https://github.com/androidx/media/blob/1.11.1/libraries/ui_compose/src/main/java/androidx/media3/ui/compose/ContentFrame.kt
 [presentation]: https://github.com/androidx/media/blob/1.11.1/libraries/ui_compose/src/main/java/androidx/media3/ui/compose/state/PresentationState.kt

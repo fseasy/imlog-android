@@ -1,18 +1,7 @@
 package top.fseasy.imlog.data.commonmain.repository
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.compose.ui.text.input.TextFieldValue
-import top.fseasy.imlog.features.home.conversation.MessageSession
-import top.fseasy.imlog.features.home.conversation.SaveStatus
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.yield
-import top.fseasy.imlog.domain.model.message.EditField
-import top.fseasy.imlog.features.home.conversation.menuActions
-import top.fseasy.imlog.features.home.conversation.MessageAction
-import top.fseasy.imlog.features.home.conversation.MessagePresentation
-import top.fseasy.imlog.features.home.conversation.Destination
-import kotlinx.coroutines.flow.produceIn
-import kotlinx.coroutines.withTimeout
+import androidx.lifecycle.SavedStateHandle
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import java.io.File
@@ -26,8 +15,12 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import top.fseasy.imlog.common.ObserveResult
 import top.fseasy.imlog.data.commonmain.database.SqlDelightDbFactory
 import top.fseasy.imlog.data.commonmain.database.SqlDelightRunner
@@ -40,6 +33,7 @@ import top.fseasy.imlog.domain.model.UserId
 import top.fseasy.imlog.domain.model.message.AsrSegment
 import top.fseasy.imlog.domain.model.message.AsrTranscript
 import top.fseasy.imlog.domain.model.message.AttachmentMetadataSnapshot
+import top.fseasy.imlog.domain.model.message.EditField
 import top.fseasy.imlog.domain.model.message.MessageId
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.domain.policy.pathpolicy.AttachmentPathPolicy
@@ -48,6 +42,14 @@ import top.fseasy.imlog.domain.policy.pathpolicy.VoiceDraftPathPolicy
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.AttachmentInitialSourcePath
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.InitializeAttachmentMessagesUseCase
 import top.fseasy.imlog.domain.usecase.composer.sendattachment.ingestion.PendingAttachmentInitItem
+import top.fseasy.imlog.features.home.conversation.Destination
+import top.fseasy.imlog.features.home.conversation.messagepresentation.editor.EditorExit
+import top.fseasy.imlog.features.home.conversation.MessageAction
+import top.fseasy.imlog.features.home.conversation.messagepresentation.editor.MessageEditor
+import top.fseasy.imlog.features.home.conversation.MessagePresentation
+import top.fseasy.imlog.features.home.conversation.messagepresentation.MessageSession
+import top.fseasy.imlog.features.home.conversation.messagepresentation.editor.SaveStatus
+import top.fseasy.imlog.features.home.conversation.menuActions
 import top.fseasy.imlog.features.home.conversation.timeline.TimelineContentNoteUiModel.AsrPreview
 import top.fseasy.imlog.features.home.conversation.timeline.TimelineContentNoteUiModel.Caption
 import top.fseasy.imlog.features.home.conversation.timeline.toUiModel
@@ -133,21 +135,29 @@ class MessageNoteTest {
     assertNull((repo.observeMessageDetail(topic, first).first() as ObserveResult.Success).data)
   }
 
-  @Test fun fileEditsKeepLegacyCaptionAndPhysicalName() = withStore {
+  @Test fun fileEditsKeepLongCaptionAndPhysicalName() = withStore {
     val id = insert.insertSingle(user, topic, item(MessageType.Audio))
-    val legacy = "x".repeat(241)
+    val generated = "🎧".repeat(241)
+    val caption = "  $generated\r\nb\nc\nd  "
+    val target = MessagePresentation(id, Destination.Caption)
     assertFalse(repo.editMessage(topic, user, id, EditField.Filename, "early"))
-    assertFalse(repo.editMessage(topic, user, id, EditField.Caption, legacy))
-    assertFalse(repo.saveGeneratedCaption(id, legacy))
-    assertTrue(repo.editMessage(topic, user, id, EditField.Caption, "ok"))
-    sql("UPDATE messages SET file_path='shared/test/a.mp3', display_filename='a.b.mp3', caption='$legacy'")
+    assertTrue(repo.saveGeneratedCaption(id, generated))
+    assertEquals(generated, rows().single().caption)
+    assertTrue(repo.editMessage(topic, user, id, EditField.Caption, caption))
+    val read = repo.observeMessageDetail(topic, id).first() as ObserveResult.Success
+    val message = assertNotNull(read.data)
+    assertEquals(caption, message.caption)
+    assertTrue(target.accepts(message, UserId("usr_other")))
+    assertFalse(target.accepts(message.copy(caption = " "), user))
+    assertFalse(target.accepts(message.copy(caption = null), user))
+    sql("UPDATE messages SET file_path='shared/test/a.mp3', display_filename='a.b.mp3'")
     val rename = repo.observeMessageDetail(topic, id, EditField.Filename).first() as ObserveResult.Success
     assertNull(assertNotNull(rename.data).caption)
     assertFalse(repo.editMessage(topic, user, id, EditField.Filename, "../bad"))
     assertTrue(repo.editMessage(topic, user, id, EditField.Filename, "new.name"))
     assertEquals("new.name.mp3", rows().single().attachment_display_filename)
     assertEquals("shared/test/a.mp3", scalar("SELECT file_path FROM messages"))
-    assertEquals(legacy, rows().single().caption)
+    assertEquals(caption, rows().single().caption)
     assertTrue(repo.editMessage(topic, user, id, EditField.Caption, "  \n".repeat(100)))
     assertEquals("", rows().single().caption)
     assertFalse(repo.saveGeneratedCaption(id, "late"))
@@ -190,7 +200,14 @@ class MessageNoteTest {
       session.startEditing(target, row)
       val edit = assertNotNull(session.editor)
       assertFalse(edit.canSave)
+      assertEquals(EditorExit.Close, edit.exit)
+      edit.update(TextFieldValue("  "))
+      assertFalse(edit.canSave)
+      assertEquals(EditorExit.Confirm, edit.exit)
+      edit.update(TextFieldValue("original"))
+      assertEquals(EditorExit.Close, edit.exit)
       edit.update(TextFieldValue("unsaved"))
+      assertEquals(EditorExit.Confirm, edit.exit)
       session.startEditing(target, row)
       assertEquals("unsaved", session.editor?.input?.text)
       val restored = MessageSession(saved, this, repo, topic, user)
@@ -202,9 +219,11 @@ class MessageNoteTest {
       session.save(edit)
       session.close(target)
       assertEquals(SaveStatus.Saving, edit.status)
+      assertEquals(EditorExit.Blocked, edit.exit)
       assertEquals(target, session.target)
       yield()
       assertEquals(SaveStatus.Failed, edit.status)
+      assertEquals(EditorExit.Confirm, edit.exit)
       assertEquals("unsaved", edit.input.text)
       assertTrue(edit.canSave)
       sql("DROP TRIGGER skip")
@@ -215,6 +234,24 @@ class MessageNoteTest {
       session.open(target.copy())
       session.close(target)
       assertNotNull(session.target)
+    }
+  }
+
+  @Test fun filenameEditorAllowsLongStemsButRejectsLineBreaks() = withStore {
+    val id = insert.insertSingle(user, topic, item(MessageType.GenericFile))
+    sql("UPDATE messages SET file_path='shared/test/a.txt', display_filename='a.txt'")
+    val result = repo.observeMessageDetail(topic, id, EditField.Filename).first()
+    val row = assertNotNull((result as ObserveResult.Success).data)
+    val edit = MessageEditor(EditField.Filename, row)
+    val longName = "记录".repeat(100)
+    edit.update(TextFieldValue(longName))
+    assertTrue(edit.canSave)
+    assertEquals(".txt", edit.suffix)
+    for (lineBreak in listOf("\n", "\r\n", "\u2028", "\u2029")) {
+      val invalid = "a${lineBreak}b"
+      edit.update(TextFieldValue(invalid))
+      assertEquals(longName, edit.input.text)
+      assertFalse(EditField.Filename.valid(invalid))
     }
   }
 
