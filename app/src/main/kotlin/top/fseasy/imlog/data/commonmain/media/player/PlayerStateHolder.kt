@@ -24,6 +24,8 @@ interface PlayerStateHolder : AutoCloseable {
 
   fun toggleCurrentPlayPause()
 
+  fun pauseCurrent()
+
   fun seekCurrentToRatio(ratio: Float)
 
   fun changeSpeed(speed: Float)

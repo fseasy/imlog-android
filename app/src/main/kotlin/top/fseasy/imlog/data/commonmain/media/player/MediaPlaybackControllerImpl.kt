@@ -151,6 +151,18 @@ internal constructor(
     holder.changeSpeed(newSpeed)
   }
 
+  private fun cancelPendingLoad() {
+    loadTrackJob?.cancel()
+    loadTrackJob = null
+    pendingTargetId = null
+  }
+
+  override fun pauseIfActive(target: MediaPlaybackTarget) {
+    // 加载中的目标和正在播放的目标可能不同，分别判断，保留已播放位置。
+    if (pendingTargetId == target.playbackId) cancelPendingLoad()
+    if (playbackState.value.playingId == target.playbackId) holder.pauseCurrent()
+  }
+
   override fun stopIfActive(target: MediaPlaybackTarget) {
     val targetId = target.playbackId
     if (playbackState.value.playingId == targetId || pendingTargetId == targetId) {
@@ -159,9 +171,7 @@ internal constructor(
   }
 
   override fun stopAndReset() {
-    loadTrackJob?.cancel()
-    loadTrackJob = null
-    pendingTargetId = null
+    cancelPendingLoad()
 
     holder.stopAndReset() // 必须先停掉 ExoPlayer 释放文件句柄
     currentSource?.release()
@@ -169,9 +179,7 @@ internal constructor(
   }
 
   override fun close() {
-    loadTrackJob?.cancel()
-    loadTrackJob = null
-    pendingTargetId = null
+    cancelPendingLoad()
 
     holder.close() // 先 stop + release ExoPlayer
     scope.cancel() // 统一销毁共用 scope

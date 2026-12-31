@@ -30,6 +30,8 @@ interface MediaPlaybackController : AutoCloseable {
 
   fun cyclePlaybackSpeed(triggerTarget: MediaPlaybackTarget)
 
+  fun pauseIfActive(target: MediaPlaybackTarget)
+
   fun stopIfActive(target: MediaPlaybackTarget) // 草稿发送、重录或删除时调用很顺手
 
   fun stopAndReset()

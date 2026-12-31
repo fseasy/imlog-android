@@ -7,6 +7,8 @@
 | 前置 | [ADR-05 转写持久化](NO.05-message-caption-asr-storage.md) · [ADR-06 消息交互](NO.06-message-actions-and-editing.md) |
 | 当前范围 | 记录设计依据、待验证假设和验收场景。本轮不接服务、不新增任务表、不实现流式状态 |
 
+整文件转写的首个接入方案见 [ADR-09 硅基流动 BYOK 转写](NO.09-siliconflow-byok-transcription.md)。本文继续讨论实时识别的中间结果。
+
 ## 1. 现有能力和限制
 
 现有 [MessageRepositoryImpl](../../app/src/main/kotlin/top/fseasy/imlog/data/commonmain/repository/MessageRepositoryImpl.kt) 按 MessageId 提供 observeTranscript、saveTranscript 和 deleteTranscript。[查询](../../app/src/main/sqldelight/top/fseasy/imlog/sqldelight/MessageNote.sq) 关联 messages 排除逻辑删除。SQLDelight 对 messages 和 message_asr_transcripts 注册表级监听。详情在收集期间可以收到提交后的新结果，重新订阅会查询当前值。查询失效只意味着需要重读，不能用来还原识别事件序列。其他消息的更新也可能触发重读。

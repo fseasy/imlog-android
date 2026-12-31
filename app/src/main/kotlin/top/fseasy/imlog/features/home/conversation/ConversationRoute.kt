@@ -184,7 +184,7 @@ fun ConversationRoute(
     OverlayLayout(
         activeItem = target?.takeIf { it.destination.fullScreen },
         itemKey = { m -> toOverlayItemKey(m.id) },
-        onDismissFinished = { target?.let(session::close) },
+        onDismissFinished = { target?.let(viewModel::closeMessage) },
         content = {
           ConversationContent(
               topicId = topicId,
@@ -224,7 +224,7 @@ fun ConversationRoute(
       }
     }
     if (target != null && !target.destination.fullScreen) {
-      val close = { session.close(target) }
+      val close = { viewModel.closeMessage(target) }
       MessageDetailRoute(session, target, close) { detail ->
         VoiceDetailBottomSheet(detail, playbackBridge, close, session.transcriptState(detail.id))
       }

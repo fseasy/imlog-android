@@ -157,14 +157,21 @@ internal fun OverlayLayoutScope.VideoFullScreenPlayer(
         modifier = Modifier.fillMaxSize(),
     ) {
       // 一个会话共享播放器。尚未切到目标视频时不能显示上一条视频的画面。
-      if (playbackState.isThisMediaActive(target.playbackId) && playbackState.status != PlayerStatus.Error) {
+      val attached = playbackState.isThisMediaActive(target.playbackId) &&
+          playbackState.status != PlayerStatus.Error
+      // 首帧属于本次挂载的 Surface。暂停和拖动进度时保留画面，重新挂载后再等首帧。
+      val firstFrame = remember(id, attached) { mutableStateOf(false) }
+      if (attached) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
           MediaVideoSurface(
               surfaceSource = videoSurfaceSource,
+              mediaId = target.playbackId,
+              onFirstFrame = { firstFrame.value = true },
               modifier = if (aspectRatio == null) Modifier.fillMaxSize() else Modifier.aspectRatio(aspectRatio),
           )
         }
-      } else {
+      }
+      if (!firstFrame.value) {
         val context = LocalContext.current
         val poster = remember(context, id, thumbnail) {
           ImageRequest.Builder(context).data(thumbnail)

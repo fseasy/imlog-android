@@ -66,6 +66,11 @@ class ExoPlayerStateHolder(
 
   private var progressJob: Job? = null
 
+  override fun pauseCurrent() {
+    // 缓冲阶段 isPlaying 也为 false，仍需取消就绪后的自动起播。
+    if (playerLazy.isInitialized()) exoPlayer.pause()
+  }
+
   override fun toggleCurrentPlayPause() {
     if (!playerLazy.isInitialized()) return
     if (exoPlayer.isPlaying) {

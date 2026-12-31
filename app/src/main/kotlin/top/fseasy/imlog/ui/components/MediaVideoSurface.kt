@@ -2,6 +2,10 @@ package top.fseasy.imlog.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.media3.common.Player
 import androidx.compose.ui.Modifier
 import androidx.media3.ui.compose.PlayerSurface
 import top.fseasy.imlog.data.media.player.AndroidVideoSurfaceSource
@@ -18,10 +22,22 @@ import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
 @Composable
 fun MediaVideoSurface(
     surfaceSource: VideoSurfaceSource,
+    mediaId: String,
+    onFirstFrame: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val player = (surfaceSource as? AndroidVideoSurfaceSource)?.playerProvider?.invoke()
   if (player != null) {
+    val notifyFirstFrame by rememberUpdatedState(onFirstFrame)
+    DisposableEffect(player, mediaId) {
+      val listener = object : Player.Listener {
+        override fun onRenderedFirstFrame() {
+          if (player.currentMediaItem?.mediaId == mediaId) notifyFirstFrame()
+        }
+      }
+      player.addListener(listener)
+      onDispose { player.removeListener(listener) }
+    }
     PlayerSurface(player = player, modifier = modifier)
   } else {
     Box(modifier)

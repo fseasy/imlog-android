@@ -178,6 +178,14 @@ constructor(
   fun getMediaCachedPlayPosition(target: MediaPlaybackTarget): Duration =
       mediaPlaybackController.getCachedPlayPosition(target)
 
+  fun closeMessage(target: MessagePresentation) {
+    if (messages.target !== target) return
+    if (target.destination == Destination.Playback || target.destination == Destination.Video) {
+      mediaPlaybackController.pauseIfActive(MediaPlaybackTarget.fromMessageId(target.id))
+    }
+    messages.close(target)
+  }
+
   fun toggleMediaPlay(target: MediaPlaybackTarget) {
     mediaPlaybackController.togglePlayPause(target)
   }
