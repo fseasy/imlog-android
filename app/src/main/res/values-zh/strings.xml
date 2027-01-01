@@ -190,8 +190,8 @@
     <string name="discard_edits">放弃未保存的修改？</string>
     <string name="discard_changes">放弃修改</string>
     <string name="keep_editing">继续编辑</string>
-    <string name="reader_blocks">长文可分段选择</string>
-    <string name="select_block">选中本段</string>
+    <string name="reader_selection_limit">已达到本次选择的范围上限</string>
+    <string name="reader_select_hint">长按文字开始选择</string>
     <string name="copy_selection">复制选中</string>
     <string name="video_play_failed">播放失败，点击播放重试。</string>
     <string name="term_select_text">选择文本</string>

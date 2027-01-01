@@ -352,8 +352,8 @@
     <string name="discard_edits">Discard unsaved changes?</string>
     <string name="discard_changes">Discard</string>
     <string name="keep_editing">Keep editing</string>
-    <string name="reader_blocks">Long text can be selected one section at a time.</string>
-    <string name="select_block">Select section</string>
+    <string name="reader_selection_limit">Selection limit reached</string>
+    <string name="reader_select_hint">Touch and hold text to select it</string>
     <string name="copy_selection">Copy selection</string>
     <string name="video_play_failed">Playback failed. Press play to retry.</string>
 </resources>
