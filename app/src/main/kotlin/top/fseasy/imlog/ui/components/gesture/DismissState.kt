@@ -50,7 +50,7 @@ class DismissState : TransformHandoverLayer {
         when (activeSource) {
           DismissSource.SwipeDown -> {
             val h = containerSize.height.takeIf { it > 0 } ?: return 1f
-            (1f - (abs(swipeOffset.y) / h * 0.4f)).coerceIn(0.65f, 1f)
+            (1f - (abs(swipeOffset.y) / h * 0.8f)).coerceIn(0.55f, 1f)
           }
 
           DismissSource.PredictiveBack -> {
@@ -65,7 +65,7 @@ class DismissState : TransformHandoverLayer {
         when (activeSource) {
           DismissSource.SwipeDown -> {
             val h = containerSize.height.takeIf { it > 0 } ?: return 1f
-            (1f - (abs(swipeOffset.y) / (h * 0.45f))).coerceIn(0f, 1f)
+            (1f - (abs(swipeOffset.y) / (h * 0.6f))).coerceIn(0f, 1f)
           }
 
           DismissSource.PredictiveBack -> {
@@ -83,13 +83,13 @@ class DismissState : TransformHandoverLayer {
 
   fun updateSwipeDrag(drag: Offset) {
     if (activeSource != DismissSource.SwipeDown) return
-    val newY = (swipeOffset.y + drag.y * 0.75f).coerceAtLeast(0f)
-    val newX = swipeOffset.x + drag.x * 0.75f
+    val newY = (swipeOffset.y + drag.y).coerceAtLeast(0f)
+    val newX = swipeOffset.x + drag.x
     swipeOffset = Offset(newX, newY)
   }
 
   suspend fun settleSwipe(animateDismiss: Boolean, onDismissRequest: () -> Unit) {
-    val threshold = containerSize.height * 0.15f
+    val threshold = containerSize.height * 0.2f
     if (swipeOffset.y > threshold) {
       if (animateDismiss) {
         swipeAnimatable.snapTo(swipeOffset)

@@ -82,8 +82,7 @@ class OverlaySceneState(
   //   But because the transition content layer is on the top of the timeline top-bar, so it can't
   //   keep the mask attributes without the clip.
   //   And the clip rect is also very simple: just equal to the original shown part of the target.
-  // NOTE: if there is no corner radius of the content, we can just keep the clip rect, the
-  // [animatedRect] only works for the condition that draws the clipped corners properly.
+  // animatedRect 决定媒体居中裁剪的容器，animatedClipRect 只限制视口可见范围。
   val animatedClipRect = Animatable(initialTarget?.clipBounds ?: fitRect, RectVectorConverter)
   val bgAlpha = Animatable(0f)
   val cornerRadius = Animatable(initialTarget?.cornerRadius ?: 0f)

@@ -83,7 +83,7 @@ private class OverlayContentGeometryTransitionNode(
           right = clip.right,
           bottom = clip.bottom,
       ) {
-        // 2. 内层缩略图原本的圆角裁剪
+        // 内容可能超出动画容器，圆角归零后也要裁剪。
         if (radius > 0f) {
           roundPath.rewind()
           roundPath.addRoundRect(
@@ -96,7 +96,9 @@ private class OverlayContentGeometryTransitionNode(
             this@draw.drawTransformedContent(fitRect, currentBounds)
           }
         } else {
-          this@draw.drawTransformedContent(fitRect, currentBounds)
+          clipRect(currentBounds.left, currentBounds.top, currentBounds.right, currentBounds.bottom) {
+            this@draw.drawTransformedContent(fitRect, currentBounds)
+          }
         }
       }
     } else {
@@ -105,26 +107,18 @@ private class OverlayContentGeometryTransitionNode(
     }
   }
 
-  /** 🌟 几何变换：直接使用 Canvas 硬件加速矩阵将全屏内容等比映射到 currentBounds 替代原有的 graphicsLayer，零层级嵌套，逻辑内聚！ */
+  /** 与时间线的居中 Crop 一致。全屏时容器等于 fitRect，缩放自然回到 1。 */
   private fun ContentDrawScope.drawTransformedContent(fitRect: Rect, currentBounds: Rect) {
-    if (fitRect.width > 0f && fitRect.height > 0f) {
-      withTransform({
-        // 平移到目标位置中心
-        translate(
-            left = currentBounds.center.x - fitRect.center.x,
-            top = currentBounds.center.y - fitRect.center.y,
-        )
-        // 严格等比缩放
-        scale(
-            scaleX = currentBounds.width / fitRect.width,
-            scaleY = currentBounds.height / fitRect.height,
-            pivot = fitRect.center,
-        )
-      }) {
-        this@drawTransformedContent.drawContent()
-      }
-    } else {
-      drawContent()
+    if (fitRect.isEmpty || currentBounds.isEmpty) return
+    val cropScale = maxOf(currentBounds.width / fitRect.width, currentBounds.height / fitRect.height)
+    withTransform({
+      translate(
+          left = currentBounds.center.x - fitRect.center.x,
+          top = currentBounds.center.y - fitRect.center.y,
+      )
+      scale(cropScale, cropScale, pivot = fitRect.center)
+    }) {
+      this@drawTransformedContent.drawContent()
     }
   }
 }

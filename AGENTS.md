@@ -26,6 +26,8 @@
 # 提交与同步
 
 用户说“提交”时，默认在同一次任务中完成本地提交、推送当前分支并同步相关 GitHub Issue，除非用户明确限定范围。
+本仓库的远端 Git 操作（包括拉取、推送和核对远端提交）一律显式使用 HTTPS 地址 `https://github.com/fseasy/imlog-android.git`，即使 `origin` 指向 SSH 也不尝试 SSH 公钥认证。
+使用已登录的 GitHub CLI 认证，仅对当前命令指定 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential'`。不得修改远端地址或本地、全局 Git 配置。HTTPS 认证失败时报告原因，不回退到 SSH。
 推送后核对远端提交，按实际进度更新相关条目并附提交链接，回读确认状态。若有步骤失败，说明尚未完成的部分。
 
 # 代码审查
