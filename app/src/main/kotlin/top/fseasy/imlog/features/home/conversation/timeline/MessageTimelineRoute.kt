@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -61,8 +60,7 @@ fun MessageTimelineRoute(
     topicId: TopicId,
     userId: UserId,
     composerPadding: PaddingValues,
-    onTapEmptyArea: () -> Unit,
-    onDragList: () -> Unit,
+    onUnhandledTap: () -> Unit,
     onAction: (MessageAction) -> Unit,
     pauseAutoFollow: Boolean,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
@@ -82,8 +80,7 @@ fun MessageTimelineRoute(
       pagedItems = lazyPagingMessages,
       topicKey = topicId.value,
       composerPadding = composerPadding,
-      onTapEmptyArea = onTapEmptyArea,
-      onDragList = onDragList,
+      onUnhandledTap = onUnhandledTap,
       mediaPlaybackUiBridge = mediaPlaybackUiBridge,
       onAction = onAction,
       pauseAutoFollow = pauseAutoFollow,
@@ -97,8 +94,7 @@ fun MessageTimelineRoute(
 fun TimelineContent(
     pagedItems: LazyPagingItems<TimelineItemUiModel>,
     composerPadding: PaddingValues,
-    onTapEmptyArea: () -> Unit,
-    onDragList: () -> Unit,
+    onUnhandledTap: () -> Unit,
     mediaPlaybackUiBridge: MediaPlaybackUiBridge,
     onAction: (MessageAction) -> Unit,
     pauseAutoFollow: Boolean,
@@ -111,15 +107,7 @@ fun TimelineContent(
   val paused by rememberUpdatedState(pauseAutoFollow)
   val coroutineScope = rememberCoroutineScope()
 
-  val currentOnTapEmptyArea by rememberUpdatedState(onTapEmptyArea)
-  val currentOnDragList by rememberUpdatedState(onDragList)
-  LaunchedEffect(messageListState) {
-    messageListState.interactionSource.interactions.collect { interaction ->
-      if (interaction is DragInteraction.Start) {
-        currentOnDragList()
-      }
-    }
-  }
+  val currentOnUnhandledTap by rememberUpdatedState(onUnhandledTap)
 
   var lastSeenMessageKey by rememberSaveable(topicKey) { mutableStateOf<String?>(null) }
 
@@ -174,7 +162,7 @@ fun TimelineContent(
           modifier
               .fillMaxSize()
               .pointerInput(Unit) {
-                detectTapGestures(onTap = { currentOnTapEmptyArea() }, onLongPress = {})
+                detectTapGestures(onTap = { currentOnUnhandledTap() }, onLongPress = {})
               }
               .overlayRegisterViewport(),
   ) {

@@ -11,7 +11,7 @@
 
 ```text
   [ ConversationRoute ]               宿主路由：消费一次性 UiEvent（震动/Toast/退栈），同步列表底部高度
-           ▲  UiEvent                        │  onTapEmptyArea / onBaseHeightPxChanged
+           ▲  UiEvent                        │  onUnhandledTap / onBaseHeightPxChanged
            │                                 ▼
   [ SimpleComposer (simplestyle) ]    纯 UI 与手势层：三段式/输入态/附件浮层/Quote/全屏按住说话 Overlay
            ▲  DockUiState + 高频 Provider    │  ComposerAction / Focus / HoldGesture
