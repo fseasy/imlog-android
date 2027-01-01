@@ -24,6 +24,7 @@
     <string name="term_close">关闭</string>
     <string name="btn_continue">继续</string>
     <string name="internal_error_head">内部错误</string>
+    <string name="term_media_replay">重播</string>
     <string name="btn_retry">重试</string>
     <string name="signinup_signin_intro_line1">大航海时代，水手抛下原木，标记航程与未知</string>
     <string name="signinup_signin_intro_line2">数字时代，你发出一条消息，标记此刻与世界</string>

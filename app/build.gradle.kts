@@ -160,6 +160,9 @@ dependencies {
   implementation(libs.image.cropper.krop)
   debugImplementation(libs.androidx.compose.ui.tooling)
   // Test parts
+  androidTestImplementation(platform(libs.androidx.compose.bom))
+  androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+  debugImplementation(libs.androidx.compose.ui.test.manifest)
   testImplementation(libs.sqldelight.sqlite.driver)
   testImplementation(kotlin("test"))
 }

@@ -73,14 +73,9 @@ fun TimelineMessageItem(
   val openVoice = { onAction(MessagePresentation(id, Destination.Playback)) }
   val resources = LocalResources.current
   val rowClick: (() -> Unit)? =
-      when (content) {
-        is MessageContent.Image -> ({ onAction(MessagePresentation(id, Destination.Image)) })
-        is MessageContent.Video -> ({ onAction(MessagePresentation(id, Destination.Video)) })
-        is MessageContent.GenericFile -> ({
-          onAction(MessageAction.OpenFile(id, content.fileLabel(resources), content.mimeType))
-        })
-        else -> null
-      }
+      if (content is MessageContent.GenericFile) {
+        { onAction(MessageAction.OpenFile(id, content.fileLabel(resources), content.mimeType)) }
+      } else null
 
   // 整行处理长按，组间空白在它的外面。自己记录无外框，他人/AI 才带轻量区分底色。
   val sender = messageItem.sender
@@ -96,7 +91,10 @@ fun TimelineMessageItem(
       modifier =
           modifier
               .fillMaxWidth()
-              .contextMenuClickable(onClick = rowClick, onLongClickWithPosition = onShowContextMenu)
+              .contextMenuClickable(
+                  onClick = rowClick,
+                  onLongClickWithPosition = onShowContextMenu,
+              )
               .padding(horizontal = TimelineDefaults.PAGE_INSET_DP.dp)
               .then(chrome),
       verticalArrangement = Arrangement.spacedBy(TimelineDefaults.BLOCK_GAP_DP.dp),
@@ -116,8 +114,16 @@ fun TimelineMessageItem(
     Column(verticalArrangement = Arrangement.spacedBy(TimelineDefaults.RELATED_TEXT_GAP_DP.dp)) {
       when (content) {
         is MessageContent.Text -> TextMessageContent(content.text) { onAction(MessagePresentation(id, Destination.Reader)) }
-        is MessageContent.Image -> ImageMessageContent(id, content)
-        is MessageContent.Video -> VideoMessageContent(id, content)
+        is MessageContent.Image -> ImageMessageContent(
+            id, content, Modifier.thumbnailClick(stringResource(R.string.term_image)) {
+              onAction(MessagePresentation(id, Destination.Image))
+            },
+        )
+        is MessageContent.Video -> VideoMessageContent(
+            id, content, Modifier.thumbnailClick(stringResource(R.string.term_video)) {
+              onAction(MessagePresentation(id, Destination.Video))
+            },
+        )
         is MessageContent.GenericFile -> GenericFileMessageContent(content)
         // Video 也是 Playable，必须先匹配视频，避免它进入音频播放器。
         is MessageContent.Playable -> {

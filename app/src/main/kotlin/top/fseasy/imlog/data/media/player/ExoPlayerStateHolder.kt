@@ -5,8 +5,6 @@ import androidx.annotation.MainThread
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -71,18 +69,10 @@ class ExoPlayerStateHolder(
     if (playerLazy.isInitialized()) exoPlayer.pause()
   }
 
-  override fun toggleCurrentPlayPause() {
+  override fun playCurrent() {
     if (!playerLazy.isInitialized()) return
-    if (exoPlayer.isPlaying) {
-      exoPlayer.pause()
-    } else {
-      // 解码失败后 ExoPlayer 回到 IDLE，单独 play() 不会重新加载。
-      if (exoPlayer.playerError != null) exoPlayer.prepare()
-      if (exoPlayer.playbackState == Player.STATE_ENDED) {
-        exoPlayer.seekTo(0)
-      }
-      exoPlayer.play()
-    }
+    if (exoPlayer.playbackState == Player.STATE_ENDED) exoPlayer.seekTo(0)
+    exoPlayer.play()
   }
 
   override fun seekCurrentToRatio(ratio: Float) {
@@ -90,20 +80,14 @@ class ExoPlayerStateHolder(
     val totalDuration = _playbackState.value.totalDuration?.takeIf { it.isPositive() } ?: return
 
     val targetPosition = (totalDuration.inWholeMilliseconds * ratio.coerceIn(0f, 1f)).toLong()
-    val wasEnded = exoPlayer.playbackState == Player.STATE_ENDED
+    if (exoPlayer.playbackState == Player.STATE_ENDED) exoPlayer.pause()
     exoPlayer.seekTo(targetPosition)
     _playPositionState.value = targetPosition.milliseconds
-    if (wasEnded) {
-      exoPlayer.play()
-    }
   }
 
   override fun playNewTrack(input: PlayerMediaInput, initialPositionMs: Long) {
     val currentSpeed = _playbackState.value.speed
     val startPositionMs = initialPositionMs.coerceAtLeast(0L)
-
-    exoPlayer.stop()
-    exoPlayer.clearMediaItems()
 
     val mediaItem =
         MediaItem.Builder()
@@ -123,8 +107,8 @@ class ExoPlayerStateHolder(
     _playPositionState.value = startPositionMs.milliseconds
 
     exoPlayer.setPlaybackSpeed(currentSpeed)
+    exoPlayer.playWhenReady = true
     exoPlayer.prepare()
-    exoPlayer.play()
   }
 
   override fun changeSpeed(speed: Float) {
@@ -135,18 +119,23 @@ class ExoPlayerStateHolder(
     }
   }
 
-  override fun stopAndReset() {
+  private fun detachTrack() {
+    val state = playbackState.value
+    if (exoPlayer.currentMediaItem != null) onPlayingStopped(state, getExoPlayerCurrentPosition())
+    exoPlayer.pause()
+    exoPlayer.stop()
+    exoPlayer.clearMediaItems()
+  }
+
+  override fun reset(next: MediaPlaybackState) {
     stopUpdatePlayPosition()
-    if (playerLazy.isInitialized()) {
-      exoPlayer.stop()
-      exoPlayer.clearMediaItems()
-    }
-    _playbackState.update { MediaPlaybackState() }
+    if (playerLazy.isInitialized()) detachTrack()
+    _playbackState.update { next.copy(speed = it.speed) }
     _playPositionState.update { 0.milliseconds }
   }
 
   override fun close() {
-    stopAndReset()
+    reset()
     if (playerLazy.isInitialized()) {
       exoPlayer.release()
     }
@@ -181,51 +170,33 @@ class ExoPlayerStateHolder(
         .build()
   }
 
-  /** All the PlaybackState updating will be limited to the listener! */
   private fun attachPlayerListener(player: ExoPlayer) {
     player.addListener(
         object : Player.Listener {
-
-          override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            // update all the states except the playback speed
-            getInputFromMediaItemTag(mediaItem)?.let { item ->
-              // Keep the speed, then reset state to another
-              _playbackState.update {
-                it.copy(
-                    playingId = item.id,
-                    status = getCurrentExoPlayerPlaybackStatus(),
-                    totalDuration = item.fileDuration,
-                    error = null,
-                )
-              }
+          // 同一批事件只读取一次最终快照。加载期间没有 MediaItem，由控制器决定目标。
+          override fun onEvents(player: Player, events: Player.Events) {
+            val item = getInputFromMediaItemTag(player.currentMediaItem) ?: return
+            val status = when {
+              player.playerError != null -> PlayerStatus.Error
+              player.playbackState == Player.STATE_ENDED -> PlayerStatus.Ended
+              player.playbackState == Player.STATE_READY -> PlayerStatus.Ready
+              else -> PlayerStatus.Buffering
             }
+            _playbackState.value = MediaPlaybackState(
+                playingId = item.id,
+                status = status,
+                totalDuration = player.duration.takeIf { it > 0L }?.milliseconds ?: item.fileDuration,
+                speed = player.playbackParameters.speed,
+                wantsPlayback = player.playWhenReady &&
+                    status != PlayerStatus.Ended && status != PlayerStatus.Error,
+            )
           }
 
           override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying) {
-              _playbackState.update { it.copy(status = PlayerStatus.Playing) }
-              startUpdatePlayPosition()
-            } else {
-              _playbackState.update { it.copy(status = getCurrentExoPlayerPlaybackStatus()) }
+            if (isPlaying) startUpdatePlayPosition()
+            else {
               stopUpdatePlayPosition()
-              val currentPosition = getExoPlayerCurrentPosition()
-              _playPositionState.update { currentPosition }
-              onPlayingStopped(_playbackState.value, currentPosition)
-            }
-          }
-
-          override fun onPlaybackStateChanged(state: Int) {
-            val status = getCurrentExoPlayerPlaybackStatus()
-            when (state) {
-              Player.STATE_READY -> {
-                val duration = exoPlayer.duration.takeIf { it > 0L }?.milliseconds
-                _playbackState.update {
-                  it.copy(status = status, totalDuration = duration ?: it.totalDuration, error = null)
-                }
-              }
-              else -> {
-                _playbackState.update { it.copy(status = status) }
-              }
+              _playPositionState.value = getExoPlayerCurrentPosition()
             }
           }
 
@@ -240,21 +211,6 @@ class ExoPlayerStateHolder(
             ) {
               _playPositionState.value = newPosition.positionMs.coerceAtLeast(0L).milliseconds
             }
-          }
-
-          override fun onPlayerError(error: PlaybackException) {
-            stopUpdatePlayPosition()
-            _playbackState.update {
-              it.copy(
-                  status = PlayerStatus.Error,
-                  error = error.localizedMessage ?: "Playback Error",
-              )
-            }
-          }
-
-          override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-            val speed = playbackParameters.speed
-            _playbackState.update { it.copy(speed = speed) }
           }
         },
     )
@@ -273,18 +229,6 @@ class ExoPlayerStateHolder(
   private fun stopUpdatePlayPosition() {
     progressJob?.cancel()
     progressJob = null
-  }
-
-  private fun getCurrentExoPlayerPlaybackStatus(): PlayerStatus {
-    return when {
-      exoPlayer.playerError != null -> PlayerStatus.Error
-      // play clicked (playWhenReady=true)，while ExoPlayer is still in STATE_BUFFERING
-      exoPlayer.playbackState == Player.STATE_BUFFERING && exoPlayer.playWhenReady ->
-          PlayerStatus.Buffering
-      exoPlayer.isPlaying -> PlayerStatus.Playing
-      exoPlayer.playbackState == Player.STATE_READY -> PlayerStatus.Paused
-      else -> PlayerStatus.Idle
-    }
   }
 
   private fun getInputFromMediaItemTag(mediaItem: MediaItem?): PlayerMediaInput? =

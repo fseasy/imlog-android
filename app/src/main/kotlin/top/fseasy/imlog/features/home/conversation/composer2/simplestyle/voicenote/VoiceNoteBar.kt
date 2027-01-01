@@ -124,6 +124,9 @@ fun VoiceNoteBar(
               waveform = pausedState.waveform,
               tintColor = colorScheme.primary,
               onSeek = { ratio -> onAction(VoiceNoteAction.SeekPreview(ratio)) },
+              interactive = pausedState.isPlayerActive && pausedState.totalDuration.isFinite() &&
+                  pausedState.totalDuration.inWholeMilliseconds > 0,
+              gestureKey = pausedState.playbackId,
               stretchToFit = true,
               modifier = Modifier.weight(1f).height(28.dp),
           )
@@ -204,6 +207,7 @@ private fun VoiceNoteBarPreview() {
                 VoiceNoteUiState.Paused(
                     waveform = sampleWaveform,
                     totalDuration = 12.seconds,
+                    playbackId = "preview",
                     isPlayingPreview = false,
                     isPlayerActive = true,
                     cachedPosition = Duration.ZERO,

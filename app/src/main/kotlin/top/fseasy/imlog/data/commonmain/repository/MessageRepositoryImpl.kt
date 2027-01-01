@@ -203,10 +203,9 @@ class MessageRepositoryImpl(
     val entity =
         database.messageQueries.getAttachmentPlaybackMeta(messageId).executeAsOneOrNull()
             ?: return@read null
-    val validDuration = entity.duration ?: return@read null
     val metadata =
         AttachmentPlaybackMeta(
-            duration = validDuration,
+            duration = entity.duration,
             mimeType = entity.mime_type,
         )
     val pathSnapshot =

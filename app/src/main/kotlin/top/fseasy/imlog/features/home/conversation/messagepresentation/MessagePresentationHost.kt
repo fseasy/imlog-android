@@ -22,11 +22,14 @@ import top.fseasy.imlog.ui.components.overlaylayout.OverlayScene
 internal fun MessagePresentationHost(
     session: MessageSession,
     playbackBridge: MediaPlaybackUiBridge,
-    onClose: (MessagePresentation) -> Unit,
+    onDismissStarted: (MessagePresentation) -> Unit,
     onAction: (MessageAction) -> Unit,
 ) {
   val target = session.target ?: return
-  val close = { onClose(target) }
+  val close = {
+    onDismissStarted(target)
+    session.close(target)
+  }
   key(target.id.value, target.destination.name) {
     when {
       target.destination.fullScreen -> {
@@ -35,9 +38,11 @@ internal fun MessagePresentationHost(
         OverlayScene(
             item = target,
             itemKey = toOverlayItemKey(target.id),
+            // 确认退出时暂停播放，保留当前视频帧直到动画结束。
+            onDismissStarted = { onDismissStarted(target) },
             onDismissFinished = {
               if (session.target === target) {
-                close()
+                session.close(target)
                 afterDismiss?.let(onAction)
               }
             },

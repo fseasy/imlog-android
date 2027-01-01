@@ -93,7 +93,7 @@ class SimpleComposerUiStateHolder(
       is VoiceComposerMode.Draft -> {
         val target = buildDraftPlaybackTarget(voiceMode.draft)
         val isActive = playbackState.isThisMediaActive(target.playbackId)
-        val isPlaying = playbackState.isThisMediaPlaying(target.playbackId)
+        val isPlaying = playbackState.hasPlayIntent(target.playbackId)
         val totalDuration =
             playbackState.totalDuration?.takeIf { isActive && it.isPositive() }
                 ?: voiceMode.draft.detail.duration
@@ -101,6 +101,7 @@ class SimpleComposerUiStateHolder(
             VoiceNoteUiState.Paused(
                 waveform = voiceMode.draft.detail.waveform,
                 totalDuration = totalDuration,
+                playbackId = target.playbackId,
                 isPlayingPreview = isPlaying,
                 isPlayerActive = isActive,
                 cachedPosition =
@@ -149,6 +150,7 @@ class SimpleComposerUiStateHolder(
       }
       VoiceNoteAction.ResumeRecording -> {
         currentDraftTargetOrNull()?.let(mediaPlaybackController::stopIfActive)
+        mediaPlaybackController.pauseAll()
         _voiceComposer.onResumeLocked()
       }
       VoiceNoteAction.Send -> {
@@ -166,7 +168,13 @@ class SimpleComposerUiStateHolder(
     }
   }
 
+  fun startHoldingVoice() {
+    mediaPlaybackController.pauseAll()
+    _voiceComposer.onStartHolding()
+  }
+
   fun startDirectVoiceNote() {
+    mediaPlaybackController.pauseAll()
     prefs.update { it.copy(activePanel = ActivePanel.NONE) }
     _voiceComposer.onStartDirectLock()
   }

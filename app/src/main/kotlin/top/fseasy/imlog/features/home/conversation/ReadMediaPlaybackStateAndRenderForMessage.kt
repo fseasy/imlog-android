@@ -31,17 +31,10 @@ fun ReadMediaPlaybackStateAndRenderForMessage(
 
   val activePlaybackState = mediaPlaybackUiBridge.activePlaybackState()
   val isActive = activePlaybackState.isThisMediaActive(playTarget.playbackId)
-  // no need to remember as it's cheap
   val currentPlaybackState =
-      if (isActive) {
-        activePlaybackState
-      } else {
-        // 1. add a remember to skip recomposition strongly (though it  also can skip even without
-        // the remember)
-        // 2. only set the [totalDuration]. the other attributes, especially speed, won't need in
-        // UI. if we set it here, will introduce unnecessary recomposition.
-        remember(totalDuration) { MediaPlaybackState(totalDuration = totalDuration) }
-      }
+      if (activePlaybackState.playingId == playTarget.playbackId) {
+        activePlaybackState.copy(totalDuration = activePlaybackState.totalDuration ?: totalDuration)
+      } else MediaPlaybackState(totalDuration = totalDuration)
   val playPositionProvider: () -> Duration =
       remember(playTarget, mediaPlaybackUiBridge, isActive) {
         if (isActive) mediaPlaybackUiBridge.activePlayPositionProvider

@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -39,10 +38,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +54,7 @@ import top.fseasy.imlog.domain.model.message.LoadedDisplayName
 import top.fseasy.imlog.domain.model.message.MessageDetail
 import top.fseasy.imlog.domain.model.message.MessageType
 import top.fseasy.imlog.features.home.conversation.MediaPlaybackUiBridge
+import top.fseasy.imlog.features.home.conversation.PlaybackActionIcon
 import top.fseasy.imlog.features.home.conversation.ReadMediaPlaybackStateAndRenderForMessage
 import top.fseasy.imlog.features.home.conversation.messagepresentation.TranscriptState
 import top.fseasy.imlog.features.home.conversation.messagepresentation.components.TranscriptSection
@@ -131,33 +129,25 @@ internal fun PlaybackDetailBottomSheet(
         messageId = message.id,
         totalDuration = message.duration,
     ) { playTarget, playbackState, playPositionProvider ->
+      val canSeek = playbackState.canSeek(playTarget.playbackId)
       val isActive = playbackState.isThisMediaActive(playTarget.playbackId)
-      val isPlaying = playbackState.isThisMediaPlaying(playTarget.playbackId)
       val effectiveTotalDuration =
           playbackState.totalDuration?.takeIf { isActive && it.isPositive() } ?: message.duration
 
       val seekToPosition: (Duration) -> Unit = { target ->
         val totalMs = effectiveTotalDuration?.inWholeMilliseconds ?: 0L
-        if (totalMs > 0L) {
+        if (canSeek && totalMs > 0L) {
           val ratio = (target.inWholeMilliseconds.toFloat() / totalMs).coerceIn(0f, 1f)
           mediaPlaybackUiBridge.onSeek(playTarget, ratio)
         }
       }
 
       val seekByDelta: (Duration) -> Unit = { delta ->
-        val totalMs = effectiveTotalDuration?.inWholeMilliseconds ?: 0L
-        if (totalMs > 0L) {
-          val targetMs =
-              (playPositionProvider().inWholeMilliseconds + delta.inWholeMilliseconds).coerceIn(
-                  0L,
-                  totalMs,
-              )
-          mediaPlaybackUiBridge.onSeek(playTarget, targetMs.toFloat() / totalMs)
-        }
+        seekToPosition(playPositionProvider() + delta)
       }
 
       TranscriptSection(
-          transcript, seekToPosition,
+          transcript, seekToPosition, seekEnabled = canSeek,
           modifier =
               Modifier.fillMaxWidth()
                   .navigationBarsPadding()
@@ -230,7 +220,8 @@ internal fun PlaybackDetailBottomSheet(
               waveform = message.waveform,
               tintColor = MaterialTheme.colorScheme.primary,
               onSeek = { ratio -> mediaPlaybackUiBridge.onSeek(playTarget, ratio) },
-              interactive = true,
+              interactive = canSeek,
+              gestureKey = playTarget.playbackId,
               stretchToFit = true,
               barWidth = BAR_WIDTH_DP.dp,
               barGap = WAVE_BAR_GAP_DP.dp,
@@ -266,6 +257,7 @@ internal fun PlaybackDetailBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(CONTROL_BUTTON_GAP_DP.dp),
             ) {
               SeekStepButton(
+                  enabled = canSeek,
                   isForward = false,
                   contentDescription = stringResource(R.string.term_media_rewind_10s),
                   onClick = { seekByDelta((-SEEK_SECONDS).seconds) },
@@ -281,23 +273,16 @@ internal fun PlaybackDetailBottomSheet(
                           },
                   contentAlignment = Alignment.Center,
               ) {
-                Icon(
-                    imageVector =
-                        if (isPlaying) {
-                          ImageVector.vectorResource(R.drawable.icon_pause_rounded_nonfill_48)
-                        } else {
-                          Icons.Default.PlayArrow
-                        },
-                    contentDescription =
-                        stringResource(
-                            if (isPlaying) R.string.term_media_pause else R.string.term_media_play,
-                        ),
+                PlaybackActionIcon(
+                    state = playbackState,
+                    playbackId = playTarget.playbackId,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(ICON_SIZE_DP.dp),
                 )
               }
 
               SeekStepButton(
+                  enabled = canSeek,
                   isForward = true,
                   contentDescription = stringResource(R.string.term_media_forward_10s),
                   onClick = { seekByDelta(SEEK_SECONDS.seconds) },
@@ -341,14 +326,14 @@ internal fun PlaybackDetailBottomSheet(
 }
 
 @Composable
-private fun SeekStepButton(isForward: Boolean, contentDescription: String, onClick: () -> Unit) {
-  val iconColor = MaterialTheme.colorScheme.onSurfaceVariant
+private fun SeekStepButton(enabled: Boolean, isForward: Boolean, contentDescription: String, onClick: () -> Unit) {
+  val iconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f)
   Box(
       modifier =
           Modifier.size(TimelineDefaults.TOUCH_SIZE_DP.dp)
               .clip(CircleShape)
               .semantics { this.contentDescription = contentDescription }
-              .clickable(role = Role.Button, onClick = onClick),
+              .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
       contentAlignment = Alignment.Center,
   ) {
     Canvas(modifier = Modifier.size(ICON_SIZE_DP.dp)) {

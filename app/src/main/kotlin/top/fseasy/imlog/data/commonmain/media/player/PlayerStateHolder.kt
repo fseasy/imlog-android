@@ -11,7 +11,7 @@ data class PlayerMediaInput(
     val id: String,
     val uriStr: UriStr,
     val mimeType: String?,
-    val fileDuration: Duration, // it's the prior duration.
+    val fileDuration: Duration?, // 解码前可能没有时长。
 )
 
 /** 抽出播放器状态持有者接口（纯接口，不暴露 ExoPlayer 和 Context） 让各自平台实现接口 */
@@ -22,7 +22,7 @@ interface PlayerStateHolder : AutoCloseable {
 
   fun playNewTrack(input: PlayerMediaInput, initialPositionMs: Long)
 
-  fun toggleCurrentPlayPause()
+  fun playCurrent()
 
   fun pauseCurrent()
 
@@ -30,7 +30,8 @@ interface PlayerStateHolder : AutoCloseable {
 
   fun changeSpeed(speed: Float)
 
-  fun stopAndReset()
+  /** 先脱离旧文件，再发布未绑定文件的状态，保留全局倍速。 */
+  fun reset(next: MediaPlaybackState = MediaPlaybackState())
 }
 
 fun interface PlayerStateHolderFactory {

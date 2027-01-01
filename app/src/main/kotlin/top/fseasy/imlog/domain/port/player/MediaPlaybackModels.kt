@@ -7,24 +7,31 @@ import top.fseasy.imlog.domain.model.message.MessageId
 
 enum class PlayerStatus {
   Idle,
+  Loading,
   Buffering,
-  Playing,
-  Paused,
+  Ready,
+  Ended,
   Error,
 }
 
-// PlayingPosition isn't included here as it's high frequency state
 @Immutable
 data class MediaPlaybackState(
     val playingId: String? = null,
     val status: PlayerStatus = PlayerStatus.Idle,
     val totalDuration: Duration? = null,
     val speed: Float = 1.0f,
-    val error: String? = null,
+    val wantsPlayback: Boolean = false,
 ) {
-  fun isThisMediaActive(id: String) = playingId == id
+  // 加载和失败也有目标，但此时不能操作播放器或挂载视频画面。
+  fun isThisMediaActive(id: String) =
+      playingId == id && (status == PlayerStatus.Buffering ||
+          status == PlayerStatus.Ready || status == PlayerStatus.Ended)
 
-  fun isThisMediaPlaying(id: String) = isThisMediaActive(id) && status == PlayerStatus.Playing
+  fun hasPlayIntent(id: String) = playingId == id && wantsPlayback
+
+  fun canSeek(id: String) =
+      isThisMediaActive(id) && totalDuration != null &&
+          totalDuration.isFinite() && totalDuration.inWholeMilliseconds > 0
 }
 
 sealed interface MediaPlaybackTarget {

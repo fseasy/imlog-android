@@ -30,6 +30,7 @@ import top.fseasy.imlog.ui.components.StaticDurationText
 internal fun TranscriptSection(
     state: TranscriptState,
     seek: (Duration) -> Unit,
+    seekEnabled: Boolean,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
 ) {
@@ -55,7 +56,7 @@ internal fun TranscriptSection(
         }
         if (showSegments) {
           items(state.transcript.segments) { segment ->
-            Row(Modifier.fillMaxWidth().clickable { seek(segment.startTime) }.padding(vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth().clickable(enabled = seekEnabled) { seek(segment.startTime) }.padding(vertical = 12.dp)) {
               StaticDurationText(segment.startTime, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.primary)
               Text(segment.text, Modifier.padding(start = 12.dp))
             }

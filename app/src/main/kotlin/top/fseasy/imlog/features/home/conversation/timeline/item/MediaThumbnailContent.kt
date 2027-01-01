@@ -1,5 +1,8 @@
 package top.fseasy.imlog.features.home.conversation.timeline.item
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,10 +13,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -28,7 +35,28 @@ import top.fseasy.imlog.ui.components.overlaylayout.recordThumbnailBounds
 
 const val BUBBLE_MEDIA_INNER_CORNER_DP = TimelineDefaults.CARD_CORNER_DP
 
-/** 缩略图不拦截点击。由上层消息行统一打开全屏，长按仍进入上下文菜单。 */
+/** clickable 负责短按和无障碍动作。滑动时只取消点击，不消费列表的移动事件。 */
+internal fun Modifier.thumbnailClick(label: String, open: () -> Unit): Modifier =
+    pointerInput(Unit) {
+      awaitEachGesture {
+        val down = awaitFirstDown(pass = PointerEventPass.Initial)
+        val bounds = Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())
+        var moved = down.position !in bounds
+        while (true) {
+          val event = awaitPointerEvent(PointerEventPass.Initial)
+          val change = event.changes.firstOrNull { it.id == down.id } ?: break
+          if (event.changes.size > 1 ||
+              (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+            moved = true
+          }
+          if (!change.pressed) {
+            if (moved || change.position !in bounds) change.consume()
+            break
+          }
+        }
+      }
+    }.clickable(onClickLabel = label, role = Role.Button, onClick = open)
+
 @Composable
 fun MediaThumbnailContent(
     content: MessageContent.WithDimension,

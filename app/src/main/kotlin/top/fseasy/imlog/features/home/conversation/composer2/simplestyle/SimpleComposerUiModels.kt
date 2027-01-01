@@ -33,6 +33,7 @@ sealed interface VoiceNoteUiState {
   data class Paused(
       val waveform: Waveform,
       val totalDuration: Duration,
+      val playbackId: String,
       val isPlayingPreview: Boolean,
       val isPlayerActive: Boolean,
       val cachedPosition: Duration,

@@ -10,8 +10,11 @@ import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.node.SemanticsModifierNode
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
@@ -45,7 +48,16 @@ private data class ContextMenuClickableElement(
 private class ContextMenuClickableNode(
     var onClick: (() -> Unit)?,
     var onLongClickWithPosition: (IntOffset) -> Unit,
-) : DelegatingNode(), PointerInputModifierNode {
+) : DelegatingNode(), PointerInputModifierNode, SemanticsModifierNode {
+  override fun SemanticsPropertyReceiver.applySemantics() {
+    onLongClick {
+      val size = requireLayoutCoordinates().size
+      val center = Offset(size.width / 2f, size.height / 2f)
+      val position = resolveWindowOffset(center) ?: return@onLongClick false
+      onLongClickWithPosition(position)
+      true
+    }
+  }
 
   private fun resolveWindowOffset(localOffset: Offset): IntOffset? {
     if (!isAttached) return null
@@ -64,43 +76,32 @@ private class ContextMenuClickableNode(
               val touchSlop = viewConfiguration.touchSlop
 
               var childConsumed = down.isConsumed
-              var pointerUp = false
-              var movedBeyondSlop = false
-
-              withTimeoutOrNull(longPressTimeout) {
+              val completed = withTimeoutOrNull(longPressTimeout) {
                 while (true) {
-                  val event = awaitPointerEvent(PointerEventPass.Main)
-                  val change = event.changes.firstOrNull { it.id == down.id }
-                  if (change == null) {
-                    movedBeyondSlop = true
-                    break
-                  }
-                  if (change.isConsumed) {
-                    childConsumed = true
-                  }
+                  val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                  if (change.id != down.id ||
+                      (change.position - down.position).getDistance() > touchSlop) break
+                  if (change.isConsumed) childConsumed = true
                   if (!change.pressed) {
-                    pointerUp = true
-                    // 仅当有 onClick 且未被子控件（如播放按钮、Quote 等）消费时才消费并触发单击
                     val tapClick = onClick
-                    if (tapClick != null && !childConsumed && !change.isConsumed) {
+                    if (tapClick != null && !childConsumed) {
                       change.consume()
                       tapClick()
                     }
                     break
                   }
-                  if ((change.position - down.position).getDistance() > touchSlop) {
-                    movedBeyondSlop = true
-                    break
+                  if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) {
+                    childConsumed = true
                   }
                 }
               }
 
-              // 超时未抬手且未产生滑动 -> 按需查询坐标触发长按菜单，并消费后续抬手事件防止外层误触发 tap
-              if (!pointerUp && !movedBeyondSlop) {
+              if (completed == null) {
                 resolveWindowOffset(down.position)?.let(onLongClickWithPosition)
 
+                // 在子项收到抬手前拦截，长按缩略图只打开菜单。
                 while (true) {
-                  val event = awaitPointerEvent(PointerEventPass.Main)
+                  val event = awaitPointerEvent(PointerEventPass.Initial)
                   val change = event.changes.firstOrNull { it.id == down.id } ?: break
                   change.consume()
                   if (!change.pressed) break

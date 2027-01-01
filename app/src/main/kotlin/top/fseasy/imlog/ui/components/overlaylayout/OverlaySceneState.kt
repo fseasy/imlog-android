@@ -31,6 +31,7 @@ class OverlaySceneState(
     initialWindowBounds: Rect,
     val registry: OverlayLayoutMetadataRegistry,
     private val coroutineScope: CoroutineScope,
+    private val onDismissStarted: () -> Unit,
     private val onDismissFinished: () -> Unit,
 ) {
   var transitionPhase by mutableStateOf(OverlayTransitionPhase.Entering)
@@ -120,6 +121,7 @@ class OverlaySceneState(
   fun triggerDismiss(key: Any? = null) {
     if (transitionPhase == OverlayTransitionPhase.Dismissing) return
     transitionPhase = OverlayTransitionPhase.Dismissing
+    onDismissStarted()
 
     // 1. 同步取 Alpha（必须在 handover 重置前获取）
     val currentVisualAlpha = contentAlphaProvider?.invoke() ?: bgAlpha.value

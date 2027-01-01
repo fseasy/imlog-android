@@ -70,22 +70,6 @@ class LeasedAttachmentFileResolverImpl(
     }
   }
 
-  /** 仅给需要升级切换的业务调用（如播放器 Seek 时尝试切到持久化 M4A）；图片直接不调即可 */
-  override suspend fun <Meta> tryUpgradeMessageAttachmentToPersisted(
-    messageId: MessageId,
-    fileResolver: MessageAttachmentFileResolver<Meta>,
-  ): AcquiredAttachmentMeta<Meta>? {
-    val snapshot = fileResolver.resolve(messageId) ?: return null
-    val persisted = snapshot.paths.persistedPath ?: return null
-    return AcquiredAttachmentMeta(
-        path = persisted,
-        metadata = snapshot.metadata,
-        isPersisted = true,
-        onRelease = {},
-    )
-  }
-
-  /** 直接对已知的本地受控临时文件抢租约（如草稿录音/刚拍完还没入库的相机临时文件） */
   override suspend fun <Meta> acquireLocalCache(
     path: AppManagedPathModel.Internal,
     metadata: Meta,

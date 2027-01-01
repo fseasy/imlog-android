@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -45,11 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -67,6 +65,7 @@ import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
 import top.fseasy.imlog.domain.port.player.PlayerStatus
 import top.fseasy.imlog.domain.port.player.VideoSurfaceSource
+import top.fseasy.imlog.features.home.conversation.PlaybackActionIcon
 import top.fseasy.imlog.features.home.conversation.messagepresentation.TranscriptState
 import top.fseasy.imlog.features.home.conversation.messagepresentation.components.TranscriptSection
 import top.fseasy.imlog.features.home.conversation.toCoilThumbnailCacheKey
@@ -83,6 +82,7 @@ import top.fseasy.imlog.ui.components.gesture.rememberDismissState
 import top.fseasy.imlog.ui.components.gesture.rememberTransformHandoverChain
 import top.fseasy.imlog.ui.components.gesture.rememberZoomableState
 import top.fseasy.imlog.ui.components.overlaylayout.OverlayLayoutScope
+import top.fseasy.imlog.ui.components.overlaylayout.OverlayTransitionPhase
 import top.fseasy.imlog.ui.components.overlaylayout.PreviewOverlayLayoutScope
 import top.fseasy.imlog.ui.components.waveform.WaveformSlider
 import top.fseasy.imlog.ui.components.waveform.rememberProgressProvider
@@ -157,8 +157,7 @@ internal fun OverlayLayoutScope.VideoFullScreenPlayer(
         modifier = Modifier.fillMaxSize(),
     ) {
       // 一个会话共享播放器。尚未切到目标视频时不能显示上一条视频的画面。
-      val attached = playbackState.isThisMediaActive(target.playbackId) &&
-          playbackState.status != PlayerStatus.Error
+      val attached = playbackState.isThisMediaActive(target.playbackId)
       // 首帧属于本次挂载的 Surface。暂停和拖动进度时保留画面，重新挂载后再等首帧。
       val firstFrame = remember(id, attached) { mutableStateOf(false) }
       if (attached) {
@@ -166,25 +165,32 @@ internal fun OverlayLayoutScope.VideoFullScreenPlayer(
           MediaVideoSurface(
               surfaceSource = videoSurfaceSource,
               mediaId = target.playbackId,
-              onFirstFrame = { firstFrame.value = true },
-              modifier = if (aspectRatio == null) Modifier.fillMaxSize() else Modifier.aspectRatio(aspectRatio),
+              initialAspectRatio = aspectRatio,
+              onFrameVisible = { firstFrame.value = it },
           )
         }
       }
-      if (!firstFrame.value) {
+      if (!firstFrame.value || transitionPhase == OverlayTransitionPhase.Entering) {
         val context = LocalContext.current
         val poster = remember(context, id, thumbnail) {
           ImageRequest.Builder(context).data(thumbnail)
               .placeholderMemoryCacheKey(toCoilThumbnailCacheKey(id)).build()
         }
-        AsyncImage(model = poster, contentDescription = null, modifier = Modifier.fillMaxSize())
+        AsyncImage(
+            model = poster,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().background(Color.Black),
+            fallback = painterResource(R.drawable.icon_broken_image),
+            error = painterResource(R.drawable.icon_error),
+        )
       }
     }
 
     // Hidden controls during dismissing. state is discrete, so recomposition is acceptable
     val isOverlayTransitioning = this.transitionPhase.isTransitioning
     val isInteractingDismiss = dismissState.activeSource != DismissSource.None
-    val shouldShowControls = areControlsVisible && !isOverlayTransitioning && !isInteractingDismiss
+    val shouldShowControls = (areControlsVisible || playbackState.status == PlayerStatus.Error) &&
+        !isOverlayTransitioning && !isInteractingDismiss
     AnimatedVisibility(
         visible = shouldShowControls,
         enter = fadeIn(animationSpec = tween(200)),
@@ -275,6 +281,7 @@ private fun ControlsOverlay(
           if (expanded) {
             TranscriptSection(
                 state = transcript(),
+                seekEnabled = playbackState.canSeek(playTarget.playbackId),
                 seek = { position ->
                   val total = playbackState.totalDuration?.takeIf { it.isPositive() } ?: duration
                   if (total != null && total.isPositive() && total.isFinite()) {
@@ -317,7 +324,6 @@ private fun PlayControllerDock(
     positionProvider: () -> Duration,
     modifier: Modifier = Modifier,
 ) {
-  val isPlaying = playbackState.isThisMediaPlaying(target.playbackId)
   val totalDuration = playbackState.totalDuration
   val tintColor = Color.White
 
@@ -333,9 +339,6 @@ private fun PlayControllerDock(
       horizontalArrangement = Arrangement.spacedBy(10.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    val playPauseDescription =
-        stringResource(if (isPlaying) R.string.term_media_pause else R.string.term_media_play)
-
     // 左侧：足够大的播放大按钮，填满高度且为正方形
     // 因右列上下对称，大按钮垂直居中时，其尖尖自然对准波形中轴，上沿与 time/duration 平齐
     IconButton(
@@ -343,14 +346,10 @@ private fun PlayControllerDock(
         modifier =
             Modifier.fillMaxHeight().aspectRatio(1f).padding(start = EXTRA_START_PADDING_IN_DP.dp),
     ) {
-      Icon(
-          imageVector =
-              if (isPlaying) {
-                ImageVector.vectorResource(R.drawable.icon_pause_rounded_fill_48)
-              } else {
-                Icons.Rounded.PlayArrow
-              },
-          contentDescription = playPauseDescription,
+      PlaybackActionIcon(
+          state = playbackState,
+          playbackId = target.playbackId,
+          filled = true,
           tint = tintColor,
           modifier = Modifier.fillMaxSize(), // 图标视觉比例适中居中
       )
@@ -385,6 +384,8 @@ private fun PlayControllerDock(
           waveform = waveform,
           tintColor = tintColor,
           onSeek = onSeek,
+          interactive = playbackState.canSeek(target.playbackId),
+          gestureKey = target.playbackId,
           stretchToFit = true,
           modifier = Modifier.fillMaxWidth().height(12.dp),
       )
@@ -430,7 +431,8 @@ private fun VideoFullScreenPlayerPreview() {
           waveform = Waveform.getSilencePlaceholder(10.seconds),
           playbackState =
               MediaPlaybackState(
-                  status = PlayerStatus.Playing,
+                  status = PlayerStatus.Ready,
+                  wantsPlayback = true,
                   speed = 1.0f,
               ),
           playPositionProvider = remember { { 5.seconds } },

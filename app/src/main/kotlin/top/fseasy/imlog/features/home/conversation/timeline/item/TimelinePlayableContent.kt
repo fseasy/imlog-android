@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,11 +19,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +35,7 @@ import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.port.audio.Waveform
 import top.fseasy.imlog.domain.port.player.MediaPlaybackState
 import top.fseasy.imlog.domain.port.player.MediaPlaybackTarget
+import top.fseasy.imlog.features.home.conversation.PlaybackActionIcon
 import top.fseasy.imlog.features.home.conversation.timeline.toTextString
 import top.fseasy.imlog.ui.commonmain.util.secondsToAppMessageTimeFormat
 import top.fseasy.imlog.ui.commonmain.util.toAppMessageTimeFormatOrDefault
@@ -79,7 +75,6 @@ fun TimelinePlayableContent(
     modifier: Modifier = Modifier,
 ) {
   val isActive = playbackState.isThisMediaActive(playTarget.playbackId)
-  val isPlaying = playbackState.isThisMediaPlaying(playTarget.playbackId)
   val total =
       playbackState.totalDuration?.takeIf { isActive && it.isPositive() } ?: content.duration
   val colors = MaterialTheme.colorScheme
@@ -116,14 +111,9 @@ fun TimelinePlayableContent(
                 .clickable(role = Role.Button, onClick = onTogglePlay),
         contentAlignment = Alignment.Center,
     ) {
-      Icon(
-          imageVector =
-              if (isPlaying) ImageVector.vectorResource(R.drawable.icon_pause_rounded_nonfill_48)
-              else Icons.Default.PlayArrow,
-          contentDescription =
-              stringResource(
-                  if (isPlaying) R.string.term_media_pause else R.string.term_media_play,
-              ),
+      PlaybackActionIcon(
+          state = playbackState,
+          playbackId = playTarget.playbackId,
           tint = accent,
           modifier = Modifier.size(PLAY_ICON_SIZE_DP.dp),
       )

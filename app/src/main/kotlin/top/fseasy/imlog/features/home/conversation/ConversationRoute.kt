@@ -1,5 +1,6 @@
 package top.fseasy.imlog.features.home.conversation
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -17,6 +18,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -29,6 +31,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import top.fseasy.imlog.R
@@ -62,6 +66,16 @@ fun ConversationRoute(
           factory.create(userIdRaw = userId.value, topicIdRaw = topicId.value)
         },
 ) {
+  val activity = LocalActivity.current
+  LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+    if (activity?.isChangingConfigurations != true) viewModel.pauseMedia()
+  }
+  DisposableEffect(viewModel, activity) {
+    onDispose {
+      if (activity?.isChangingConfigurations != true) viewModel.leaveConversation()
+    }
+  }
+
   val basicUiStateHolder = viewModel.basicUiStateFlow.collectAsStateWithLifecycle()
   val topicName by remember {
     derivedStateOf {
@@ -172,7 +186,7 @@ fun ConversationRoute(
         is MessageAction.OpenFile -> viewModel.requestOpenGenericFile(action.id, action.name, action.mime)
         is MessagePresentation -> {
           handleComposerDismiss()
-          session.open(action)
+          viewModel.openMessage(action)
         }
       }
     }
@@ -196,7 +210,7 @@ fun ConversationRoute(
       MessagePresentationHost(
           session = session,
           playbackBridge = playbackBridge,
-          onClose = viewModel::closeMessage,
+          onDismissStarted = viewModel::onMessageDismissStarted,
           onAction = onAction,
       )
     }

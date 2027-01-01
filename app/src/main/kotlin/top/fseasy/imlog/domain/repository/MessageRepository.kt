@@ -25,7 +25,7 @@ import top.fseasy.imlog.domain.model.message.TimelineMessage
 import top.fseasy.imlog.domain.port.audio.Waveform
 
 data class AttachmentPlaybackMeta(
-    val duration: Duration,
+    val duration: Duration?,
     val mimeType: String?,
 )
 

@@ -24,8 +24,14 @@ interface MediaPlaybackController : AutoCloseable {
 
   fun getCachedPlayPosition(target: MediaPlaybackTarget): Duration
 
+  /** 用户明确打开媒体。恢复界面时不调用。 */
+  fun play(target: MediaPlaybackTarget)
+
+  fun pauseAll()
+
   fun togglePlayPause(target: MediaPlaybackTarget)
 
+  /** 消息和草稿共用，只定位已绑定的目标，不加载文件或改变播放意图。 */
   fun seekToRatio(target: MediaPlaybackTarget, ratio: Float)
 
   fun cyclePlaybackSpeed(triggerTarget: MediaPlaybackTarget)

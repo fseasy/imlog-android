@@ -28,6 +28,7 @@ import top.fseasy.imlog.domain.repository.MessageRepository
 import top.fseasy.imlog.domain.repository.TopicRepository
 import top.fseasy.imlog.features.home.conversation.composer2.ComposerCoordinator
 import top.fseasy.imlog.features.home.conversation.composer2.simplestyle.SimpleComposerUiStateHolder
+import top.fseasy.imlog.features.home.conversation.composer2.voice.VoiceComposerMode
 import top.fseasy.imlog.features.home.conversation.messagepresentation.MessageSession
 
 /**
@@ -179,16 +180,36 @@ constructor(
   fun getMediaCachedPlayPosition(target: MediaPlaybackTarget): Duration =
       mediaPlaybackController.getCachedPlayPosition(target)
 
-  fun closeMessage(target: MessagePresentation) {
+  private val recording: Boolean
+    get() = when (composerCoordinator.voiceComposerStateHolder.composerMode.value) {
+      VoiceComposerMode.HoldRecording, is VoiceComposerMode.LockedRecording -> true
+      else -> false
+    }
+
+  fun openMessage(target: MessagePresentation) {
+    if (messages.target != null) return
+    messages.open(target)
+    if (target.destination == Destination.Video && !recording) {
+      mediaPlaybackController.play(MediaPlaybackTarget.fromMessageId(target.id))
+    }
+  }
+
+  fun pauseMedia() = mediaPlaybackController.pauseAll()
+
+  fun leaveConversation() {
+    pauseMedia()
+    messages.target?.takeIf { it.destination == Destination.Video }?.let(messages::close)
+  }
+
+  fun onMessageDismissStarted(target: MessagePresentation) {
     if (messages.target !== target) return
     if (target.destination == Destination.Playback || target.destination == Destination.Video) {
       mediaPlaybackController.pauseIfActive(MediaPlaybackTarget.fromMessageId(target.id))
     }
-    messages.close(target)
   }
 
   fun toggleMediaPlay(target: MediaPlaybackTarget) {
-    mediaPlaybackController.togglePlayPause(target)
+    if (!recording) mediaPlaybackController.togglePlayPause(target)
   }
 
   fun seekMedia(target: MediaPlaybackTarget, ratio: Float) {

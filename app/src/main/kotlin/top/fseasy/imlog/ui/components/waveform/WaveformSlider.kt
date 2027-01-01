@@ -5,16 +5,22 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import top.fseasy.imlog.domain.port.audio.Waveform
 
 /**
@@ -33,6 +39,7 @@ fun WaveformSlider(
     onSeek: (Float) -> Unit,
     modifier: Modifier = Modifier,
     interactive: Boolean = true,
+    gestureKey: Any? = Unit,
     stretchToFit: Boolean = false,
     barWidth: Dp = 3.dp,
     barGap: Dp = 2.dp,
@@ -47,20 +54,15 @@ fun WaveformSlider(
   val currentOnSeek by rememberUpdatedState(onSeek)
   val currentWaveform by rememberUpdatedState(waveform)
 
+  var preview by remember(gestureKey, interactive) { mutableStateOf<Float?>(null) }
   val gestureModifier =
       if (interactive) {
-        Modifier.pointerInput(stretchToFit, barWidthPx, barGapPx) {
+        Modifier.pointerInput(gestureKey, stretchToFit, barWidthPx, barGapPx) {
           awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
+            val down = awaitFirstDown()
             val canvasWidth = size.width.toFloat()
-            // 为什么这里用  currentWaveform.size
-            // 1. 在 Compose 里，pointerInput(key1, key2, ...) 内部启动的是一个持续监听触摸事件的协程（里面有
-            // awaitEachGesture 循环）。只要传给 pointerInput 的任意一个 key 变了，Compose
-            // 就会立刻取消正在运行的协程并重新启动一个。
-            // 2. 如果直接用 waveform.size（需要把它放进 key 里）, 那么 waveform 一变（如动态添加中），那么事件就被取消了，触摸行为失效
-            // 3. currentWaveform 是 rememberUpdatedState 创建一个引用永远不变的 State 容器，
-            //    1. 自身不变，不引起协程取消
-            //    2. 并在每次重组时把最新的 waveform 塞进这个容器里, 使其能直接访问
+            val bounds = Rect(0f, 0f, canvasWidth, size.height.toFloat())
+            if (down.position !in bounds) return@awaitEachGesture
             val targetCount =
                 calculateTargetBarCount(
                     canvasWidth = canvasWidth,
@@ -71,20 +73,34 @@ fun WaveformSlider(
                 )
             val effectiveWidth = (targetCount * totalBarSpace - barGapPx).coerceAtLeast(barWidthPx)
 
-            // 点击即触发 Seek
-            val initialProgress = (down.position.x / effectiveWidth).coerceIn(0f, 1f)
-            currentOnSeek(initialProgress)
-            down.consume()
-
-            // 持续拖拽（Drag）实时 Seek
-            while (true) {
-              val event = awaitPointerEvent()
-              val change = event.changes.firstOrNull { it.id == down.id } ?: break
-              if (!change.pressed) break
-
-              val dragProgress = (change.position.x / effectiveWidth).coerceIn(0f, 1f)
-              currentOnSeek(dragProgress)
-              change.consume()
+            var dragging = false
+            try {
+              while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.singleOrNull() ?: break
+                if (change.id != down.id || change.isConsumed) break
+                val delta = change.position - down.position
+                if (!dragging && delta.getDistance() > viewConfiguration.touchSlop) {
+                  if (abs(delta.y) >= abs(delta.x)) break
+                  dragging = true
+                }
+                val ratio = (change.position.x / effectiveWidth).coerceIn(0f, 1f)
+                if (!change.pressed) {
+                  if (dragging || change.position in bounds) {
+                    change.consume()
+                    currentOnSeek(ratio)
+                  }
+                  break
+                }
+                if (dragging) {
+                  change.consume()
+                  preview = ratio
+                } else if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) {
+                  break
+                }
+              }
+            } finally {
+              preview = null
             }
           }
         }
@@ -114,7 +130,7 @@ fun WaveformSlider(
             onDrawBehind {
               // 【内层：实际绘制阶段】
               // 播放进度每帧刷新时，只重跑这里
-              val currentProgress = progressProvider().coerceIn(0f, 1f)
+              val currentProgress = preview ?: progressProvider().coerceIn(0f, 1f)
               val activeThreshold = currentProgress * targetCount
 
               for (index in 0 until targetCount) {

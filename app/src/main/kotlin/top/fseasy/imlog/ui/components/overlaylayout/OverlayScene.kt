@@ -28,6 +28,7 @@ import top.fseasy.imlog.ui.components.gesture.blockTouchEvents
 internal fun <T : Any> OverlayScene(
     item: T,
     itemKey: Any,
+    onDismissStarted: () -> Unit,
     onDismissFinished: () -> Unit,
     overlayContent: @Composable OverlayLayoutScope.(item: T) -> Unit,
 ) {
@@ -48,6 +49,7 @@ internal fun <T : Any> OverlayScene(
               initialWindowBounds = currentBounds,
               registry = registry,
               coroutineScope = coroutineScope,
+              onDismissStarted = onDismissStarted,
               onDismissFinished = onDismissFinished,
           )
         }

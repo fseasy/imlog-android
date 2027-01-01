@@ -100,7 +100,7 @@ fun SimpleComposer(
       pulseProvider = pulseProvider,
       recordingDurationProvider = recordingDurationProvider,
       playPositionProvider = playPositionProvider,
-      onStartHoldingVoice = voiceComposer::onStartHolding,
+      onStartHoldingVoice = uiStateHolder::startHoldingVoice,
       onSendHoldingVoice = voiceComposer::onStopHolding,
       onCancelHoldingVoice = voiceComposer::onDiscardHolding,
       onLockHoldingVoice = voiceComposer::onLockHolding,

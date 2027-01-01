@@ -16,6 +16,7 @@
     <string name="term_close">Close</string>
     <string name="btn_continue">Continue</string>
     <string name="btn_choose_storage">Choose Storage Location</string>
+    <string name="term_media_replay">Replay</string>
     <string name="btn_retry">Retry</string>
 
     <string name="internal_error_head">Internal Error</string>
