@@ -31,8 +31,8 @@ class HorizontalBubbleMenuPositionProvider(
 
 // 2. 适合【会话列表纵向菜单】的定位器（左/右对齐手指，优先在下方，触底翻转到上方）
 class VerticalListMenuPositionProvider(
-    private val touchOffset: IntOffset,
     private val margin: Int = 10,
+    private val touchPosition: (IntRect) -> IntOffset,
 ) : PopupPositionProvider {
   override fun calculatePosition(
       anchorBounds: IntRect,
@@ -40,6 +40,7 @@ class VerticalListMenuPositionProvider(
       layoutDirection: LayoutDirection,
       popupContentSize: IntSize,
   ): IntOffset {
+    val touchOffset = touchPosition(anchorBounds)
     val x =
         if (touchOffset.x + popupContentSize.width <= windowSize.width - 16) {
               touchOffset.x

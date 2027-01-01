@@ -1,9 +1,27 @@
 package top.fseasy.imlog.features.home.conversation.timeline.contextmenu
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import top.fseasy.imlog.R
 import top.fseasy.imlog.features.home.conversation.Destination
 import top.fseasy.imlog.features.home.conversation.MessageAction
@@ -12,25 +30,69 @@ import top.fseasy.imlog.features.home.conversation.menuActions
 import top.fseasy.imlog.features.home.conversation.timeline.TimelineContentNoteUiModel
 import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiModel
 import top.fseasy.imlog.ui.components.contextmenu.ContextMenuItem
-import top.fseasy.imlog.ui.components.contextmenu.ContextMenuState
-import top.fseasy.imlog.ui.components.contextmenu.VerticalContextMenu
+import top.fseasy.imlog.ui.components.contextmenu.VerticalListMenuPositionProvider
+import top.fseasy.imlog.ui.components.contextmenu.VerticalMenuPopup
+import top.fseasy.imlog.ui.components.contextmenu.popupAnchor
+import top.fseasy.imlog.ui.components.contextmenu.rememberPopupAnchor
 
 @Composable
-fun MessageContextMenu(
-    contextMenuState: ContextMenuState<TimelineMessageUiModel>,
+internal fun MessageContextMenu(
+    item: TimelineMessageUiModel,
     onAction: (MessageAction) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (showMenu: (IntOffset) -> Unit) -> Unit,
 ) {
-  VerticalContextMenu(
-      contextMenuState,
-      items = { item ->
+  val anchor = rememberPopupAnchor()
+  val keyboard = LocalSoftwareKeyboardController.current
+  val focusManager = LocalFocusManager.current
+  var localTouch by remember(item.id) { mutableStateOf<IntOffset?>(null) }
+
+  // Popup 与消息共用父布局。只保存行内触点，IME 动画期间由 Popup 按最新行位置定位。
+  Box(modifier.popupAnchor(anchor).messageMenuHighlight(localTouch != null)) {
+    content { position ->
+      anchor.originInWindow()?.let { origin ->
+        localTouch = position - origin
+        keyboard?.hide()
+        focusManager.clearFocus()
+      }
+    }
+    localTouch?.let { touch ->
+      VerticalMenuPopup(
+          position = remember(touch) { VerticalListMenuPositionProvider { it.topLeft + touch } },
+          dismiss = { localTouch = null },
+          focusable = false,
+      ) {
         messageMenuItems(
             actions = item.menuActions(),
             hasCaption = item.note is TimelineContentNoteUiModel.Caption,
             onAction = onAction,
         )
-      },
-      focusable = false,
+      }
+    }
+  }
+}
+
+@Composable
+private fun Modifier.messageMenuHighlight(visible: Boolean): Modifier {
+  val color = MaterialTheme.colorScheme.primary
+  val alpha by animateFloatAsState(
+      targetValue = if (visible) 0.10f else 0f,
+      animationSpec = if (visible) snap() else tween(150),
+      label = "MessageMenuHighlight",
   )
+  return drawBehind {
+    if (alpha <= 0f) return@drawBehind
+    // 借用行间留白绘制，不改变消息尺寸、触控范围和菜单锚点。
+    val inset = 8.dp.toPx()
+    val outset = 4.dp.toPx()
+    drawRoundRect(
+        color = color,
+        alpha = alpha,
+        topLeft = Offset(inset, -outset),
+        size = Size(size.width - 2 * inset, size.height + 2 * outset),
+        cornerRadius = CornerRadius(12.dp.toPx()),
+    )
+  }
 }
 
 /** 阅读页与卡片共用操作、图标和顺序。阅读页在原地切换选区。 */

@@ -18,6 +18,12 @@ import kotlin.math.roundToInt
 class PopupAnchor {
   internal var coordinatesProvider: (() -> LayoutCoordinates?)? = null
 
+  /** 未裁剪的布局原点，便于在窗口大小变化后还原按下位置。 */
+  internal fun originInWindow(): IntOffset? {
+    val origin = coordinatesProvider?.invoke()?.localToWindow(Offset.Zero) ?: return null
+    return IntOffset(origin.x.roundToInt(), origin.y.roundToInt())
+  }
+
   internal fun windowBounds(): IntRect? {
     val bounds = coordinatesProvider?.invoke()?.boundsInWindow() ?: return null
     return IntRect(

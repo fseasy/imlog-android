@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,7 +26,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,7 +73,6 @@ data class ContextMenuItem(
  *    )
  *    ```
  *
- * @param focusable if focusable, will request focus automatically, which'll affect the IME state.
  * @see top.fseasy.imlog.features.home.main.HomeTopicList TopicItemListContent
  */
 @Composable
@@ -84,30 +80,13 @@ fun <T> VerticalContextMenu(
     state: ContextMenuState<T>,
     items: @Composable (target: T) -> List<ContextMenuItem>,
     modifier: Modifier = Modifier,
-    focusable: Boolean = true,
 ) {
   val currentTarget = state.target ?: return
-
-  if (!focusable) {
-    // Dismiss menu when IME state change
-    // 统一防御：只要键盘状态发生任何改变（关->开 或 开->关），直接关掉菜单，防止位置在底部窗口 size 变化后不再对齐
-    val isImeVisible = WindowInsets.isImeVisible
-    val wasImeOpenAtStart = remember(state.target) { isImeVisible }
-    LaunchedEffect(isImeVisible) {
-      if (isImeVisible != wasImeOpenAtStart) {
-        state.dismiss()
-      }
-    }
-  }
-
-  BackHandler(enabled = !focusable) {
-    state.dismiss()
-  }
-
+  val position = state.position
   VerticalMenuPopup(
-      position = VerticalListMenuPositionProvider(state.position),
+      position = VerticalListMenuPositionProvider { position },
       dismiss = state::dismiss,
-      focusable = focusable,
+      focusable = true,
       modifier = modifier,
   ) { items(currentTarget) }
 }
@@ -141,13 +120,14 @@ fun MoreContextMenuButton(
 }
 
 @Composable
-private fun VerticalMenuPopup(
+internal fun VerticalMenuPopup(
     position: PopupPositionProvider,
     dismiss: () -> Unit,
     focusable: Boolean,
     modifier: Modifier = Modifier,
     items: @Composable () -> List<ContextMenuItem>,
 ) {
+  BackHandler(enabled = !focusable, onBack = dismiss)
   Popup(
       popupPositionProvider = position,
       onDismissRequest = dismiss,

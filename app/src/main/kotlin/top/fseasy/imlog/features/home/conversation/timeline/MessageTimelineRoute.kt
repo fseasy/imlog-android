@@ -45,7 +45,6 @@ import top.fseasy.imlog.features.home.conversation.MessageAction
 import top.fseasy.imlog.features.home.conversation.timeline.contextmenu.MessageContextMenu
 import top.fseasy.imlog.features.home.conversation.timeline.item.TimelineDefaults
 import top.fseasy.imlog.features.home.conversation.timeline.item.TimelineMessageItem
-import top.fseasy.imlog.ui.components.contextmenu.rememberContextMenuState
 import top.fseasy.imlog.ui.components.overlaylayout.overlayRegisterViewport
 
 private const val COMPOSER_GAP_DP = 8
@@ -141,8 +140,6 @@ fun TimelineContent(
   val isListEmpty =
       pagedItems.loadState.refresh is LoadState.NotLoading && pagedItems.itemCount == 0
 
-  val contextMenuState = rememberContextMenuState<TimelineMessageUiModel>()
-
   val onJumpToQuotedMessage: (MessageId) -> Unit = { targetMessageId ->
     val snapshot = pagedItems.itemSnapshotList
     val snapshotIndex =
@@ -205,18 +202,17 @@ fun TimelineContent(
           }
           is TimelineItemUiModel.MessageItem -> {
             val threadId = item.message.threadId
-            TimelineMessageItem(
-                messageItem = item.message,
-                modifier = spacing,
-                mediaPlaybackUiBridge = mediaPlaybackUiBridge,
-                onAction = onAction,
-                onShowContextMenu = { position ->
-                  contextMenuState.show(item.message, position)
-                },
-                onQuoteClick = onJumpToQuotedMessage,
-                onTagClick = onTagClick,
-                onOpenThread = if (threadId != null) ({ onOpenThread(threadId) }) else null,
-            )
+            MessageContextMenu(item.message, onAction, modifier = spacing) { showMenu ->
+              TimelineMessageItem(
+                  messageItem = item.message,
+                  mediaPlaybackUiBridge = mediaPlaybackUiBridge,
+                  onAction = onAction,
+                  onShowContextMenu = showMenu,
+                  onQuoteClick = onJumpToQuotedMessage,
+                  onTagClick = onTagClick,
+                  onOpenThread = if (threadId != null) ({ onOpenThread(threadId) }) else null,
+              )
+            }
           }
         }
       }
@@ -231,8 +227,6 @@ fun TimelineContent(
       EmptyTimelinePlaceholder()
     }
   }
-
-  MessageContextMenu(contextMenuState, onAction)
 }
 
 /** DESC + reverseLayout 下，older 是屏幕上方的邻居。每个 item 只负责自己上方的间距。 */
