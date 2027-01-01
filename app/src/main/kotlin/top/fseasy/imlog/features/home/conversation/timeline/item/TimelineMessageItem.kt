@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import top.fseasy.imlog.R
 import top.fseasy.imlog.domain.model.message.MessageContent
 import top.fseasy.imlog.domain.model.message.MessageId
@@ -93,7 +94,7 @@ fun TimelineMessageItem(
               .fillMaxWidth()
               .contextMenuClickable(
                   onClick = rowClick,
-                  onLongClickWithPosition = onShowContextMenu,
+                  onLongClickWithPosition = { onShowContextMenu(it.round()) },
               )
               .padding(horizontal = TimelineDefaults.PAGE_INSET_DP.dp)
               .then(chrome),

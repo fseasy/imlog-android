@@ -1,6 +1,7 @@
 package top.fseasy.imlog.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -23,6 +24,22 @@ import top.fseasy.imlog.ui.components.waveform.WaveformSlider
 
 class TimelineMediaInteractionTest {
   @get:Rule val compose = createComposeRule()
+
+  @Test fun longPressReportsLocalTouchEvenWhenRowIsInset() {
+    var touch: Offset? = null
+    compose.setContent {
+      Box(Modifier.padding(start = 24.dp, top = 32.dp)) {
+        Box(
+            Modifier.size(200.dp, 80.dp).testTag("row").contextMenuClickable(
+                onLongClickWithPosition = { touch = it },
+            ),
+        )
+      }
+    }
+    val position = Offset(40f, 30f)
+    compose.onNodeWithTag("row").performTouchInput { longClick(position) }
+    compose.runOnIdle { assertEquals(position, touch) }
+  }
 
   @Test fun thumbnailOnlyOpensOnceAndRowRetainsLongPress() {
     var opens = 0

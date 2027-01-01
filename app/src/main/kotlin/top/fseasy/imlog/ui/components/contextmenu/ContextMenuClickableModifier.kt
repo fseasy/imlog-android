@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
@@ -15,19 +16,17 @@ import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.onLongClick
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import kotlin.math.roundToInt
 
-/** 主要用于支持长按时出现的动作（用作 contextMenu 显示——当然也可以用作别的功能） */
+/** 长按回调接收局部触点。仅挂在行外的菜单需要通过 localToWindow 转为窗口坐标。 */
 fun Modifier.contextMenuClickable(
     onClick: (() -> Unit)? = null,
-    onLongClickWithPosition: (windowOffset: IntOffset) -> Unit,
+    onLongClickWithPosition: LayoutCoordinates.(localOffset: Offset) -> Unit,
 ): Modifier = this then ContextMenuClickableElement(onClick, onLongClickWithPosition)
 
 private data class ContextMenuClickableElement(
     val onClick: (() -> Unit)?,
-    val onLongClickWithPosition: (IntOffset) -> Unit,
+    val onLongClickWithPosition: LayoutCoordinates.(Offset) -> Unit,
 ) : ModifierNodeElement<ContextMenuClickableNode>() {
 
   override fun create(): ContextMenuClickableNode =
@@ -47,23 +46,16 @@ private data class ContextMenuClickableElement(
 
 private class ContextMenuClickableNode(
     var onClick: (() -> Unit)?,
-    var onLongClickWithPosition: (IntOffset) -> Unit,
+    var onLongClickWithPosition: LayoutCoordinates.(Offset) -> Unit,
 ) : DelegatingNode(), PointerInputModifierNode, SemanticsModifierNode {
   override fun SemanticsPropertyReceiver.applySemantics() {
     onLongClick {
-      val size = requireLayoutCoordinates().size
-      val center = Offset(size.width / 2f, size.height / 2f)
-      val position = resolveWindowOffset(center) ?: return@onLongClick false
-      onLongClickWithPosition(position)
+      if (!isAttached) return@onLongClick false
+      val coordinates = requireLayoutCoordinates()
+      val size = coordinates.size
+      onLongClickWithPosition(coordinates, Offset(size.width / 2f, size.height / 2f))
       true
     }
-  }
-
-  private fun resolveWindowOffset(localOffset: Offset): IntOffset? {
-    if (!isAttached) return null
-    val coords = requireLayoutCoordinates().takeIf { it.isAttached } ?: return null
-    val windowOffset = coords.localToWindow(localOffset)
-    return IntOffset(windowOffset.x.roundToInt(), windowOffset.y.roundToInt())
   }
 
   private val pointerInputNode =
@@ -97,7 +89,7 @@ private class ContextMenuClickableNode(
               }
 
               if (completed == null) {
-                resolveWindowOffset(down.position)?.let(onLongClickWithPosition)
+                if (isAttached) onLongClickWithPosition(requireLayoutCoordinates(), down.position)
 
                 // 在子项收到抬手前拦截，长按缩略图只打开菜单。
                 while (true) {

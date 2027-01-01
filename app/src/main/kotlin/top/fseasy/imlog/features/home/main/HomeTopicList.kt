@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
@@ -234,7 +235,7 @@ internal fun TopicItemListContent(
                 Modifier.contextMenuClickable(
                     onClick = { onClickTopic(topic.id) },
                     onLongClickWithPosition = { position ->
-                      contextMenuState.show(topic, position)
+                      contextMenuState.show(topic, localToWindow(position).round())
                     },
                 ),
         )

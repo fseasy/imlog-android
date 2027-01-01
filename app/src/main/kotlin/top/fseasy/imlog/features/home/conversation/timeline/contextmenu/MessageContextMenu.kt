@@ -32,8 +32,12 @@ import top.fseasy.imlog.features.home.conversation.timeline.TimelineMessageUiMod
 import top.fseasy.imlog.ui.components.contextmenu.ContextMenuItem
 import top.fseasy.imlog.ui.components.contextmenu.VerticalListMenuPositionProvider
 import top.fseasy.imlog.ui.components.contextmenu.VerticalMenuPopup
-import top.fseasy.imlog.ui.components.contextmenu.popupAnchor
-import top.fseasy.imlog.ui.components.contextmenu.rememberPopupAnchor
+
+private sealed interface MenuState {
+  data object Hidden : MenuState
+  data class Open(val touch: IntOffset) : MenuState
+  data object Fading : MenuState
+}
 
 @Composable
 internal fun MessageContextMenu(
@@ -42,24 +46,24 @@ internal fun MessageContextMenu(
     modifier: Modifier = Modifier,
     content: @Composable (showMenu: (IntOffset) -> Unit) -> Unit,
 ) {
-  val anchor = rememberPopupAnchor()
   val keyboard = LocalSoftwareKeyboardController.current
   val focusManager = LocalFocusManager.current
-  var localTouch by remember(item.id) { mutableStateOf<IntOffset?>(null) }
+  var state by remember(item.id) { mutableStateOf<MenuState>(MenuState.Hidden) }
 
   // Popup 与消息共用父布局。只保存行内触点，IME 动画期间由 Popup 按最新行位置定位。
-  Box(modifier.popupAnchor(anchor).messageMenuHighlight(localTouch != null)) {
+  val row = modifier.messageMenuHighlight(state) {
+    if (state == MenuState.Fading) state = MenuState.Hidden
+  }
+  Box(row) {
     content { position ->
-      anchor.originInWindow()?.let { origin ->
-        localTouch = position - origin
-        keyboard?.hide()
-        focusManager.clearFocus()
-      }
+      state = MenuState.Open(position)
+      keyboard?.hide()
+      focusManager.clearFocus()
     }
-    localTouch?.let { touch ->
+    (state as? MenuState.Open)?.let { menu ->
       VerticalMenuPopup(
-          position = remember(touch) { VerticalListMenuPositionProvider { it.topLeft + touch } },
-          dismiss = { localTouch = null },
+          position = remember(menu) { VerticalListMenuPositionProvider { it.topLeft + menu.touch } },
+          dismiss = { state = MenuState.Fading },
           focusable = false,
       ) {
         messageMenuItems(
@@ -73,12 +77,16 @@ internal fun MessageContextMenu(
 }
 
 @Composable
-private fun Modifier.messageMenuHighlight(visible: Boolean): Modifier {
+private fun Modifier.messageMenuHighlight(state: MenuState, onFaded: () -> Unit): Modifier {
+  if (state == MenuState.Hidden) return this
+
+  val visible = state is MenuState.Open
   val color = MaterialTheme.colorScheme.primary
   val alpha by animateFloatAsState(
       targetValue = if (visible) 0.10f else 0f,
       animationSpec = if (visible) snap() else tween(150),
       label = "MessageMenuHighlight",
+      finishedListener = { if (it == 0f) onFaded() },
   )
   return drawBehind {
     if (alpha <= 0f) return@drawBehind
